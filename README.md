@@ -173,3 +173,7 @@ Local-only child-process HTTP qualification including forced termination after a
 ## v0.39.0-alpha — deterministic snapshot interruption qualification
 
 Five new process-termination tests verify recovery and strict rejection of unresolved generations at publication boundaries. All 428 tests passed. See [design and limits](docs/snapshot-crash-v39.md) and [qualification evidence](evidence/v39-ci.txt).
+
+## v0.40.0-alpha — bounded supervised restart
+
+Explicitly polled restart supervisor with security preflight, cooldown, bounded attempts and latched failure. All 437 tests passed. See [design and limits](docs/restart-supervisor-v40.md) and [qualification evidence](evidence/v40-ci.txt).

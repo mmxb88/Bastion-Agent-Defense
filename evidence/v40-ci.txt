@@ -1,0 +1,14 @@
+Candidate: 15687381b8a732aa0cfb2f920f05a3a9464faafe
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47693947327
+Job: 146222526456
+Python 3.14.4
+Command: python3 -W error -m unittest discover -s tests -v
+9 test_restart_supervisor cases: all ok.
+Ran 437 tests in 7.568s
+OK
+Job and run conclusion: success.
+428 regressions and 9 new tests.
+Tested blobs:
+fd47123ecebd769e6e6d77a5cd59ee2641caf534 bastion/restart_supervisor.py
+729f5e6bff9fac16115596111781a101ba24354a tests/test_restart_supervisor.py
+One branch-only qualification workflow. Owned child processes, temporary stores and local HTTP; no external target or deployment.
