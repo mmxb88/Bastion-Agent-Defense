@@ -1,0 +1,16 @@
+Targeted: python -W error -m unittest discover -s tests -p test_denial_collector.py -v
+Ran 6 tests in 0.150s
+OK
+Full suite: python -W error -m unittest discover -s tests -q
+----------------------------------------------------------------------
+Ran 287 tests in 10.536s
+
+OK
+6 new loopback tests and 281 regressions. No emitted warnings.
+Tested changed Git blobs:
+98cf6af7cee08c99e73f1b6a19f45da155e4a0e4 bastion/denial_collector.py
+244276d9f59ccde33f236f204ad0da2d17b6cd1d bastion/enforcement.py
+e152fdf7a07cfa29af3222dd4854a766f2869202 bastion/startup.py
+3367ad2841b1168c4435d0668dcd3d2e43ac62fc bastion/watchdog.py
+45ea804a5541f4cc1b5cfc30dc5a42d3330aa76d tests/test_http_lab.py
+b240683334af790fa12d9b2d2fe6316c04241c61 tests/test_denial_collector.py

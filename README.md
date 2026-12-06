@@ -105,3 +105,7 @@ Two review tiers and an explicit degraded-visibility state. Twelve labeled synth
 ## v0.22.0-alpha — authenticated telemetry admission
 
 Optional local typed telemetry adapter with collector permissions, HMAC authentication, freshness, bounded deduplication and observation-only triage. See [design and limits](docs/telemetry-v22.md) and [local evidence](evidence/v22-local.txt).
+
+## v0.23.0-alpha — observed containment denials
+
+Optional authenticated telemetry collection directly from confirmed containment decisions, with bounded loss counters and real loopback HTTP qualification. See [design and limits](docs/denial-collector-v23.md) and [local evidence](evidence/v23-local.txt).

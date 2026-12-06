@@ -50,7 +50,7 @@ class HTTPTests(unittest.TestCase):
             body = b'ok'
             begin('200 OK', [('Content-Type','text/plain'), ('Content-Length',str(len(body)))])
             return [body]
-        protected = monitored_start(app, lambda limit: self.data[:limit], cp, key, instance='lab', generation=1, database=self.path)
+        protected = monitored_start(app, lambda limit: self.data[:limit], cp, key, instance='lab', generation=1, database=self.path, denial_collector=getattr(self, 'denial_collector', None))
         def identity(env, begin):
             env.pop('REMOTE_USER', None)
             supplied = env.get('HTTP_AUTHORIZATION', '')

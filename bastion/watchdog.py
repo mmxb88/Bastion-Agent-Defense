@@ -39,11 +39,11 @@ class Watchdog:
         return self._app(environ, start_response)
 
 
-def monitored_start(app, read_config, checkpoint, key, *, instance, generation, database):
+def monitored_start(app, read_config, checkpoint, key, *, instance, generation, database, denial_collector=None):
     """Pin the exact authenticated startup bytes, not an unverified reread."""
     data = read_config(MAX_CONFIG + 1)
     protected = start(app, data, checkpoint, key, instance=instance,
-                      generation=generation, database=database)
+                      generation=generation, database=database, denial_collector=denial_collector)
     guard = Watchdog(protected, read_config, authenticated_data=data)
     if guard.inspect() != 'healthy':
         raise ValueError('configuration changed during startup')

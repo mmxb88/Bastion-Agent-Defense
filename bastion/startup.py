@@ -81,7 +81,7 @@ def load(data, checkpoint, key, *, instance, generation):
     return Settings(cfg['asset'], p, _integer(cfg['capacity'],1,4096), _integer(cfg['max_ttl'],1,3600), _identities(cfg['protected_actors']), _identities(cfg['protected_assets']), actor_policy, concurrency)
 
 
-def start(app, data, checkpoint, key, *, instance, generation, database):
+def start(app, data, checkpoint, key, *, instance, generation, database, denial_collector=None):
     """Verify exact bytes, then reopen existing containment; never initialize."""
     cfg = load(data, checkpoint, key, instance=instance, generation=generation)
     backend = DurableContainment(database, instance=instance, capacity=cfg.capacity,
@@ -92,4 +92,4 @@ def start(app, data, checkpoint, key, *, instance, generation, database):
         app = ConcurrencyGate(app, total=total, reserve=reserve, trusted=trusted)
     if cfg.actor_policy is not None:
         app = BastionMiddleware(app, Engine(cfg.actor_policy), identity=True)
-    return BastionMiddleware(ContainmentGate(app, backend, asset=cfg.asset), Engine(cfg.policy))
+    return BastionMiddleware(ContainmentGate(app, backend, asset=cfg.asset, denial_collector=denial_collector), Engine(cfg.policy))
