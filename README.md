@@ -177,3 +177,7 @@ Five new process-termination tests verify recovery and strict rejection of unres
 ## v0.40.0-alpha — bounded supervised restart
 
 Explicitly polled restart supervisor with security preflight, cooldown, bounded attempts and latched failure. All 437 tests passed. See [design and limits](docs/restart-supervisor-v40.md) and [qualification evidence](evidence/v40-ci.txt).
+
+## v0.41.0-alpha — persistent restart reservations
+
+Optional authenticated restart counter with durable reservation before spawning and strict policy checks. All 447 tests passed. See [design and limits](docs/restart-budget-v41.md) and [qualification evidence](evidence/v41-ci.txt).
