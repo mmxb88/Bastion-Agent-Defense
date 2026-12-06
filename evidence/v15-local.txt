@@ -1,0 +1,14 @@
+Python 3.13.5, Linux
+Baseline: python -W error -m unittest discover -s tests -q
+Ran 211 tests in 4.298s
+OK
+Final command: python -W error -m unittest discover -s tests -q
+----------------------------------------------------------------------
+Ran 221 tests in 8.195s
+
+OK
+10 new tests and 211 regressions. No emitted warnings.
+Tested Git blobs:
+378fefe7270fb6b331e7ae7ac3ea023e675f86f8 bastion/health.py
+ad5ee5bf0bb834c50474af6daf165c0408994523 tests/test_health.py
+Real loopback subprocesses, temporary databases, synthetic credentials. No external attack.

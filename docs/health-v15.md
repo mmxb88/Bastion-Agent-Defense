@@ -1,0 +1,7 @@
+# v0.15.0-alpha — authenticated local health
+
+A dedicated IPv4 loopback WSGI health endpoint authenticates the probe request and authenticates its response, using separate HMAC-SHA-256 domains, a fresh 256-bit random challenge per probe, an instance label and the HTTP result. The response must match the current challenge. A plain HTTP 204 is insufficient. The probe also samples the owned subprocess before and after the exchange.
+
+The integration fixture connects readiness to actual Watchdog inspection and a DurableContainment check, not the complete application request path. Provision independent randomly generated health keys; the hard-coded keys in tests are fixtures only. The health listener must remain dedicated and local; do not expose via reverse proxy. Protect the key, process and configuration. This is not remote attestation, PID-to-socket binding, TLS, proof of uncompromised code, or protection from a relaying or key-compromised local process. Captured valid probe requests can be replayed to invoke readiness; no request-side replay cache or rate limit is implemented. The timeout is per socket operation; no hard deadline for the callback or periodic supervisor loop. The containment check samples one scope and does not prove full database integrity. Windows/macOS are not qualified. No production deployment or live ARTEX evaluation.
+
+Next: bound health resource use, isolate supervisory credentials, test actual application availability under representative benign traffic and bounded overload.

@@ -73,3 +73,7 @@ Eight real loopback HTTP integration tests using synthetic identities, temporary
 ## v0.14.0-alpha — independent readiness probe
 
 Passive subprocess/loopback readiness probe tested with real synthetic child processes; test resource warnings corrected. See [design and limitations](docs/supervisor-v14.md) and [local evidence](evidence/v14-local.txt).
+
+## v0.15.0-alpha — authenticated local readiness
+
+Challenge-bound HMAC request and response authentication with a dedicated loopback health endpoint. Lab readiness checks actual configuration watchdog and containment backend. See [design and limitations](docs/health-v15.md) and [local evidence](evidence/v15-local.txt).
