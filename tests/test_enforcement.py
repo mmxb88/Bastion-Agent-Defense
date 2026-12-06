@@ -28,6 +28,7 @@ class EnforcementTests(unittest.TestCase):
     def request(self, actor='alice', app=None, **extra):
         env = {'wsgi.input': BytesIO(), 'REMOTE_ADDR': '127.0.0.1'}
         setup_testing_defaults(env)
+        env["QUERY_STRING"] = ""
         if actor is not None:
             env['REMOTE_USER'] = actor
         env.update(extra)

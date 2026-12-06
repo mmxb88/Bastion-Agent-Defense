@@ -69,3 +69,7 @@ Optional intent/result journaling for authenticated administrative operations wi
 ## v0.13.0-alpha — loopback HTTP qualification
 
 Eight real loopback HTTP integration tests using synthetic identities, temporary SQLite state and the existing startup/watchdog/enforcement stack. See [scope and limitations](docs/http-lab-v13.md) and [local evidence](evidence/v13-local.txt).
+
+## v0.14.0-alpha — independent readiness probe
+
+Passive subprocess/loopback readiness probe tested with real synthetic child processes; test resource warnings corrected. See [design and limitations](docs/supervisor-v14.md) and [local evidence](evidence/v14-local.txt).

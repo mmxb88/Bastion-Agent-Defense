@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from bastion.audit import Audit, AuditError, ZERO
@@ -19,7 +20,7 @@ class AuditTests(unittest.TestCase):
         return self.a.append(operation='approve', asset='api', actor='alice', outcome='contained', checkpoint=self.zero if checkpoint is None else checkpoint)
 
     def sql(self, query):
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.execute(query)
 
     def test_empty(self): self.assertEqual(self.a.verify(self.zero), self.zero)

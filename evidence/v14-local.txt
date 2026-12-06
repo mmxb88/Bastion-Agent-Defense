@@ -1,0 +1,18 @@
+Python 3.13.5, Linux
+Baseline: 204 tests passed with warnings (tracemalloc inspection).
+After fixing test resource cleanup and WSGI environment:
+python -W error -m unittest discover -s tests -q
+Ran 204 tests in 0.801s
+OK
+Final command: python -W error -m unittest discover -s tests -q
+----------------------------------------------------------------------
+Ran 211 tests in 4.006s
+
+OK
+7 new tests and 204 regressions, no emitted warnings.
+Tested Git blobs:
+302d5a82526469b287e90221a222aa76930d3618 bastion/supervisor.py
+76ce3a83cf633e533485e9cb9faa580d6545da23 tests/test_supervisor.py
+43db38123fb2307e0fe57a6e9e563a0d0be96f24 tests/test_audit.py
+323e10f9365239421550ee05fe5bafa5aa6a3596 tests/test_enforcement.py
+Real loopback and child processes; synthetic health fixture; no external attack.
