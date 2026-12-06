@@ -137,3 +137,7 @@ Dual authenticated checkpoint coordination, strict agreement, and rollback chara
 ## v0.30.0-alpha — read-only recovery diagnosis
 
 Authenticated offline incident-store diagnosis, without automatic repair. All 350 tests passed. See [design and limits](docs/recovery-v30.md) and [qualification evidence](evidence/v30-ci.txt).
+
+## v0.31.0-alpha — long-window behavioral correlation
+
+Optional authenticated telemetry horizon with bounded persistent-activity and cross-asset signals. All 362 tests passed. See [design and limits](docs/horizon-v31.md) and [qualification evidence](evidence/v31-ci.txt).

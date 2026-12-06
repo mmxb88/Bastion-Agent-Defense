@@ -8,6 +8,7 @@ from time import time
 from .containment import _identifier
 from .correlation import Correlator, Event, KINDS, Observation
 from .triage import priority
+from .horizon import Horizon, HorizonObservation
 
 
 @dataclass(frozen=True)
@@ -51,10 +52,14 @@ class Admission:
     status: str
     observation: Observation | None = None
     tier: str | None = None
+    horizon: HorizonObservation | None = None
 
 
 class Telemetry:
-    def __init__(self, correlator, collectors, *, audience, window=30, per_collector=256, clock=time):
+    def __init__(self, correlator, collectors, *, audience, window=30, per_collector=256, clock=time, horizon=None):
+        if horizon is not None and type(horizon) is not Horizon:
+            raise ValueError('invalid horizon')
+        self._horizon = horizon
         self._keys = dict(collectors)
         if type(correlator) is not Correlator or not _identifier(audience) or not 1 <= len(self._keys) <= 128 or not all(_identifier(k) and type(v) is Collector for k, v in self._keys.items()):
             raise ValueError('invalid configuration')
@@ -99,4 +104,16 @@ class Telemetry:
                 result = self._correlator.observe(envelope.event)
             except Exception:
                 return Admission('correlation_unavailable', tier='visibility_degraded')
-            return Admission('observed' if result.accepted else 'correlation_rejected', result, priority(result))
+            tier = priority(result)
+            extended = None
+            if self._horizon is not None:
+                try:
+                    extended = self._horizon.observe(envelope.event)
+                except Exception:
+                    extended = HorizonObservation(False, 'horizon_unavailable')
+                if tier == 'routine':
+                    if not extended.accepted:
+                        tier = 'visibility_degraded'
+                    elif extended.signals:
+                        tier = 'review'
+            return Admission('observed' if result.accepted else 'correlation_rejected', result, tier, extended)

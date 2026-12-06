@@ -1,0 +1,15 @@
+Candidate: 5fcf453492ed5a3258c19d950e9e0bf001d796ba
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47687853595
+Job: 146203363945
+Python 3.14.4
+Command: python3 -W error -m unittest discover -s tests -v
+12 test_horizon cases: all ok.
+Ran 362 tests in 3.511s
+OK
+Job and run conclusion: success.
+350 regressions and 12 new tests.
+Tested blobs:
+f10415c10dec4745259f379e4e3113ed1dba1a1f bastion/horizon.py
+80f3c86027c2748a9d5ad1dcc09ae2cc2c5844cc bastion/telemetry.py
+37926117b3e81411bc4fe107b43bda1964afbfbf tests/test_horizon.py
+One branch-only qualification workflow. Synthetic event streams and injected clocks; no external target or deployment.
