@@ -129,3 +129,7 @@ Optional authenticated incident journal on the asynchronous denial worker. Compl
 ## v0.28.0-alpha — persistent authenticated checkpoint store
 
 Dedicated SQLite checkpoint anchor with HMAC authentication and atomic compare-and-advance. All 327 tests passed. Coordinated rollback remains a limitation. See [design and limits](docs/checkpoint-store-v28.md) and [qualification evidence](evidence/v28-ci.txt).
+
+## v0.29.0-alpha — witnessed checkpoints
+
+Dual authenticated checkpoint coordination, strict agreement, and rollback characterization. All 337 tests passed, including a negative control documenting coordinated rollback of all three local stores. See [design and limits](docs/witness-v29.md) and [qualification evidence](evidence/v29-ci.txt).
