@@ -233,3 +233,7 @@ Anchored journals reject repeated issuer/claim identifiers across reopen while p
 ## v0.54.0-alpha — append-only encryption key rotation
 
 Optional rotating journal stream supports up to eight staged AES-256 keys and retains historical ciphertext and duplicate checks across epochs. 55 targeted tests passed, including eleven new tests. See [design and limits](docs/context-rotation-v54.md) and [qualification evidence](evidence/v54-ci.txt).
+
+## v0.55.0-alpha — witnessed rotating context evidence
+
+Dedicated rotating encrypted journal requires agreement between two separately keyed checkpoints. 66 targeted tests passed, including eleven new tests and explicit reproduction of the all-stores rollback limitation. See [design and limits](docs/witnessed-context-v55.md) and [qualification evidence](evidence/v55-ci.txt).

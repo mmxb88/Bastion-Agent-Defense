@@ -9,6 +9,7 @@ from pathlib import Path
 from threading import Lock
 from .audit import AuditError, ZERO
 from .checkpoint_store import CheckpointStore
+from .witness import WitnessedCheckpoint
 from .context_review import ContextClaim
 from .correlation import Correlator
 from .context_cipher import ContextCipher, OVERHEAD
@@ -23,19 +24,30 @@ class DuplicateContextClaim(AuditError):
 
 class ContextJournal:
     """No reset or repair API. External trusted anchor required."""
-    def __init__(self,path,key,anchor,*,capacity=1024,initialize=False,encryption_key=None,rotation_keys=None):
+    def __init__(self,path,key,anchor,*,capacity=1024,initialize=False,encryption_key=None,rotation_keys=None,witness=None):
         if (type(key) is not bytes or len(key)<32 or type(anchor) is not CheckpointStore
-                or anchor._stream not in ('context-journal','context-journal-encrypted','context-journal-rotating') or key==anchor._key
+                or anchor._stream not in ('context-journal','context-journal-encrypted','context-journal-rotating','context-journal-witnessed-rotating') or key==anchor._key
                 or type(capacity) is not int or not 1<=capacity<=4096
                 or type(initialize) is not bool):
             raise ValueError('invalid context journal configuration')
-        rotating=anchor._stream=='context-journal-rotating'
+        witnessed=anchor._stream=='context-journal-witnessed-rotating'
+        if witnessed:
+            if type(witness) is not CheckpointStore or witness._key==key:
+                raise ValueError('dedicated witness required')
+            checkpoint=WitnessedCheckpoint(anchor,witness)
+        elif witness is not None:
+            raise ValueError('witnessed stream required')
+        else:
+            checkpoint=anchor
+        rotating=witnessed or anchor._stream=='context-journal-rotating'
         encrypted=rotating or anchor._stream=='context-journal-encrypted'
         if rotating:
             if (encryption_key is not None or type(rotation_keys) is not tuple or not 1<=len(rotation_keys)<=8
                     or not all(type(k) is bytes and len(k)==32 and k not in (key,anchor._key) for k in rotation_keys)
                     or len(set(rotation_keys))!=len(rotation_keys)):
                 raise ValueError('invalid rotation keyring')
+            if witnessed and witness._key in rotation_keys:
+                raise ValueError('witness key must be distinct')
             encryption_key=rotation_keys[0]
         elif rotation_keys is not None:
             raise ValueError('rotating anchor required')
@@ -46,16 +58,17 @@ class ContextJournal:
             raise ValueError('encrypted anchor required')
         self._path=Path(path).absolute()
         self._key,self._anchor,self._capacity=key,anchor,capacity
+        self._checkpoint,self._witness=checkpoint,witness
         self._rotation_keys=rotation_keys
         self._encryption_key=encryption_key
         self._cipher=ContextCipher(encryption_key,instance=anchor._instance) if encrypted else None
         self._ciphers=tuple(ContextCipher(k,instance=anchor._instance) for k in rotation_keys) if rotating else ()
-        self._table='rotating_claims' if rotating else 'encrypted_claims' if encrypted else 'claims'
+        self._table='witnessed_claims' if witnessed else 'rotating_claims' if rotating else 'encrypted_claims' if encrypted else 'claims'
         self._limit=MAX_PAYLOAD+OVERHEAD if encrypted else MAX_PAYLOAD
         self._lock=Lock()
         self._fault=False
         if initialize:
-            if anchor.read()!=(0,ZERO):
+            if checkpoint.read()!=(0,ZERO):
                 raise AuditError('unused anchor required')
             fd=os.open(self._path,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
             os.close(fd)
@@ -64,7 +77,7 @@ class ContextJournal:
                 if encrypted:
                     db.execute('CREATE TABLE crypto_meta (id INTEGER PRIMARY KEY CHECK(id=1), tag BLOB NOT NULL)')
                     db.execute('INSERT INTO crypto_meta VALUES (1,?)',(self._keycheck(),))
-        if os.path.samefile(self._path,anchor._path):
+        if os.path.samefile(self._path,anchor._path) or (witnessed and os.path.samefile(self._path,witness._path)):
             raise ValueError('separate anchor required')
         self.verify()
 
@@ -88,7 +101,7 @@ class ContextJournal:
                 raise AuditError('context encryption key mismatch')
 
     def _tag(self,n,prev,payload):
-        domain='bastion-context-journal-rotating-v1' if self._rotation_keys is not None else 'bastion-context-journal-encrypted-v1' if self._cipher is not None else 'bastion-context-journal-v1'
+        domain='bastion-context-journal-witnessed-v1' if self._witness is not None else 'bastion-context-journal-rotating-v1' if self._rotation_keys is not None else 'bastion-context-journal-encrypted-v1' if self._cipher is not None else 'bastion-context-journal-v1'
         data=json.dumps([domain,self._anchor._instance,n,
                          prev.hex(),hashlib.sha256(payload).hexdigest()],
                         ensure_ascii=True,separators=(',',':')).encode('ascii')
@@ -156,11 +169,11 @@ class ContextJournal:
             if self._fault:
                 raise AuditError('context journal recovery required')
             try:
-                cp=self._anchor.read()
+                cp=self._checkpoint.read()
                 with closing(self._connect()) as db:
                     db.execute('BEGIN')
                     records,_=self._scan(db,cp,collect=collect)
-                    if self._anchor.read()!=cp:
+                    if self._checkpoint.read()!=cp:
                         raise AuditError('context anchor changed during read')
                 return records if collect else cp
             except Exception as exc:
@@ -188,7 +201,7 @@ class ContextJournal:
             if self._fault:
                 raise AuditError('context journal recovery required')
             try:
-                cp=self._anchor.read()
+                cp=self._checkpoint.read()
                 with closing(self._connect()) as db,db:
                     db.execute('BEGIN IMMEDIATE')
                     _,epoch=self._scan(db,cp,reject_nonce=(claim.issuer,claim.claim_id))
@@ -199,7 +212,7 @@ class ContextJournal:
                     stored=cipher.encrypt(payload,seq=n,previous=cp[1]) if cipher is not None else payload
                     new=(n,self._tag(n,cp[1],stored))
                     db.execute('INSERT INTO '+self._table+' VALUES (?,?,?)',(n,stored,new[1]))
-                if self._anchor.advance(cp,new) is not True or self._anchor.read()!=new:
+                if self._checkpoint.advance(cp,new) is not True or self._checkpoint.read()!=new:
                     raise AuditError('context anchor advance uncertain')
                 return new
             except DuplicateContextClaim:
@@ -216,7 +229,7 @@ class ContextJournal:
             if self._fault:
                 raise AuditError('context journal recovery required')
             try:
-                cp=self._anchor.read()
+                cp=self._checkpoint.read()
                 with closing(self._connect()) as db,db:
                     db.execute('BEGIN IMMEDIATE')
                     _,epoch=self._scan(db,cp)
@@ -229,7 +242,7 @@ class ContextJournal:
                     stored=self._ciphers[epoch].encrypt(marker,seq=n,previous=cp[1])
                     new=(n,self._tag(n,cp[1],stored))
                     db.execute('INSERT INTO '+self._table+' VALUES (?,?,?)',(n,stored,new[1]))
-                if self._anchor.advance(cp,new) is not True or self._anchor.read()!=new:
+                if self._checkpoint.advance(cp,new) is not True or self._checkpoint.read()!=new:
                     raise AuditError('rotation anchor advance uncertain')
                 return True
             except Exception as exc:

@@ -1,0 +1,19 @@
+Candidate: 77b6bbb0d614a88031dcdc68e1adc26eb54b87b5
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47712927172
+Job: 146282564104
+Python 3.14.4; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+python -W error -m unittest discover -s tests -p <pattern> -v
+test_witnessed_context.py: 11 tests in 0.202s, OK
+test_context_rotation.py: 11 tests in 0.140s, OK
+test_context_journal.py: 10 tests in 0.075s, OK
+test_encrypted_context_journal.py: 13 tests in 0.144s, OK
+test_persistent_context.py: 7 tests in 0.099s, OK
+test_context_telemetry.py: 14 tests in 0.003s, OK
+66/66 targeted tests, 11 new + 55 affected regressions, 0 failures.
+The all-stores rollback test passes by reproducing the documented limitation, not by preventing rollback.
+Job and run conclusion: success.
+Tested changed blobs:
+42d0b63d3cf9ea54ba17191386d47b34d61fbcd2 bastion/context_journal.py
+76e8c3a997816e54b76200db6b35469266acdcc2 bastion/context_telemetry.py
+686fd90d1bdefa2f778904e2b13e20f8bc575fb6 tests/test_witnessed_context.py
+One Action due to verified local Git DNS failure. No full regression, external deployment or physical witness.

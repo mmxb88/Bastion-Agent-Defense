@@ -48,7 +48,7 @@ class ContextTelemetry:
             raise ValueError('invalid contextual telemetry configuration')
         if journal is not None:
             if (type(journal) is not ContextJournal or journal._anchor._instance!=telemetry._audience
-                    or ({journal._key,journal._anchor._key,journal._encryption_key} | set(journal._rotation_keys or ())) &
+                    or ({journal._key,journal._anchor._key,journal._encryption_key} | set(journal._rotation_keys or ()) | ({journal._witness._key} if journal._witness is not None else set())) &
                        ({c.key for c in telemetry._keys.values()} | {i.key for i in verifier._issuers.values()})):
                 raise ValueError('invalid context journal separation')
             journal.verify()
