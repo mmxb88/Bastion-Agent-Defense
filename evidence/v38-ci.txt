@@ -1,0 +1,14 @@
+Candidate: 3a18c5e00d75996cbc0e55596a6b8e1990769123
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47693231947
+Job: 146220269187
+Python 3.14.4
+Command: python3 -W error -m unittest discover -s tests -v
+4 test_runtime_process cases: all ok.
+Ran 423 tests in 6.130s
+OK
+Job and run conclusion: success.
+419 regressions and 4 new tests.
+Tested blobs:
+f9e9b4cc1e891d820b99e59442208ce10c3ce7d9 tests/runtime_process_lab.py
+f31c679ae57acbb454ddb436b935a656ba5e3927 tests/test_runtime_process.py
+One branch-only qualification workflow. Owned child processes, temporary SQLite files, forced termination after observed successful backup and real loopback HTTP. No external targets or deployment.

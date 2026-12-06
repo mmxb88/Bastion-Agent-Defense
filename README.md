@@ -165,3 +165,7 @@ Optional explicitly started periodic backup worker, health reporting and bounded
 ## v0.37.0-alpha — integrated reference runtime
 
 Authenticated startup, Horizon recovery, bounded denial collection, periodic backup and combined health reporting. All 419 tests passed. See [design and limits](docs/runtime-v37.md) and [qualification evidence](evidence/v37-ci.txt).
+
+## v0.38.0-alpha — process-boundary reference laboratory
+
+Local-only child-process HTTP qualification including forced termination after a committed snapshot and authenticated restoration. All 423 tests passed. See [design and limits](docs/process-lab-v38.md) and [qualification evidence](evidence/v38-ci.txt).
