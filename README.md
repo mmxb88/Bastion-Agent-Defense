@@ -245,3 +245,7 @@ Connects admitted HTTP denials to authenticated contextual annotations and encry
 ## v0.57.0-alpha — signed mandatory context policy
 
 Schema 6 binds required witnessed context integration, limits and issuer ACLs to the authenticated configuration. All 592 tests passed, including twelve new tests. See [design and limits](docs/signed-context-v57.md) and [qualification evidence](evidence/v57-ci.txt).
+
+## v0.58 — bounded runtime performance benchmark
+
+Six loopback benchmark repetitions: 768 correct HTTP decisions, zero observed telemetry loss, 192 persisted annotations. No runtime code changes. See [method and limits](docs/runtime-performance-v58.md) and [sample summaries](evidence/v58-results.json).

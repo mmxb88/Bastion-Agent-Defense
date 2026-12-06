@@ -1,0 +1,256 @@
+{
+  "candidate": "58729de4a1b1c65ff5b1598b422cf9dfbd5ee270",
+  "run_id": 47715630363,
+  "job_id": 146291095421,
+  "environment": {
+    "clients": 4,
+    "peak_rss_kib": 45124,
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "repeats": 3,
+    "requests": 128
+  },
+  "samples": [
+    {
+      "dropped": 0,
+      "http": {
+        "cpu_s": 0.202264,
+        "max_ms": 331.4581,
+        "n": 128,
+        "p50_ms": 2.3667,
+        "p95_ms": 21.3894,
+        "per_second": 352.75,
+        "wall_s": 0.362867
+      },
+      "http_counts": {
+        "200": 64,
+        "403": 64
+      },
+      "lost": 0,
+      "mode": "without_context",
+      "observed": 64,
+      "repeat": 1
+    },
+    {
+      "dropped": 0,
+      "http": {
+        "cpu_s": 0.198646,
+        "max_ms": 230.9249,
+        "n": 128,
+        "p50_ms": 2.4668,
+        "p95_ms": 23.5944,
+        "per_second": 388.87,
+        "wall_s": 0.329163
+      },
+      "http_counts": {
+        "200": 64,
+        "403": 64
+      },
+      "journal_bytes": 40960,
+      "journal_first_32": {
+        "cpu_s": 0.06975,
+        "max_ms": 16.6951,
+        "n": 32,
+        "p50_ms": 4.8219,
+        "p95_ms": 8.2546,
+        "per_second": 188.81,
+        "wall_s": 0.169479
+      },
+      "journal_health_at_64": {
+        "cpu_s": 0.01528,
+        "max_ms": 1.9327,
+        "n": 10,
+        "p50_ms": 1.4915,
+        "p95_ms": 1.9327,
+        "per_second": 655.86,
+        "wall_s": 0.015247
+      },
+      "journal_next_32": {
+        "cpu_s": 0.085351,
+        "max_ms": 23.7893,
+        "n": 32,
+        "p50_ms": 5.3689,
+        "p95_ms": 9.3222,
+        "per_second": 162.21,
+        "wall_s": 0.197269
+      },
+      "lost": 0,
+      "mode": "with_context",
+      "observed": 64,
+      "repeat": 1
+    },
+    {
+      "dropped": 0,
+      "http": {
+        "cpu_s": 0.197589,
+        "max_ms": 181.0366,
+        "n": 128,
+        "p50_ms": 2.4131,
+        "p95_ms": 55.9545,
+        "per_second": 404.49,
+        "wall_s": 0.316445
+      },
+      "http_counts": {
+        "200": 64,
+        "403": 64
+      },
+      "journal_bytes": 40960,
+      "journal_first_32": {
+        "cpu_s": 0.070374,
+        "max_ms": 22.2572,
+        "n": 32,
+        "p50_ms": 4.8876,
+        "p95_ms": 6.556,
+        "per_second": 180.87,
+        "wall_s": 0.176918
+      },
+      "journal_health_at_64": {
+        "cpu_s": 0.014233,
+        "max_ms": 1.4948,
+        "n": 10,
+        "p50_ms": 1.4129,
+        "p95_ms": 1.4948,
+        "per_second": 702.93,
+        "wall_s": 0.014226
+      },
+      "journal_next_32": {
+        "cpu_s": 0.082921,
+        "max_ms": 17.5847,
+        "n": 32,
+        "p50_ms": 5.2845,
+        "p95_ms": 8.9162,
+        "per_second": 172.5,
+        "wall_s": 0.18551
+      },
+      "lost": 0,
+      "mode": "with_context",
+      "observed": 64,
+      "repeat": 2
+    },
+    {
+      "dropped": 0,
+      "http": {
+        "cpu_s": 0.196806,
+        "max_ms": 397.0098,
+        "n": 128,
+        "p50_ms": 2.2584,
+        "p95_ms": 55.5441,
+        "per_second": 321.61,
+        "wall_s": 0.398001
+      },
+      "http_counts": {
+        "200": 64,
+        "403": 64
+      },
+      "lost": 0,
+      "mode": "without_context",
+      "observed": 64,
+      "repeat": 2
+    },
+    {
+      "dropped": 0,
+      "http": {
+        "cpu_s": 0.193027,
+        "max_ms": 231.1493,
+        "n": 128,
+        "p50_ms": 2.2326,
+        "p95_ms": 36.0853,
+        "per_second": 353.09,
+        "wall_s": 0.362511
+      },
+      "http_counts": {
+        "200": 64,
+        "403": 64
+      },
+      "lost": 0,
+      "mode": "without_context",
+      "observed": 64,
+      "repeat": 3
+    },
+    {
+      "dropped": 0,
+      "http": {
+        "cpu_s": 0.192788,
+        "max_ms": 336.3355,
+        "n": 128,
+        "p50_ms": 2.2206,
+        "p95_ms": 23.0477,
+        "per_second": 379.67,
+        "wall_s": 0.337139
+      },
+      "http_counts": {
+        "200": 64,
+        "403": 64
+      },
+      "journal_bytes": 40960,
+      "journal_first_32": {
+        "cpu_s": 0.067906,
+        "max_ms": 18.375,
+        "n": 32,
+        "p50_ms": 4.7396,
+        "p95_ms": 7.5763,
+        "per_second": 189.59,
+        "wall_s": 0.168781
+      },
+      "journal_health_at_64": {
+        "cpu_s": 0.014236,
+        "max_ms": 1.52,
+        "n": 10,
+        "p50_ms": 1.4132,
+        "p95_ms": 1.52,
+        "per_second": 703.62,
+        "wall_s": 0.014212
+      },
+      "journal_next_32": {
+        "cpu_s": 0.08469,
+        "max_ms": 25.389,
+        "n": 32,
+        "p50_ms": 5.047,
+        "p95_ms": 8.9254,
+        "per_second": 172.99,
+        "wall_s": 0.184986
+      },
+      "lost": 0,
+      "mode": "with_context",
+      "observed": 64,
+      "repeat": 3
+    }
+  ],
+  "median_of_run_statistics": {
+    "without_context": {
+      "p50_ms": 2.2584,
+      "p95_ms": 36.0853,
+      "per_second": 352.75,
+      "cpu_s": 0.196806,
+      "max_ms": 331.4581
+    },
+    "with_context": {
+      "p50_ms": 2.4131,
+      "p95_ms": 23.5944,
+      "per_second": 388.87,
+      "cpu_s": 0.197589,
+      "max_ms": 230.9249
+    },
+    "journal_first_32": {
+      "p50_ms": 4.8219,
+      "p95_ms": 7.5763,
+      "per_second": 188.81,
+      "cpu_s": 0.06975,
+      "max_ms": 18.375
+    },
+    "journal_next_32": {
+      "p50_ms": 5.2845,
+      "p95_ms": 8.9254,
+      "per_second": 172.5,
+      "cpu_s": 0.08469,
+      "max_ms": 23.7893
+    },
+    "journal_health_at_64": {
+      "p50_ms": 1.4132,
+      "p95_ms": 1.52,
+      "per_second": 702.93,
+      "cpu_s": 0.014236,
+      "max_ms": 1.52
+    }
+  }
+}
