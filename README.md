@@ -93,3 +93,7 @@ Opt-in authenticated schema 2 separates post-containment actor budgets from coar
 ## v0.19.0-alpha — application concurrency reserve
 
 Optional standalone WSGI admission gate with bounded in-flight application work and explicitly trusted reserve access. Not wired into authenticated startup. See [design and limits](docs/concurrency-v19.md) and [local evidence](evidence/v19-local.txt).
+
+## v0.20.0-alpha — authenticated concurrency reserve
+
+Opt-in schema 3 integrates application concurrency and reserve settings into authenticated startup, with real loopback HTTP qualification. See [design and limits](docs/reserve-v20.md) and [local evidence](evidence/v20-local.txt).

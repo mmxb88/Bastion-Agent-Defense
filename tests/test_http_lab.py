@@ -44,6 +44,9 @@ class HTTPTests(unittest.TestCase):
         def app(env, begin):
             with lock:
                 self.calls += 1
+            hook = getattr(self, 'application_hook', None)
+            if hook is not None:
+                hook(env)
             body = b'ok'
             begin('200 OK', [('Content-Type','text/plain'), ('Content-Length',str(len(body)))])
             return [body]
