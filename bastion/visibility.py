@@ -37,7 +37,7 @@ class VisibilityMonitor:
                     raise ValueError('invalid clock')
                 if type(queue) is not dict or type(sink) is not dict:
                     raise ValueError('invalid snapshots')
-                values = tuple(queue[k] for k in QUEUE) + tuple(sink[k] for k in SINK)
+                values = tuple(queue[k] for k in QUEUE) + tuple(sink[k] for k in SINK) + (sink.get('horizon_lost', 0),)
                 pending, active = queue['pending'], queue['active']
                 if not all(_counter(v) for v in values) or type(pending) is not int or not 0 <= pending <= 4096 or type(active) is not int or active not in (0, 1):
                     raise ValueError('invalid counts')
@@ -54,6 +54,8 @@ class VisibilityMonitor:
                 self._latched.add('counter_saturated')
             if queue['dropped'] or queue['worker_errors'] or sink['lost']:
                 self._latched.add('event_loss')
+            if sink.get('horizon_lost', 0):
+                self._latched.add('horizon_loss')
             if not queue['worker_alive'] and not queue['closed']:
                 self._latched.add('worker_exited')
             if not queue['worker_alive'] and (pending or active):

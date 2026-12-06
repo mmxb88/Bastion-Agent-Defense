@@ -17,11 +17,14 @@ class HorizonObservation:
 
 class Horizon:
     def __init__(self, *, window=3600, min_span=300, min_events=3,
-                 capacity=8192, clock=monotonic):
+                 capacity=8192, clock=monotonic, per_actor=None):
         if not all(type(v) is int for v in (window,min_span,min_events,capacity)):
             raise ValueError('invalid horizon limits')
         if not 1 <= min_span < window <= 86400 or not 3 <= min_events <= capacity <= 65536 or not callable(clock):
             raise ValueError('invalid horizon limits')
+        if per_actor is not None and (type(per_actor) is not int or not min_events <= per_actor <= capacity):
+            raise ValueError('invalid actor capacity')
+        self._actor_limit = capacity if per_actor is None else per_actor
         self._window,self._span,self._minimum,self._capacity=window,min_span,min_events,capacity
         self._clock=clock
         self._last=float('-inf')
@@ -45,6 +48,8 @@ class Horizon:
                     del self._actors[old.actor]
             if len(self._events)>=self._capacity:
                 return HorizonObservation(False,'capacity')
+            if len(self._actors.get(event.actor, ())) >= self._actor_limit:
+                return HorizonObservation(False,'actor_capacity')
             entry=(now,event)
             self._events.append(entry)
             history=self._actors.setdefault(event.actor,deque())
