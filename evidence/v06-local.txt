@@ -1,0 +1,11 @@
+Python 3.13.5
+Baseline: 90 tests passed (0.017s).
+Command: python -m unittest discover -s tests -v
+Ran 105 tests in 0.090s
+OK
+15 new tests and 90 regressions.
+Tested Git blobs:
+99ad97907dd3794a7f82ba627011756aaf5dc54f bastion/admin.py
+6d733e86254719e3c3591d480b9e74007a203d71 bastion/audit.py
+c567d3f008f4aa1ef83533b249ca0a75aa999476 tests/test_audit.py
+All other source/test files copied unchanged from v0.5 local baseline. Synthetic tests only.

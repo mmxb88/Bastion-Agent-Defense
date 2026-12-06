@@ -1,5 +1,5 @@
 """Local authenticated administrative commands; no network listener."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from threading import Lock
 from time import time
 import hmac
@@ -38,7 +38,7 @@ class Command:
 
 @dataclass(frozen=True)
 class Credential:
-    secret: bytes
+    secret: bytes = field(repr=False)
     assets: frozenset
     operations: frozenset
 

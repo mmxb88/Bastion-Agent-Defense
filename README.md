@@ -37,3 +37,7 @@ Reference WSGI containment gate for authenticated routes. Rejects contained scop
 ## v0.5.0-alpha — local administrative authentication
 
 HMAC-authenticated exact-scope administrative commands with asset/operation permissions, expiry and process-local anti-replay. No remote listener or durable replay protection. See [design and limits](docs/admin-v05.md) and [test evidence](evidence/v05-local.txt).
+
+## v0.6.0-alpha — authenticated local audit
+
+Persistent SQLite audit chain with HMAC-SHA-256 and externally retained checkpoints. Credential repr hides secret values. Not automatically wired into Admin; durable anti-replay deferred. See [design and limitations](docs/audit-v06.md) and [test evidence](evidence/v06-local.txt).
