@@ -189,3 +189,7 @@ Optional authenticated, durable first-fault blocking with no reset API. All 457 
 ## v0.43.0-alpha — authenticated runtime policy
 
 Schema 4 binds Horizon, queue, backup and bootstrap settings to the authenticated startup configuration. All 467 tests passed. See [design and limits](docs/runtime-policy-v43.md) and [qualification evidence](evidence/v43-ci.txt).
+
+## v0.44.0-alpha — authenticated supervisor policy
+
+Schema 5 authenticates supervisor settings; strict supervisor construction requires durable budget and latch and fresh authenticated readiness. Corrects a schema 4 concurrency enforcement regression. All 479 tests passed. See [design and limits](docs/supervisor-policy-v44.md) and [qualification evidence](evidence/v44-ci.txt).
