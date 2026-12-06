@@ -1,0 +1,12 @@
+Local rerun of v0.2.0-alpha source and test files, Python 3.13.5.
+Command: python -m unittest discover -s tests -v
+Ran 32 tests in 0.019s
+OK
+Synthetic events only; no external network or live attack validation.
+Source and test Git blob IDs of tested local files:
+918bdf99aa0404a76094b41d9b30312dc24b5457 bastion/__init__.py
+23b0e229786f85e5dc02a882e87ec3ccfb5374ad bastion/correlation.py
+468b0c48a7f94cc61102cf013a1a3209644f28dd bastion/engine.py
+20f8f2a5ffcb8b14414ba09453c1c7eed42f59b6 bastion/middleware.py
+7427cf48dc08efeec68855ed4e8edfb36a4bd70e tests/test_correlation.py
+ff47f2567767aade01ee24ec7cf2ec4475f79b17 tests/test_engine.py

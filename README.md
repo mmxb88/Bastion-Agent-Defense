@@ -1,1 +1,27 @@
-# Bastion-Agent-Defense
+# Bastion Agent Defense
+
+Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
+
+## v0.2.0-alpha
+
+- Bounded, thread-safe, process-local rate limiting and WSGI reference enforcement.
+- Observation-only correlation of typed security events from trusted collectors across actors and event categories per asset.
+- Explicit telemetry saturation signal and bounded receipt-time window.
+- Python standard library only; Python 3.10+ intended.
+
+Run locally: `python -m unittest discover -s tests -v`.
+
+## Security boundaries
+
+No attack attribution, offensive automation, external network activity, automated correlation-based enforcement, persistence or multi-node coordination. Client forwarding headers are not trusted. Behind a proxy, configure a trusted transport boundary; REMOTE_ADDR may be the proxy. Collectors must authenticate sources and deduplicate events upstream. Thresholds are provisional. Global throttling and peer capacity can deny legitimate service. Process-local state resets on restart. A decoy event is a signal, not proof of hostile intent.
+
+Synthetic tests are not evidence of efficacy against ARTEX or future AI agents. Not production-ready; use only in isolated authorized labs. Does not replace patching, MFA, least privilege, WAF, EDR or backups.
+
+## Roadmap
+
+1. Scoped, reversible containment with operator approval and expiry.
+2. Authenticated telemetry adapters, isolation and egress controls through established security systems.
+3. Independent replay qualification: precision, recall, false positives, latency, overload and held-out scenarios.
+4. Multi-node state, signed releases and safe updates.
+
+License pending owner confirmation.
