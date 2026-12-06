@@ -1,12 +1,13 @@
 """Reference WSGI containment gate for authenticated routes only."""
 from .containment import Scope, Result
 from .denial_collector import DenialCollector
+from .queued_denials import QueuedDenials
 
 
 class ContainmentGate:
     def __init__(self, app, containment, *, asset, denial_collector=None):
         Scope(asset, 'validation')
-        if denial_collector is not None and type(denial_collector) is not DenialCollector:
+        if denial_collector is not None and type(denial_collector) not in (DenialCollector, QueuedDenials):
             raise ValueError('invalid denial collector')
         self.denial_collector = denial_collector
         self.app = app

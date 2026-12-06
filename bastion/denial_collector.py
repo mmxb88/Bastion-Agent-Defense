@@ -18,14 +18,14 @@ class DenialCollector:
         self._counts = dict(observed=0, lost=0, review=0, urgent_review=0)
         self._lock = Lock()
 
-    def record(self, scope):
+    def record(self, scope, *, issued=None):
         """Never change the underlying denial decision on telemetry failure."""
         accepted, tier = False, None
         try:
             if type(scope) is not Scope:
                 raise ValueError('invalid scope')
             envelope = Envelope(self._collector, self._audience, uuid4().hex,
-                                int(self._clock()), Event(scope.asset, scope.actor, 'access_denied'))
+                                int(self._clock()) if issued is None else issued, Event(scope.asset, scope.actor, 'access_denied'))
             result = self._telemetry.ingest(envelope, sign(envelope, self._key))
             accepted, tier = result.status == 'observed', result.tier
         except Exception:

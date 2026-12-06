@@ -1,0 +1,15 @@
+Python 3.13.5
+Targeted: python -W error -m unittest discover -s tests -p test_queued_denials.py -v
+Ran 5 tests in 0.094s
+OK
+Full suite: python -W error -m unittest discover -s tests -q
+----------------------------------------------------------------------
+Ran 292 tests in 10.204s
+
+OK
+Exit code 0. No emitted warnings. 5 new tests and 287 regressions.
+Tested changed Git blobs:
+13d9efc9f00c206b481a62b9993a6e3798d3f15f bastion/queued_denials.py
+8ef894aa60d4a3bbdd0c6f7a3ec2c057d2cf4792 bastion/denial_collector.py
+a7b6d86a65811bf6d55089a41379f3b5401b3945 bastion/enforcement.py
+798212bcdfe4c8d99633be050c7acd722b4f9bef tests/test_queued_denials.py

@@ -1,0 +1,7 @@
+# v0.24.0-alpha — bounded asynchronous denial collection
+
+Optional QueuedDenials wraps DenialCollector, starting one daemon worker. Pass it as denial_collector to monitored_start. The existing synchronous mode remains unchanged. Request handling queues the confirmed scope with its original wall-clock timestamp, without waiting for downstream ingestion. The bounded pending queue holds 1–4096 scopes, plus one active delivery. Full or closed queues drop new events and count losses. Worker exceptions, pending work and worker liveness are visible in snapshot(); completed counts attempts, not successful ingestion. Consult the underlying collector's observed/lost counters as well. close(timeout) stops admission, attempts to drain and returns whether the worker exited; it does not cancel a blocked worker.
+
+A real loopback test deliberately stalls the sink, verifies four HTTP 403 responses and one legitimate HTTP 200, and measures three enqueued events and one dropped event with capacity two plus one active. Releasing the sink drains three accepted events. Other tests cover closure, stale timestamps, exceptions and invalid limits. No delayed event is made artificially fresh.
+
+Limits: process-local volatile queue, no durable delivery, no crash recovery, no automatic restart or export. Lock scheduling can delay enqueue; no hard real-time guarantee. A stalled worker can permanently occupy its single active slot. Queue configuration is supplied by trusted application code, not sealed startup settings. No real ARTEX evaluation or production deployment.

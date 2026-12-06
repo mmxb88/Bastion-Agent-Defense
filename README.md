@@ -109,3 +109,7 @@ Optional local typed telemetry adapter with collector permissions, HMAC authenti
 ## v0.23.0-alpha — observed containment denials
 
 Optional authenticated telemetry collection directly from confirmed containment decisions, with bounded loss counters and real loopback HTTP qualification. See [design and limits](docs/denial-collector-v23.md) and [local evidence](evidence/v23-local.txt).
+
+## v0.24.0-alpha — bounded asynchronous denial collection
+
+Optional bounded delivery queue separates containment decisions from downstream telemetry ingestion and exposes losses. See [design and limits](docs/queued-denials-v24.md) and [local evidence](evidence/v24-local.txt).
