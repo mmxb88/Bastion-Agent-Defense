@@ -1,0 +1,15 @@
+Candidate: c67a50ec15ca934aa55d60378447253ba6cb3a0f
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47694953280
+Job: 146225712459
+Python 3.14.4
+Command: python3 -W error -m unittest discover -s tests -v
+10 test_runtime_policy cases: all ok.
+Ran 467 tests in 8.420s
+OK
+Job and run conclusion: success.
+457 regressions and 10 new tests.
+Tested blobs:
+48626f3098add28a7fe56eb348d92717a886d94d bastion/startup.py
+5cadc61ceb4a758e6467fd7c8bf22535c69be5de bastion/runtime.py
+d8c4b66a4df3565ea6339b3b3b556338561ebd27 tests/test_runtime_policy.py
+One branch-only qualification workflow. Real local HTTP and temporary SQLite stores; no external targets or deployment.
