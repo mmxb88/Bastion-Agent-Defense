@@ -197,3 +197,7 @@ Schema 5 authenticates supervisor settings; strict supervisor construction requi
 ## v0.45.0-alpha — combined runtime and supervisor qualification
 
 Authenticated combined readiness and local process-boundary tests with schema 5, durable restart budget and latch. All 484 tests passed. See [design and limits](docs/combined-runtime-v45.md) and [qualification evidence](evidence/v45-ci.txt).
+
+## v0.46 — synthetic behavioral characterization
+
+Local diagnostic benchmark of 12 families and 120 synthetic variants. No production code changes. See [results and limits](docs/behavior-v46.md) and [local evidence](evidence/v46-local.txt).

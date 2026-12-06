@@ -1,0 +1,12 @@
+Parent: f1cb06a54d5df27be98797ed25605d415a957859
+Local Python 3.13.5
+Command: PYTHONPATH=. python -W error -m benchmarks.behavior_v46 > result.json
+Repeated evaluate() and verified equality, 120 cases, balanced labels, totals and zero lost observations.
+short: TP=20 FP=20 TN=40 FN=40 lost=0
+long_actor: TP=30 FP=30 TN=30 FN=30 lost=0
+long_distributed: TP=40 FP=30 TN=30 FN=20 lost=0
+Local benchmark Git blob: 39ff0893495ab5b05b5faf1a78c7d26659f76192
+Local output SHA256: a51910aaa458b4c6aac231ae514d8bf0d14340768673d9f92d6cdb6325a9ccb1
+Detector blobs: correlation.py 23b0e229786f85e5dc02a882e87ec3ccfb5374ad; horizon.py 5acef6976d3db37143f00e57e509e6b1fcd5eb1a.
+Containment reconstructed file hash differs: local ef1a072a296c5b7e849d4ccb90e1e20cf4b6f16a vs reported a7beea3728a2d5611c520072905c8ef2f8a61711; only _identifier is used and its text matches.
+No Actions, no external targets, no full regression, no production code changes. Synthetic fixture, not independent observations.
