@@ -1,0 +1,7 @@
+# v0.12.0-alpha — authenticated administrative audit
+
+Optional AdminJournal records an intent and a result around authenticated, authorized, nonce-reserved operations. A SHA-256 command fingerprint correlates events. No raw tag or credential is recorded. Rejected authentication and replay are not logged by this adapter. An intent failure prevents the effect; a result failure returns audit_uncertain, which explicitly does not mean rollback. Both latch the journal closed for further administration. A dedicated audit stream is required; reopening rejects an unanchored tail or a final unfinished intent.
+
+The caller must supply an independently protected durable checkpoint read and atomic compare-and-advance callback, plus exclusive ownership of the audit stream (single writer instance, no other appenders). Tests simulate these callbacks in memory; no durable external checkpoint implementation is provided. The journal, nonce reservation and containment effect are separate transactions, not exactly-once or atomic. A crash may require manual reconciliation. A backend unavailable result can itself conceal a committed effect; reconcile before retry. The checkpoint does not protect a compromised process, signer or independent store. Existing Admin without journal is unchanged. Raw identifiers are plaintext in SQLite. No production deployment or live attack qualification.
+
+Next: actual loopback HTTP integration and availability tests, independent checkpoint store and operator recovery procedure.

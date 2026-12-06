@@ -61,3 +61,7 @@ Strict authenticated configuration loader and reference WSGI factory reopening e
 ## v0.11.0-alpha — request-time integrity watchdog
 
 Optional monitored startup pins authenticated configuration bytes and latches on observed configuration changes or read failures. See [design and limitations](docs/watchdog-v11.md) and [local evidence](evidence/v11-local.txt).
+
+## v0.12.0-alpha — administrative audit integration
+
+Optional intent/result journaling for authenticated administrative operations with an external checkpoint contract and explicit uncertainty on post-effect logging failure. See [design and limits](docs/admin-journal-v12.md) and [local test evidence](evidence/v12-local.txt).

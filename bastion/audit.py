@@ -55,6 +55,16 @@ class Audit:
             db.execute('BEGIN')
             return self._scan(db, checkpoint)
 
+    def last_payload(self, checkpoint):
+        """Return the final authenticated payload only at an exact checkpoint."""
+        with closing(sqlite3.connect(self._path)) as db:
+            db.execute('BEGIN')
+            if self._scan(db, checkpoint) != checkpoint:
+                raise AuditError('unanchored audit tail')
+            if checkpoint[0] == 0:
+                return None
+            return db.execute('SELECT payload FROM audit WHERE seq=?', (checkpoint[0],)).fetchone()[0]
+
     def append(self, *, operation, asset, actor, outcome, checkpoint):
         fields = (operation, asset, actor, outcome)
         if not all(_identifier(v) for v in fields):

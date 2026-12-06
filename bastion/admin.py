@@ -7,6 +7,7 @@ import json
 import math
 from .containment import Scope, Result, _identifier
 from .replay import ReplayStore
+from .admin_journal import AdminJournal
 
 
 @dataclass(frozen=True)
@@ -58,7 +59,7 @@ def authenticate(command, secret):
 
 class Admin:
     def __init__(self, containment, credentials, *, audience, clock=time,
-                 capacity=4096, max_validity=60, replay_store=None):
+                 capacity=4096, max_validity=60, replay_store=None, journal=None):
         if not _identifier(audience) or type(capacity) is not int or not 1 <= capacity <= 65536 or type(max_validity) is not int or not 1 <= max_validity <= 300:
             raise ValueError('invalid configuration')
         self._keys = dict(credentials)
@@ -68,6 +69,9 @@ class Admin:
         self._capacity, self._max_validity = capacity, max_validity
         if replay_store is not None and (type(replay_store) is not ReplayStore or replay_store.audience != audience or replay_store.capacity != capacity):
             raise ValueError('replay configuration mismatch')
+        if journal is not None and type(journal) is not AdminJournal:
+            raise ValueError('invalid administrative journal')
+        self._journal = journal
         self._replay_store = replay_store
         self._seen = {}
         self._last = float('-inf')
@@ -107,9 +111,11 @@ class Admin:
                 if len(self._seen) >= self._capacity:
                     return Result('capacity')
                 self._seen[token] = command.expires
-            try:
-                if command.operation == 'approve':
-                    return self._backend.approve(command.scope, command.value, approval_id=command.nonce)
-                return self._backend.revoke(command.scope, revision=command.value)
-            except Exception:
-                return Result('unavailable')
+            def effect():
+                try:
+                    if command.operation == 'approve':
+                        return self._backend.approve(command.scope, command.value, approval_id=command.nonce)
+                    return self._backend.revoke(command.scope, revision=command.value)
+                except Exception:
+                    return Result('unavailable')
+            return self._journal.execute(command, effect) if self._journal is not None else effect()
