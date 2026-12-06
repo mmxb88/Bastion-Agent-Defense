@@ -73,3 +73,12 @@ class StartupTests(unittest.TestCase):
     def test_configuration_mismatch(self):
         with self.assertRaises(ValueError): self.startup(capacity=3)
     def test_untrusted_identity(self): self.assertEqual(self.request(self.startup(),None),'403 Forbidden')
+
+    def test_schema_two_limits(self):
+        cfg = self.check(schema=2, per_actor=1, max_actors=8)
+        self.assertEqual(cfg.actor_policy.per_peer,1)
+        for changes in ({'per_actor':3,'max_actors':8},{'per_actor':1,'max_actors':0},{'per_actor':True,'max_actors':8},{'per_actor':1}):
+            with self.assertRaises(ValueError): self.check(schema=2, **changes)
+
+    def test_schema_one_rejects_actor_fields(self):
+        with self.assertRaises(ValueError): self.check(per_actor=1,max_actors=8)

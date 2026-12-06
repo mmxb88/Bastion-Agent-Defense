@@ -85,3 +85,7 @@ Optional authenticated freshness, replay reservation and concurrency guard for d
 ## v0.17.0-alpha — availability characterization
 
 Three bounded real loopback HTTP workloads quantify legitimate access and reproduce a shared-peer collateral denial limitation. This is characterization, not a mitigation. See [findings and limits](docs/availability-v17.md) and [local evidence](evidence/v17-local.txt).
+
+## v0.18.0-alpha — split admission budgets
+
+Opt-in authenticated schema 2 separates post-containment actor budgets from coarse peer/global admission. The shared-peer scenario improves with a raised peer ceiling; full transport exhaustion still denies legitimate traffic. See [design and limits](docs/split-budget-v18.md) and [local evidence](evidence/v18-local.txt).

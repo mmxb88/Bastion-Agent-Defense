@@ -29,13 +29,14 @@ class QuietHandler(WSGIRequestHandler):
 class HTTPTests(unittest.TestCase):
     per_peer = 8
     global_limit = 32
+    config_extra = {}
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name)/'state.db'
         self.backend = DurableContainment(self.path, instance='lab', capacity=8, max_ttl=30, protected_actors=('root',), initialize=True)
         self.tokens = {name: secrets.token_hex(32) for name in ('alice', 'bob', 'root')}
-        self.data = json.dumps(dict(schema=1, asset='api', window=60, per_peer=self.per_peer, global_limit=self.global_limit, max_peers=8, capacity=8, max_ttl=30, protected_actors=['root'], protected_assets=[])).encode()
+        self.data = json.dumps(dict(dict(schema=1, asset='api', window=60, per_peer=self.per_peer, global_limit=self.global_limit, max_peers=8, capacity=8, max_ttl=30, protected_actors=['root'], protected_assets=[]), **getattr(self, 'config_extra', {}))).encode()
         key = secrets.token_bytes(32)
         cp = seal(self.data, key, instance='lab', purpose='config', generation=1)
         self.calls = 0

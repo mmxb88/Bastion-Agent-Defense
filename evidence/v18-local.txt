@@ -1,0 +1,15 @@
+Python 3.13.5
+Targeted: python -W error -m unittest discover -s tests -p test_split_budget.py -v
+Ran 6 tests in 1.136s
+OK
+Initial full suite: 243 tests, 3 errors due to missing config_extra in inherited baseline fixture. Corrected fixture default, not expected results.
+Final: python -W error -m unittest discover -s tests -q
+Ran 243 tests in 9.493s
+OK
+8 new tests and 235 regressions. No emitted warnings in final run.
+Tested changed Git blobs:
+ad47da167ea62156db636ee8984470f88115df8e bastion/middleware.py
+592c834f53489ab0478d875832246b1791cafd23 bastion/startup.py
+96c3d1b5e7b9179c3d37ed757c8462c44be94f1d tests/test_http_lab.py
+64556b85d18110a5129869919040bd9570bb2a7f tests/test_startup.py
+c1a570eedc1320fd6099787a0bd7826fd557dd36 tests/test_split_budget.py
