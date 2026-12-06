@@ -1,0 +1,29 @@
+name: One-off V56 runtime context qualification
+on:
+  push:
+    branches: [qualification-v56]
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve exact public commit
+        run: |
+          set -eu
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Qualify affected runtime and local HTTP paths
+        working-directory: source
+        run: |
+          set -eu
+          python3 -m venv /tmp/bastion-v56
+          /tmp/bastion-v56/bin/python -m pip install --disable-pip-version-check -r requirements-context-crypto.txt
+          /tmp/bastion-v56/bin/python --version
+          git rev-parse HEAD
+          for pattern in 'test_runtime*.py' test_combined_runtime.py test_denial_collector.py test_context_telemetry.py test_witnessed_context.py; do
+            /tmp/bastion-v56/bin/python -W error -m unittest discover -s tests -p "$pattern" -v
+          done

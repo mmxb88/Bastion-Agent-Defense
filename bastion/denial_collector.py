@@ -5,11 +5,12 @@ from uuid import uuid4
 from .containment import Scope, _identifier
 from .correlation import Event
 from .telemetry import Envelope, Telemetry, sign
+from .context_telemetry import ContextTelemetry
 
 
 class DenialCollector:
     def __init__(self, telemetry, key, *, collector, audience, clock=time):
-        if type(telemetry) is not Telemetry or type(key) is not bytes or len(key) < 32:
+        if type(telemetry) not in (Telemetry, ContextTelemetry) or type(key) is not bytes or len(key) < 32:
             raise ValueError('invalid collector credentials')
         if not _identifier(collector) or not _identifier(audience) or not callable(clock):
             raise ValueError('invalid collector configuration')
@@ -27,6 +28,8 @@ class DenialCollector:
             envelope = Envelope(self._collector, self._audience, uuid4().hex,
                                 int(self._clock()) if issued is None else issued, Event(scope.asset, scope.actor, 'access_denied'))
             result = self._telemetry.ingest(envelope, sign(envelope, self._key))
+            if type(self._telemetry) is ContextTelemetry:
+                result=result.base
             accepted, tier = result.status == 'observed', result.tier
             horizon_failed = result.horizon is not None and not result.horizon.accepted
         except Exception:

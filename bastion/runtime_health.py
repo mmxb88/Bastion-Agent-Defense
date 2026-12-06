@@ -12,6 +12,7 @@ def runtime_health(runtime,key,*,instance,containment_ready):
     def ready():
         h=runtime.health()
         return (h.configuration=='healthy' and h.visibility.status=='healthy'
-                and h.backup.status=='healthy' and containment_ready() is True)
+                and h.backup.status=='healthy' and h.context in ('disabled','healthy')
+                and containment_ready() is True)
 
     return HealthAdmission(HealthEndpoint(ready,key,instance=instance),key,instance=instance)
