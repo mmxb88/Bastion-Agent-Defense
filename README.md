@@ -133,3 +133,7 @@ Dedicated SQLite checkpoint anchor with HMAC authentication and atomic compare-a
 ## v0.29.0-alpha — witnessed checkpoints
 
 Dual authenticated checkpoint coordination, strict agreement, and rollback characterization. All 337 tests passed, including a negative control documenting coordinated rollback of all three local stores. See [design and limits](docs/witness-v29.md) and [qualification evidence](evidence/v29-ci.txt).
+
+## v0.30.0-alpha — read-only recovery diagnosis
+
+Authenticated offline incident-store diagnosis, without automatic repair. All 350 tests passed. See [design and limits](docs/recovery-v30.md) and [qualification evidence](evidence/v30-ci.txt).
