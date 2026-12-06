@@ -56,6 +56,7 @@ class ContextTelemetry:
         self._telemetry,self._verifier=telemetry,verifier
         self._capacity,self._retention,self._clock=capacity,retention,clock
         self._entries={}
+        self._lost=False
         self._high=float('-inf')
         self._lock=Lock()
 
@@ -67,6 +68,23 @@ class ContextTelemetry:
         self._entries={k:v for k,v in self._entries.items() if v.expires>now}
         return now
 
+    def references(self):
+        """Trusted local consumer only; bounded snapshot of live references."""
+        with self._lock:
+            self._now()
+            return tuple((ref,e.event,e.tier) for ref,e in self._entries.items())
+
+    def healthy(self):
+        with self._lock:
+            try:
+                self._now()
+                if self._journal is not None:
+                    self._journal.verify()
+                return not self._lost
+            except Exception:
+                self._lost=True
+                return False
+
     def ingest(self,envelope,tag):
         base=self._telemetry.ingest(envelope,tag)
         if base.status!='observed':
@@ -75,13 +93,16 @@ class ContextTelemetry:
             try:
                 now=self._now()
                 if len(self._entries)>=self._capacity:
+                    self._lost=True
                     return ContextAdmission(base,'context_capacity')
                 ref=secrets.token_hex(32)
                 if ref in self._entries:
+                    self._lost=True
                     return ContextAdmission(base,'context_unavailable')
                 self._entries[ref]=_Entry(envelope.event,base.tier,now+self._retention)
                 return ContextAdmission(base,'registered',ref)
             except Exception:
+                self._lost=True
                 return ContextAdmission(base,'context_unavailable')
 
     def annotate(self,claim,tag):
@@ -91,6 +112,7 @@ class ContextTelemetry:
             try:
                 self._now()
             except Exception:
+                self._lost=True
                 return Annotation('context_unavailable')
             entry=self._entries.get(claim.event_id)
             if entry is None:
@@ -106,6 +128,7 @@ class ContextTelemetry:
                     return Annotation('duplicate',entry.tier,claims,
                                       len({role for _,role in claims})>1)
                 except Exception:
+                    self._lost=True
                     claims=tuple(sorted(entry.claims))
                     return Annotation('context_retention_uncertain',entry.tier,claims,
                                       len({role for _,role in claims})>1)

@@ -237,3 +237,7 @@ Optional rotating journal stream supports up to eight staged AES-256 keys and re
 ## v0.55.0-alpha — witnessed rotating context evidence
 
 Dedicated rotating encrypted journal requires agreement between two separately keyed checkpoints. 66 targeted tests passed, including eleven new tests and explicit reproduction of the all-stores rollback limitation. See [design and limits](docs/witnessed-context-v55.md) and [qualification evidence](evidence/v55-ci.txt).
+
+## v0.56.0-alpha — optional witnessed context runtime integration
+
+Connects admitted HTTP denials to authenticated contextual annotations and encrypted witnessed storage, with degraded health reporting. 65 targeted tests passed, including seven new tests. See [design and limits](docs/runtime-context-v56.md) and [qualification evidence](evidence/v56-ci.txt).
