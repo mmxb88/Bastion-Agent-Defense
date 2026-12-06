@@ -193,3 +193,7 @@ Schema 4 binds Horizon, queue, backup and bootstrap settings to the authenticate
 ## v0.44.0-alpha — authenticated supervisor policy
 
 Schema 5 authenticates supervisor settings; strict supervisor construction requires durable budget and latch and fresh authenticated readiness. Corrects a schema 4 concurrency enforcement regression. All 479 tests passed. See [design and limits](docs/supervisor-policy-v44.md) and [qualification evidence](evidence/v44-ci.txt).
+
+## v0.45.0-alpha — combined runtime and supervisor qualification
+
+Authenticated combined readiness and local process-boundary tests with schema 5, durable restart budget and latch. All 484 tests passed. See [design and limits](docs/combined-runtime-v45.md) and [qualification evidence](evidence/v45-ci.txt).
