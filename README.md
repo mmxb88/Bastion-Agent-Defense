@@ -141,3 +141,7 @@ Authenticated offline incident-store diagnosis, without automatic repair. All 35
 ## v0.31.0-alpha — long-window behavioral correlation
 
 Optional authenticated telemetry horizon with bounded persistent-activity and cross-asset signals. All 362 tests passed. See [design and limits](docs/horizon-v31.md) and [qualification evidence](evidence/v31-ci.txt).
+
+## v0.32.0-alpha — horizon fairness and loss visibility
+
+Optional per-actor horizon quota and separate long-window loss reporting. All 372 tests passed. See [design and limits](docs/horizon-fairness-v32.md) and [qualification evidence](evidence/v32-ci.txt).

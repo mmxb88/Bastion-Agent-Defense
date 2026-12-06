@@ -20,7 +20,7 @@ class DenialCollector:
 
     def record(self, scope, *, issued=None):
         """Never change the underlying denial decision on telemetry failure."""
-        accepted, tier = False, None
+        accepted, tier, horizon_failed = False, None, False
         try:
             if type(scope) is not Scope:
                 raise ValueError('invalid scope')
@@ -28,12 +28,17 @@ class DenialCollector:
                                 int(self._clock()) if issued is None else issued, Event(scope.asset, scope.actor, 'access_denied'))
             result = self._telemetry.ingest(envelope, sign(envelope, self._key))
             accepted, tier = result.status == 'observed', result.tier
+            horizon_failed = result.horizon is not None and not result.horizon.accepted
         except Exception:
             pass
         with self._lock:
             names = ['observed' if accepted else 'lost']
             if accepted and tier in ('review', 'urgent_review'):
                 names.append(tier)
+            # Optional counter preserves the legacy snapshot shape until a loss occurs.
+            if horizon_failed:
+                self._counts.setdefault('horizon_lost', 0)
+                names.append('horizon_lost')
             for name in names:
                 self._counts[name] = min(self._counts[name] + 1, 2**63 - 1)
 

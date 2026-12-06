@@ -1,0 +1,16 @@
+Candidate: 29396fdcb15ad483f6800b75e2c129d301c444c6
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47691192912
+Job: 146213816506
+Python 3.14.4
+Command: python3 -W error -m unittest discover -s tests -v
+10 test_horizon_fairness cases: all ok.
+Ran 372 tests in 3.517s
+OK
+Job and run conclusion: success.
+362 regressions and 10 new tests.
+Tested blobs:
+4fa687ff0a57d36199bdc9719d1f1cf02c9200d5 bastion/horizon.py
+beea5ade4b88e1ec49cefca207548702d6028a8f bastion/denial_collector.py
+1d25edec8e3c453b1bbedb5d6fc6175d3c4d5aee bastion/visibility.py
+74f888079a83ce340aaa81eb25b747891d8de27f tests/test_horizon_fairness.py
+One branch-only qualification workflow. No external target or deployment.
