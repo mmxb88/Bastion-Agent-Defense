@@ -45,3 +45,7 @@ Persistent SQLite audit chain with HMAC-SHA-256 and externally retained checkpoi
 ## v0.7.0-alpha — persistent replay protection
 
 Optional SQLite-backed nonce reservation, clock rollback detection and fail-closed administration on store loss. See [design and limits](docs/replay-v07.md) and [local evidence](evidence/v07-local.txt).
+
+## v0.8.0-alpha — durable containment
+
+Optional SQLite backend persists scopes and revision counters across reopening. New credentials and audience required when creating a replacement store. See [design and limits](docs/durable-v08.md) and [local evidence](evidence/v08-local.txt).
