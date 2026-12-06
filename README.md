@@ -65,3 +65,7 @@ Optional monitored startup pins authenticated configuration bytes and latches on
 ## v0.12.0-alpha — administrative audit integration
 
 Optional intent/result journaling for authenticated administrative operations with an external checkpoint contract and explicit uncertainty on post-effect logging failure. See [design and limits](docs/admin-journal-v12.md) and [local test evidence](evidence/v12-local.txt).
+
+## v0.13.0-alpha — loopback HTTP qualification
+
+Eight real loopback HTTP integration tests using synthetic identities, temporary SQLite state and the existing startup/watchdog/enforcement stack. See [scope and limitations](docs/http-lab-v13.md) and [local evidence](evidence/v13-local.txt).
