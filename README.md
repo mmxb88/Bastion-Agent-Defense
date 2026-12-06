@@ -97,3 +97,7 @@ Optional standalone WSGI admission gate with bounded in-flight application work 
 ## v0.20.0-alpha — authenticated concurrency reserve
 
 Opt-in schema 3 integrates application concurrency and reserve settings into authenticated startup, with real loopback HTTP qualification. See [design and limits](docs/reserve-v20.md) and [local evidence](evidence/v20-local.txt).
+
+## v0.21.0-alpha — observation-only behavioral triage
+
+Two review tiers and an explicit degraded-visibility state. Twelve labeled synthetic scenarios characterize false positives and missed detections without automatic enforcement. See [design and limits](docs/triage-v21.md) and [local evidence](evidence/v21-local.txt).
