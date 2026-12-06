@@ -149,3 +149,7 @@ Optional per-actor horizon quota and separate long-window loss reporting. All 37
 ## v0.33.0-alpha — distributed horizon and asset quotas
 
 Optional long-window distributed correlation and per-asset capacity. All 380 tests passed. Designed eight-scenario characterization measures the recall/false-positive tradeoff. See [design and limits](docs/horizon-distributed-v33.md) and [qualification evidence](evidence/v33-ci.txt).
+
+## v0.34.0-alpha — authenticated horizon snapshots
+
+Optional authenticated history export and restore into a fresh Horizon with downtime expiry and configuration validation. All 393 tests passed. See [design and limits](docs/horizon-snapshot-v34.md) and [qualification evidence](evidence/v34-ci.txt).
