@@ -217,3 +217,7 @@ Optional event-bound annotations and conflicting-role reporting without changing
 ## v0.50.0-alpha — anchored context evidence retention
 
 Optional authenticated evidence journal preserving base alert tiers. 51 targeted tests passed, including 10 new tests. See [design and limits](docs/context-journal-v50.md) and [qualification evidence](evidence/v50-ci.txt).
+
+## v0.51.0-alpha — experimental context record encryption codec
+
+Standalone AES-256-GCM codec with nine targeted local tests. Existing journals are not yet encrypted. Optional dependency: `requirements-context-crypto.txt`. See [design and limitations](docs/context-cipher-v51.md) and [local evidence](evidence/v51-local.txt).
