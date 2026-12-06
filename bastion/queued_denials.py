@@ -5,12 +5,16 @@ from time import time
 import math
 from .containment import Scope
 from .denial_collector import DenialCollector
+from .incident_journal import IncidentJournal
 
 
 class QueuedDenials:
-    def __init__(self, collector, *, capacity=128):
+    def __init__(self, collector, *, capacity=128, journal=None):
         if type(collector) is not DenialCollector or type(capacity) is not int or not 1 <= capacity <= 4096:
             raise ValueError('invalid queue configuration')
+        if journal is not None and type(journal) is not IncidentJournal:
+            raise ValueError('invalid incident journal')
+        self._journal = journal
         self._collector, self._capacity = collector, capacity
         self._cv, self._queue = Condition(), deque()
         self._closed = self._active = False
@@ -40,6 +44,12 @@ class QueuedDenials:
                 scope, issued = self._queue.popleft()
                 self._active = True
             try:
+                if self._journal is not None:
+                    try:
+                        self._journal.record(scope, issued=issued)
+                    except Exception:
+                        with self._cv:
+                            self._count('worker_errors')
                 self._collector.record(scope, issued=issued)
             except Exception:
                 with self._cv:

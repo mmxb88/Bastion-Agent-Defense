@@ -121,3 +121,7 @@ Standalone monitor for trusted queue and collector snapshots. Fourteen new isola
 ## v0.26.0-alpha — integrated visibility qualification
 
 All 309 tests passed on the exact qualification candidate, including three new live queue/loopback integration tests. See [scope and limits](docs/visibility-v26.md) and [CI evidence](evidence/v26-ci.txt).
+
+## v0.27.0-alpha — durable incident retention
+
+Optional authenticated incident journal on the asynchronous denial worker. Complete suite: 317 tests passed. See [design and limits](docs/incident-journal-v27.md) and [qualification evidence](evidence/v27-ci.txt).

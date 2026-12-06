@@ -20,7 +20,7 @@ class QueueHTTPTests(unittest.TestCase):
         self.correlator = Correlator()
         self.telemetry = Telemetry(self.correlator, {'gate':Collector(key,frozenset({'api'}),frozenset({'access_denied'}))}, audience='lab')
         self.sink = DenialCollector(self.telemetry,key,collector='gate',audience='lab')
-        self.denial_collector = QueuedDenials(self.sink,capacity=2)
+        self.denial_collector = QueuedDenials(self.sink,capacity=2,journal=getattr(self,'journal',None))
         self.addCleanup(self.denial_collector.close, 2)
         fixture.fixture.HTTPTests.setUp(self)
 
