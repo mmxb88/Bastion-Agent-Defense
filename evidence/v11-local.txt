@@ -1,0 +1,10 @@
+Python 3.13.5
+Command: python -m unittest discover -s tests -q
+Ran 183 tests in 0.391s
+OK
+12 new tests and 171 regression tests.
+WSGIWarning: QUERY_STRING is not in the WSGI environment.
+Tested Git blobs:
+7482c56e0c7b969bfbe4f5aa7bcfa94a62710a57 bastion/watchdog.py
+23864ea35b4483c8c34db23f845f959d2f03da4a tests/test_watchdog.py
+Local synthetic requests; temporary SQLite databases. No live attack or production deployment.

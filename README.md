@@ -57,3 +57,7 @@ Authenticated exact-byte configuration and snapshot checkpoints bound to instanc
 ## v0.10.0-alpha — authenticated startup
 
 Strict authenticated configuration loader and reference WSGI factory reopening existing durable containment. See [design and limits](docs/startup-v10.md) and [local evidence](evidence/v10-local.txt).
+
+## v0.11.0-alpha — request-time integrity watchdog
+
+Optional monitored startup pins authenticated configuration bytes and latches on observed configuration changes or read failures. See [design and limitations](docs/watchdog-v11.md) and [local evidence](evidence/v11-local.txt).
