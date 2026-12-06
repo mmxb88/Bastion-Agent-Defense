@@ -77,3 +77,7 @@ Passive subprocess/loopback readiness probe tested with real synthetic child pro
 ## v0.15.0-alpha — authenticated local readiness
 
 Challenge-bound HMAC request and response authentication with a dedicated loopback health endpoint. Lab readiness checks actual configuration watchdog and containment backend. See [design and limitations](docs/health-v15.md) and [local evidence](evidence/v15-local.txt).
+
+## v0.16.0-alpha — bounded health admission
+
+Optional authenticated freshness, replay reservation and concurrency guard for dedicated local readiness. See [design and limits](docs/health-guard-v16.md) and [local test evidence](evidence/v16-local.txt).

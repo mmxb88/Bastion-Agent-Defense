@@ -3,6 +3,8 @@ import hmac
 import json
 import math
 import secrets
+from time import time
+from .health_guard import freshness_headers
 from http.client import HTTPConnection, HTTPException
 from subprocess import Popen
 from .containment import _identifier
@@ -49,7 +51,7 @@ class HealthEndpoint:
         return [b'']
 
 
-def authenticated_probe(process, port, key, *, instance, timeout=0.5):
+def authenticated_probe(process, port, key, *, instance, timeout=0.5, fresh=False):
     _validate(key, instance)
     if not isinstance(process, Popen) or type(port) is not int or not 1 <= port <= 65535 or type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 < timeout <= 5:
         raise ValueError('invalid probe settings')
@@ -59,7 +61,10 @@ def authenticated_probe(process, port, key, *, instance, timeout=0.5):
     nonce = secrets.token_hex(32)
     conn = HTTPConnection('127.0.0.1', port, timeout=timeout)
     try:
-        conn.request('GET', '/healthz', headers={'Connection': 'close', 'X-Bastion-Nonce': nonce, 'X-Bastion-Auth': _tag(key, instance, nonce, 'request')})
+        headers = {'Connection': 'close', 'X-Bastion-Nonce': nonce, 'X-Bastion-Auth': _tag(key, instance, nonce, 'request')}
+        if fresh:
+            headers.update(freshness_headers(key, instance, nonce, int(time())))
+        conn.request('GET', '/healthz', headers=headers)
         with conn.getresponse() as response:
             status = response.status
             proof = response.getheader('X-Bastion-Proof')

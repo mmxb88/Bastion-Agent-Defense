@@ -12,6 +12,7 @@ CHILD = '''import sys, json
 from pathlib import Path
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 from bastion.health import HealthEndpoint
+from bastion.health_guard import HealthAdmission
 from bastion.integrity import seal
 from bastion.durable import DurableContainment
 from bastion.containment import Scope
@@ -31,7 +32,8 @@ def fake(env, begin):
     begin('204 No Content', []); return [b'']
 class Quiet(WSGIRequestHandler):
     def log_message(self,*args): pass
-server = make_server('127.0.0.1',0,endpoint if mode == 'real' else fake,handler_class=Quiet)
+if mode == 'fresh': endpoint = HealthAdmission(endpoint,key,instance='lab')
+server = make_server('127.0.0.1',0,endpoint if mode in ('real','fresh') else fake,handler_class=Quiet)
 print(server.server_port,flush=True)
 server.serve_forever()
 '''
@@ -53,6 +55,10 @@ class HealthTests(unittest.TestCase):
     def test_real_guard(self):
         p,port,_ = self.child()
         self.assertEqual(authenticated_probe(p,port,KEY,instance='lab').status,'healthy')
+    def test_fresh_probe(self):
+        p,port,_ = self.child('fresh')
+        self.assertEqual(authenticated_probe(p,port,KEY,instance='lab',fresh=True).status,'healthy')
+        self.assertEqual(authenticated_probe(p,port,KEY,instance='lab').status,'authentication_failed')
     def test_fake_endpoint(self):
         p,port,_ = self.child('fake')
         self.assertEqual(authenticated_probe(p,port,KEY,instance='lab').status,'authentication_failed')

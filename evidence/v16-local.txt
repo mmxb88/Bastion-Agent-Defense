@@ -1,0 +1,13 @@
+Python 3.13.5
+Command: python -W error -m unittest discover -s tests -q
+----------------------------------------------------------------------
+Ran 232 tests in 8.671s
+
+OK
+11 new tests, 221 regressions. No emitted warnings.
+Tested changed Git blobs:
+a8514f1bcb90365d8d4008d5f7044df74f5d31b0 bastion/health.py
+65d6c2c5ef255662920ae38aa96bcbd8156dce97 bastion/health_guard.py
+25b5f1714e8a6264f00159c9d3fd45732038b0f1 tests/test_health_guard.py
+7f7dba0f821416686da81e2f11f3638427ebf20a tests/test_health.py
+Real loopback subprocess test and synthetic direct requests. No external traffic.
