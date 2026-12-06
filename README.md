@@ -89,3 +89,7 @@ Three bounded real loopback HTTP workloads quantify legitimate access and reprod
 ## v0.18.0-alpha — split admission budgets
 
 Opt-in authenticated schema 2 separates post-containment actor budgets from coarse peer/global admission. The shared-peer scenario improves with a raised peer ceiling; full transport exhaustion still denies legitimate traffic. See [design and limits](docs/split-budget-v18.md) and [local evidence](evidence/v18-local.txt).
+
+## v0.19.0-alpha — application concurrency reserve
+
+Optional standalone WSGI admission gate with bounded in-flight application work and explicitly trusted reserve access. Not wired into authenticated startup. See [design and limits](docs/concurrency-v19.md) and [local evidence](evidence/v19-local.txt).
