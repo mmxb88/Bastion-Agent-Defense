@@ -23,13 +23,22 @@ class DuplicateContextClaim(AuditError):
 
 class ContextJournal:
     """No reset or repair API. External trusted anchor required."""
-    def __init__(self,path,key,anchor,*,capacity=1024,initialize=False,encryption_key=None):
+    def __init__(self,path,key,anchor,*,capacity=1024,initialize=False,encryption_key=None,rotation_keys=None):
         if (type(key) is not bytes or len(key)<32 or type(anchor) is not CheckpointStore
-                or anchor._stream not in ('context-journal','context-journal-encrypted') or key==anchor._key
+                or anchor._stream not in ('context-journal','context-journal-encrypted','context-journal-rotating') or key==anchor._key
                 or type(capacity) is not int or not 1<=capacity<=4096
                 or type(initialize) is not bool):
             raise ValueError('invalid context journal configuration')
-        encrypted=anchor._stream=='context-journal-encrypted'
+        rotating=anchor._stream=='context-journal-rotating'
+        encrypted=rotating or anchor._stream=='context-journal-encrypted'
+        if rotating:
+            if (encryption_key is not None or type(rotation_keys) is not tuple or not 1<=len(rotation_keys)<=8
+                    or not all(type(k) is bytes and len(k)==32 and k not in (key,anchor._key) for k in rotation_keys)
+                    or len(set(rotation_keys))!=len(rotation_keys)):
+                raise ValueError('invalid rotation keyring')
+            encryption_key=rotation_keys[0]
+        elif rotation_keys is not None:
+            raise ValueError('rotating anchor required')
         if encrypted:
             if type(encryption_key) is not bytes or len(encryption_key)!=32 or encryption_key in (key,anchor._key):
                 raise ValueError('dedicated encryption key required')
@@ -37,9 +46,11 @@ class ContextJournal:
             raise ValueError('encrypted anchor required')
         self._path=Path(path).absolute()
         self._key,self._anchor,self._capacity=key,anchor,capacity
+        self._rotation_keys=rotation_keys
         self._encryption_key=encryption_key
         self._cipher=ContextCipher(encryption_key,instance=anchor._instance) if encrypted else None
-        self._table='encrypted_claims' if encrypted else 'claims'
+        self._ciphers=tuple(ContextCipher(k,instance=anchor._instance) for k in rotation_keys) if rotating else ()
+        self._table='rotating_claims' if rotating else 'encrypted_claims' if encrypted else 'claims'
         self._limit=MAX_PAYLOAD+OVERHEAD if encrypted else MAX_PAYLOAD
         self._lock=Lock()
         self._fault=False
@@ -67,7 +78,7 @@ class ContextJournal:
 
     def _format(self,db):
         names={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' LIMIT 4")}
-        expected={'encrypted_claims','crypto_meta'} if self._cipher is not None else {'claims'}
+        expected={self._table,'crypto_meta'} if self._cipher is not None else {'claims'}
         if names!=expected:
             raise AuditError('context journal format mismatch')
         if self._cipher is not None:
@@ -77,7 +88,7 @@ class ContextJournal:
                 raise AuditError('context encryption key mismatch')
 
     def _tag(self,n,prev,payload):
-        domain='bastion-context-journal-encrypted-v1' if self._cipher is not None else 'bastion-context-journal-v1'
+        domain='bastion-context-journal-rotating-v1' if self._rotation_keys is not None else 'bastion-context-journal-encrypted-v1' if self._cipher is not None else 'bastion-context-journal-v1'
         data=json.dumps([domain,self._anchor._instance,n,
                          prev.hex(),hashlib.sha256(payload).hexdigest()],
                         ensure_ascii=True,separators=(',',':')).encode('ascii')
@@ -98,12 +109,20 @@ class ContextJournal:
         except (ValueError,TypeError,RecursionError) as exc:
             raise AuditError('invalid retained claim identity') from exc
 
+    def _rotation_marker(self,epoch,seq,previous):
+        context=json.dumps(['bastion-context-rotation-key-v1',self._anchor._instance,epoch,seq,previous.hex()],
+                           ensure_ascii=True,separators=(',',':')).encode('ascii')
+        proof=hmac.digest(self._rotation_keys[epoch],context,'sha256').hex()
+        return json.dumps(['bastion-context-rotation-v1',epoch,proof],
+                          ensure_ascii=True,separators=(',',':')).encode('ascii')
+
     def _scan(self,db,cp,*,collect=False,reject_nonce=None):
         self._format(db)
         n=0
         prev=ZERO
         records=[]
         duplicate=False
+        epoch=0
         rows=db.execute('SELECT seq,CASE WHEN length(payload)<=? THEN payload END,'
                         'CASE WHEN length(tag)=32 THEN tag END FROM '+self._table+' ORDER BY seq LIMIT ?',
                         (self._limit,self._capacity+1))
@@ -113,18 +132,24 @@ class ContextJournal:
                     or not 0<len(payload)<=self._limit or type(tag) is not bytes
                     or not hmac.compare_digest(self._tag(n,prev,payload),tag)):
                 raise AuditError('invalid context evidence')
-            decoded=self._cipher.decrypt(payload,seq=n,previous=prev) if self._cipher is not None else payload
-            nonce=self._nonce(decoded)
-            if reject_nonce is not None and nonce==reject_nonce:
-                duplicate=True
+            cipher=self._ciphers[epoch] if self._rotation_keys is not None else self._cipher
+            decoded=cipher.decrypt(payload,seq=n,previous=prev) if cipher is not None else payload
+            if self._rotation_keys is not None and decoded.startswith(b'["bastion-context-rotation-v1",'):
+                if epoch+1>=len(self._rotation_keys) or not hmac.compare_digest(decoded,self._rotation_marker(epoch+1,n,prev)):
+                    raise AuditError('missing or invalid rotation key')
+                epoch+=1
+            else:
+                nonce=self._nonce(decoded)
+                if reject_nonce is not None and nonce==reject_nonce:
+                    duplicate=True
+                if collect:
+                    records.append(decoded)
             prev=tag
-            if collect:
-                records.append(decoded)
         if (n,prev)!=cp:
             raise AuditError('context checkpoint mismatch')
         if duplicate:
             raise DuplicateContextClaim('claim identity already retained')
-        return tuple(records)
+        return tuple(records),epoch
 
     def _read(self,collect):
         with self._lock:
@@ -134,7 +159,7 @@ class ContextJournal:
                 cp=self._anchor.read()
                 with closing(self._connect()) as db:
                     db.execute('BEGIN')
-                    records=self._scan(db,cp,collect=collect)
+                    records,_=self._scan(db,cp,collect=collect)
                     if self._anchor.read()!=cp:
                         raise AuditError('context anchor changed during read')
                 return records if collect else cp
@@ -166,11 +191,12 @@ class ContextJournal:
                 cp=self._anchor.read()
                 with closing(self._connect()) as db,db:
                     db.execute('BEGIN IMMEDIATE')
-                    self._scan(db,cp,reject_nonce=(claim.issuer,claim.claim_id))
+                    _,epoch=self._scan(db,cp,reject_nonce=(claim.issuer,claim.claim_id))
                     if cp[0]>=self._capacity:
                         raise AuditError('context journal capacity')
                     n=cp[0]+1
-                    stored=self._cipher.encrypt(payload,seq=n,previous=cp[1]) if self._cipher is not None else payload
+                    cipher=self._ciphers[epoch] if self._rotation_keys is not None else self._cipher
+                    stored=cipher.encrypt(payload,seq=n,previous=cp[1]) if cipher is not None else payload
                     new=(n,self._tag(n,cp[1],stored))
                     db.execute('INSERT INTO '+self._table+' VALUES (?,?,?)',(n,stored,new[1]))
                 if self._anchor.advance(cp,new) is not True or self._anchor.read()!=new:
@@ -181,3 +207,31 @@ class ContextJournal:
             except Exception as exc:
                 self._fault=True
                 raise AuditError('context evidence retention uncertain') from exc
+
+    def rotate(self):
+        """Activate the next pre-provisioned key by appending an anchored marker."""
+        if self._rotation_keys is None:
+            raise ValueError('rotating journal required')
+        with self._lock:
+            if self._fault:
+                raise AuditError('context journal recovery required')
+            try:
+                cp=self._anchor.read()
+                with closing(self._connect()) as db,db:
+                    db.execute('BEGIN IMMEDIATE')
+                    _,epoch=self._scan(db,cp)
+                    if epoch+1>=len(self._rotation_keys):
+                        return False
+                    if cp[0]>=self._capacity:
+                        raise AuditError('context journal capacity')
+                    n=cp[0]+1
+                    marker=self._rotation_marker(epoch+1,n,cp[1])
+                    stored=self._ciphers[epoch].encrypt(marker,seq=n,previous=cp[1])
+                    new=(n,self._tag(n,cp[1],stored))
+                    db.execute('INSERT INTO '+self._table+' VALUES (?,?,?)',(n,stored,new[1]))
+                if self._anchor.advance(cp,new) is not True or self._anchor.read()!=new:
+                    raise AuditError('rotation anchor advance uncertain')
+                return True
+            except Exception as exc:
+                self._fault=True
+                raise AuditError('context rotation uncertain') from exc
