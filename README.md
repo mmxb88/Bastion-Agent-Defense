@@ -209,3 +209,7 @@ Local comparison on 12 development and 16 validation families. Experimental esca
 ## v0.48.0-alpha — authenticated context annotations
 
 Standalone experimental context verifier; preserves the existing review tier. 14 targeted local tests passed. See [design and limitations](docs/context-review-v48.md) and [local evidence](evidence/v48-local.txt).
+
+## v0.49.0-alpha — contextual telemetry adapter
+
+Optional event-bound annotations and conflicting-role reporting without changing base admission or tier. 28 targeted local tests passed. See [design and limitations](docs/context-telemetry-v49.md) and [local evidence](evidence/v49-local.txt).

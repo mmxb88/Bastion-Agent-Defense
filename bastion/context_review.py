@@ -1,5 +1,5 @@
 """Authenticated, event-bound context annotations. Never changes enforcement or tier."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hmac
 import json
 import math
@@ -10,7 +10,7 @@ from .correlation import Event, KINDS, Correlator
 
 @dataclass(frozen=True)
 class ContextIssuer:
-    key: bytes
+    key: bytes = field(repr=False)
     assets: frozenset
     roles: frozenset
 

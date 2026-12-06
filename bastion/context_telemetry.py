@@ -1,0 +1,95 @@
+"""Bounded contextual annotations attached only to admitted telemetry."""
+from dataclasses import dataclass, field
+import math
+import secrets
+from threading import Lock
+from time import monotonic
+from .context_review import ContextVerifier, ContextClaim
+from .correlation import Event
+from .telemetry import Telemetry, Admission
+
+
+@dataclass(frozen=True)
+class ContextAdmission:
+    base: Admission
+    context_status: str
+    reference: str | None = None
+
+
+@dataclass(frozen=True)
+class Annotation:
+    status: str
+    tier: str | None = None
+    claims: tuple = ()
+    conflict: bool = False
+
+
+@dataclass
+class _Entry:
+    event: Event
+    tier: str
+    expires: float
+    claims: set = field(default_factory=set)
+
+
+class ContextTelemetry:
+    """One process, no persistent evidence or enforcement access.
+
+    References are fresh random identifiers, not collector-supplied IDs.
+    Context capacity is separate from base telemetry admission.
+    """
+    def __init__(self,telemetry,verifier,*,capacity=256,retention=120,clock=monotonic):
+        if (type(telemetry) is not Telemetry or type(verifier) is not ContextVerifier
+                or telemetry._audience!=verifier._audience
+                or {c.key for c in telemetry._keys.values()} & {i.key for i in verifier._issuers.values()}
+                or type(capacity) is not int or not 1<=capacity<=4096
+                or type(retention) is not int or not 1<=retention<=300 or not callable(clock)):
+            raise ValueError('invalid contextual telemetry configuration')
+        self._telemetry,self._verifier=telemetry,verifier
+        self._capacity,self._retention,self._clock=capacity,retention,clock
+        self._entries={}
+        self._high=float('-inf')
+        self._lock=Lock()
+
+    def _now(self):
+        now=self._clock()
+        if type(now) not in (int,float) or not math.isfinite(now) or now<self._high:
+            raise ValueError('invalid retention clock')
+        self._high=now
+        self._entries={k:v for k,v in self._entries.items() if v.expires>now}
+        return now
+
+    def ingest(self,envelope,tag):
+        base=self._telemetry.ingest(envelope,tag)
+        if base.status!='observed':
+            return ContextAdmission(base,'not_admitted')
+        with self._lock:
+            try:
+                now=self._now()
+                if len(self._entries)>=self._capacity:
+                    return ContextAdmission(base,'context_capacity')
+                ref=secrets.token_hex(32)
+                if ref in self._entries:
+                    return ContextAdmission(base,'context_unavailable')
+                self._entries[ref]=_Entry(envelope.event,base.tier,now+self._retention)
+                return ContextAdmission(base,'registered',ref)
+            except Exception:
+                return ContextAdmission(base,'context_unavailable')
+
+    def annotate(self,claim,tag):
+        if type(claim) is not ContextClaim or type(claim.event_id) is not str or len(claim.event_id)!=64:
+            return Annotation('invalid')
+        with self._lock:
+            try:
+                self._now()
+            except Exception:
+                return Annotation('context_unavailable')
+            entry=self._entries.get(claim.event_id)
+            if entry is None:
+                return Annotation('unknown_reference')
+            result=self._verifier.annotate(claim.event_id,entry.event,entry.tier,claim,tag)
+            if result.status!='annotated':
+                return Annotation(result.status)
+            entry.claims.add((claim.issuer,claim.role))
+            claims=tuple(sorted(entry.claims))
+            return Annotation('annotated',entry.tier,claims,len({role for _,role in claims})>1)
