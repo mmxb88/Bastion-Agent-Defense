@@ -201,3 +201,7 @@ Authenticated combined readiness and local process-boundary tests with schema 5,
 ## v0.46 — synthetic behavioral characterization
 
 Local diagnostic benchmark of 12 families and 120 synthetic variants. No production code changes. See [results and limits](docs/behavior-v46.md) and [local evidence](evidence/v46-local.txt).
+
+## v0.47 — synthetic review-tier evaluation
+
+Local comparison on 12 development and 16 validation families. Experimental escalation not adopted due to higher false positives. No runtime changes. See [results and limits](docs/behavior-v47.md) and [local evidence](evidence/v47-local.txt).
