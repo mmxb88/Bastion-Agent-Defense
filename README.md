@@ -229,3 +229,7 @@ Explicit encrypted stream using AES-256-GCM and anchored HMAC chain. 13 targeted
 ## v0.53.0-alpha — persistent context claim identity protection
 
 Anchored journals reject repeated issuer/claim identifiers across reopen while preserving base alerts. 44 targeted tests passed, including seven new tests. See [design and limits](docs/persistent-context-v53.md) and [qualification evidence](evidence/v53-ci.txt).
+
+## v0.54.0-alpha — append-only encryption key rotation
+
+Optional rotating journal stream supports up to eight staged AES-256 keys and retains historical ciphertext and duplicate checks across epochs. 55 targeted tests passed, including eleven new tests. See [design and limits](docs/context-rotation-v54.md) and [qualification evidence](evidence/v54-ci.txt).
