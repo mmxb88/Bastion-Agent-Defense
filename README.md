@@ -113,3 +113,7 @@ Optional authenticated telemetry collection directly from confirmed containment 
 ## v0.24.0-alpha — bounded asynchronous denial collection
 
 Optional bounded delivery queue separates containment decisions from downstream telemetry ingestion and exposes losses. See [design and limits](docs/queued-denials-v24.md) and [local evidence](evidence/v24-local.txt).
+
+## v0.25.0-alpha candidate — passive visibility monitoring
+
+Standalone monitor for trusted queue and collector snapshots. Fourteen new isolated tests passed; the complete regression suite and live integration are pending. See [design and limits](docs/visibility-v25.md) and [local evidence](evidence/v25-local.txt).
