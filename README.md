@@ -53,3 +53,7 @@ Optional SQLite backend persists scopes and revision counters across reopening. 
 ## v0.9.0-alpha — offline integrity checkpoints
 
 Authenticated exact-byte configuration and snapshot checkpoints bound to instance, purpose and independently trusted generation. Not integrated into startup or recovery. See [design and limits](docs/integrity-v09.md) and [local evidence](evidence/v09-local.txt).
+
+## v0.10.0-alpha — authenticated startup
+
+Strict authenticated configuration loader and reference WSGI factory reopening existing durable containment. See [design and limits](docs/startup-v10.md) and [local evidence](evidence/v10-local.txt).
