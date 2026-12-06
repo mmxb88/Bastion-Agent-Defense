@@ -5,6 +5,7 @@ import secrets
 from threading import Lock
 from time import monotonic
 from .context_review import ContextVerifier, ContextClaim
+from .context_journal import ContextJournal
 from .correlation import Event
 from .telemetry import Telemetry, Admission
 
@@ -33,18 +34,25 @@ class _Entry:
 
 
 class ContextTelemetry:
-    """One process, no persistent evidence or enforcement access.
+    """One process, optional anchored evidence; no enforcement access.
 
     References are fresh random identifiers, not collector-supplied IDs.
     Context capacity is separate from base telemetry admission.
     """
-    def __init__(self,telemetry,verifier,*,capacity=256,retention=120,clock=monotonic):
+    def __init__(self,telemetry,verifier,*,capacity=256,retention=120,clock=monotonic,journal=None):
         if (type(telemetry) is not Telemetry or type(verifier) is not ContextVerifier
                 or telemetry._audience!=verifier._audience
                 or {c.key for c in telemetry._keys.values()} & {i.key for i in verifier._issuers.values()}
                 or type(capacity) is not int or not 1<=capacity<=4096
                 or type(retention) is not int or not 1<=retention<=300 or not callable(clock)):
             raise ValueError('invalid contextual telemetry configuration')
+        if journal is not None:
+            if (type(journal) is not ContextJournal or journal._anchor._instance!=telemetry._audience
+                    or {journal._key,journal._anchor._key} &
+                       ({c.key for c in telemetry._keys.values()} | {i.key for i in verifier._issuers.values()})):
+                raise ValueError('invalid context journal separation')
+            journal.verify()
+        self._journal=journal
         self._telemetry,self._verifier=telemetry,verifier
         self._capacity,self._retention,self._clock=capacity,retention,clock
         self._entries={}
@@ -90,6 +98,13 @@ class ContextTelemetry:
             result=self._verifier.annotate(claim.event_id,entry.event,entry.tier,claim,tag)
             if result.status!='annotated':
                 return Annotation(result.status)
+            if self._journal is not None:
+                try:
+                    self._journal.record(claim,tag,entry.tier)
+                except Exception:
+                    claims=tuple(sorted(entry.claims))
+                    return Annotation('context_retention_uncertain',entry.tier,claims,
+                                      len({role for _,role in claims})>1)
             entry.claims.add((claim.issuer,claim.role))
             claims=tuple(sorted(entry.claims))
             return Annotation('annotated',entry.tier,claims,len({role for _,role in claims})>1)
