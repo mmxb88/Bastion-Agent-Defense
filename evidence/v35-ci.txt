@@ -1,0 +1,14 @@
+Candidate: 46dccaa3a22f4140ac7fad7b35f719d2d060e4c2
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47692422706
+Job: 146217700591
+Python 3.14.4
+Command: python3 -W error -m unittest discover -s tests -v
+11 test_snapshot_store cases: all ok.
+Ran 404 tests in 3.125s
+OK
+Job and run conclusion: success.
+393 regressions and 11 new tests.
+Tested blobs:
+a7608ceb39034cac235051515ae8b3be42fb6e89 bastion/snapshot_store.py
+6a6314e119bd36918018933e3c7e03ae51f03929 tests/test_snapshot_store.py
+One branch-only qualification workflow. Temporary SQLite stores, controlled clocks and injected anchor failure; no external target or deployment.

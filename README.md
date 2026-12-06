@@ -153,3 +153,7 @@ Optional long-window distributed correlation and per-asset capacity. All 380 tes
 ## v0.34.0-alpha — authenticated horizon snapshots
 
 Optional authenticated history export and restore into a fresh Horizon with downtime expiry and configuration validation. All 393 tests passed. See [design and limits](docs/horizon-snapshot-v34.md) and [qualification evidence](evidence/v34-ci.txt).
+
+## v0.35.0-alpha — durable Horizon snapshot publication
+
+Two-generation SQLite snapshot store with a separately retained anchor and authenticated recovery. All 404 tests passed. See [design and limits](docs/snapshot-store-v35.md) and [qualification evidence](evidence/v35-ci.txt).
