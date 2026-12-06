@@ -1,0 +1,15 @@
+Candidate: e759c7ce9f7383bf953ac02638dab9a9b332eced
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47715325945
+Job: 146290125495
+Python 3.14.4; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+python -W error -m unittest discover -s tests -v
+Ran 592 tests in 12.708s
+OK
+12 new tests + 580 existing tests; no failures or skipped tests reported.
+Job and run conclusion: success.
+Tested changed blobs:
+b17d143f1a9840ac19c55865fec5413e74d59fb9 bastion/context_policy.py
+5ff63f59cecff2433c18a4e9573f64d49a94b8cb bastion/startup.py
+0ba051544150bf192d69a4a4227debc9327369b6 bastion/runtime.py
+d7147cc9f2d30318fbff18ff7a4c4a197c6de9ac tests/test_signed_context.py
+One Action; no external deployment. Full regression required for shared startup changes.

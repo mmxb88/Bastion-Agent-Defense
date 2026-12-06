@@ -241,3 +241,7 @@ Dedicated rotating encrypted journal requires agreement between two separately k
 ## v0.56.0-alpha — optional witnessed context runtime integration
 
 Connects admitted HTTP denials to authenticated contextual annotations and encrypted witnessed storage, with degraded health reporting. 65 targeted tests passed, including seven new tests. See [design and limits](docs/runtime-context-v56.md) and [qualification evidence](evidence/v56-ci.txt).
+
+## v0.57.0-alpha — signed mandatory context policy
+
+Schema 6 binds required witnessed context integration, limits and issuer ACLs to the authenticated configuration. All 592 tests passed, including twelve new tests. See [design and limits](docs/signed-context-v57.md) and [qualification evidence](evidence/v57-ci.txt).

@@ -7,6 +7,7 @@ from .correlation import Correlator
 from .context_review import ContextVerifier
 from .context_telemetry import ContextTelemetry
 from .context_journal import ContextJournal
+from .context_policy import check_context
 from .denial_collector import DenialCollector
 from .horizon import Horizon
 from .horizon_snapshot import _config
@@ -81,6 +82,8 @@ def launch(app,read_config,checkpoint,config_key,*,instance,generation,database,
             raise ValueError('context credentials overlap runtime')
         context=ContextTelemetry(telemetry,context_verifier,journal=context_journal,
                                  capacity=context_capacity,retention=context_retention)
+    if cfg.context is not None:
+        check_context(context,cfg.context,instance=instance,asset=cfg.asset,config_key=config_key)
     sink=DenialCollector(telemetry if context is None else context,telemetry_key,collector='gate',audience=instance)
     backup=BackupWorker(store,horizon,interval=backup_interval,wall_clock=wall_clock)
     restored=store.prepare(horizon,allow_empty=allow_empty,wall_clock=wall_clock)
