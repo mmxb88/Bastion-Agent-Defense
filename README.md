@@ -101,3 +101,7 @@ Opt-in schema 3 integrates application concurrency and reserve settings into aut
 ## v0.21.0-alpha — observation-only behavioral triage
 
 Two review tiers and an explicit degraded-visibility state. Twelve labeled synthetic scenarios characterize false positives and missed detections without automatic enforcement. See [design and limits](docs/triage-v21.md) and [local evidence](evidence/v21-local.txt).
+
+## v0.22.0-alpha — authenticated telemetry admission
+
+Optional local typed telemetry adapter with collector permissions, HMAC authentication, freshness, bounded deduplication and observation-only triage. See [design and limits](docs/telemetry-v22.md) and [local evidence](evidence/v22-local.txt).
