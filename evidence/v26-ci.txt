@@ -1,0 +1,14 @@
+Qualification source: 02891f6cc8be35fd05660b2c695d896f3077efe9
+GitHub Actions: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47683121134
+Job: 146188500639
+Runner: GitHub-hosted Ubuntu
+Python 3.14.4
+Command: python3 -W error -m unittest discover -s tests -v
+test_idle_then_clean_shutdown (test_visibility_live.LiveVisibilityTests.test_idle_then_clean_shutdown) ... ok
+test_loss_on_real_queue (test_visibility_live.LiveVisibilityTests.test_loss_on_real_queue) ... ok
+test_stall_and_recovery_preserve_security (test_visibility_live.LiveVisibilityTests.test_stall_and_recovery_preserve_security) ... ok
+Ran 309 tests in 3.228s
+OK
+Job and run conclusion: success.
+New integration-test blob: f52fb4c94d56b528cbd42a86b6ca482a0c072c34
+No emitted warnings found in test log. All 306 previous tests rerun plus 3 new tests. Timing threshold uses injected clock; real loopback and worker. No external target or deployment.

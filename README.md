@@ -117,3 +117,7 @@ Optional bounded delivery queue separates containment decisions from downstream 
 ## v0.25.0-alpha candidate — passive visibility monitoring
 
 Standalone monitor for trusted queue and collector snapshots. Fourteen new isolated tests passed; the complete regression suite and live integration are pending. See [design and limits](docs/visibility-v25.md) and [local evidence](evidence/v25-local.txt).
+
+## v0.26.0-alpha — integrated visibility qualification
+
+All 309 tests passed on the exact qualification candidate, including three new live queue/loopback integration tests. See [scope and limits](docs/visibility-v26.md) and [CI evidence](evidence/v26-ci.txt).
