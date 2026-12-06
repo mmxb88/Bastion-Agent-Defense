@@ -10,10 +10,15 @@ from threading import Lock
 from .audit import AuditError, ZERO
 from .checkpoint_store import CheckpointStore
 from .context_review import ContextClaim
+from .correlation import Correlator
 from .context_cipher import ContextCipher, OVERHEAD
 
 MAX_PAYLOAD=16384
 TIERS=frozenset(('routine','review','urgent_review','visibility_degraded'))
+
+
+class DuplicateContextClaim(AuditError):
+    """Issuer and claim ID already committed to this journal."""
 
 
 class ContextJournal:
@@ -78,11 +83,27 @@ class ContextJournal:
                         ensure_ascii=True,separators=(',',':')).encode('ascii')
         return hmac.digest(self._key,data,'sha256')
 
-    def _scan(self,db,cp,*,collect=False):
+    def _nonce(self,payload):
+        try:
+            record=json.loads(payload)
+            if (type(record) is not list or len(record)!=4
+                    or record[0]!='bastion-context-record-v1' or type(record[1]) is not str):
+                raise ValueError('invalid record')
+            claim=json.loads(record[1])
+            if (type(claim) is not list or len(claim)!=11
+                    or claim[0]!='bastion-context-v1' or claim[2]!=self._anchor._instance
+                    or not all(Correlator._valid(claim[i]) for i in (1,7))):
+                raise ValueError('invalid claim')
+            return claim[1],claim[7]
+        except (ValueError,TypeError,RecursionError) as exc:
+            raise AuditError('invalid retained claim identity') from exc
+
+    def _scan(self,db,cp,*,collect=False,reject_nonce=None):
         self._format(db)
         n=0
         prev=ZERO
         records=[]
+        duplicate=False
         rows=db.execute('SELECT seq,CASE WHEN length(payload)<=? THEN payload END,'
                         'CASE WHEN length(tag)=32 THEN tag END FROM '+self._table+' ORDER BY seq LIMIT ?',
                         (self._limit,self._capacity+1))
@@ -93,11 +114,16 @@ class ContextJournal:
                     or not hmac.compare_digest(self._tag(n,prev,payload),tag)):
                 raise AuditError('invalid context evidence')
             decoded=self._cipher.decrypt(payload,seq=n,previous=prev) if self._cipher is not None else payload
+            nonce=self._nonce(decoded)
+            if reject_nonce is not None and nonce==reject_nonce:
+                duplicate=True
             prev=tag
             if collect:
                 records.append(decoded)
         if (n,prev)!=cp:
             raise AuditError('context checkpoint mismatch')
+        if duplicate:
+            raise DuplicateContextClaim('claim identity already retained')
         return tuple(records)
 
     def _read(self,collect):
@@ -140,7 +166,7 @@ class ContextJournal:
                 cp=self._anchor.read()
                 with closing(self._connect()) as db,db:
                     db.execute('BEGIN IMMEDIATE')
-                    self._scan(db,cp)
+                    self._scan(db,cp,reject_nonce=(claim.issuer,claim.claim_id))
                     if cp[0]>=self._capacity:
                         raise AuditError('context journal capacity')
                     n=cp[0]+1
@@ -150,6 +176,8 @@ class ContextJournal:
                 if self._anchor.advance(cp,new) is not True or self._anchor.read()!=new:
                     raise AuditError('context anchor advance uncertain')
                 return new
+            except DuplicateContextClaim:
+                raise
             except Exception as exc:
                 self._fault=True
                 raise AuditError('context evidence retention uncertain') from exc

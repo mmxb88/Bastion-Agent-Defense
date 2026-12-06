@@ -1,0 +1,29 @@
+name: One-off V53 persistent context qualification
+on:
+  push:
+    branches: [qualification-v53]
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve exact public commit
+        run: |
+          set -eu
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Qualify persistent and encrypted context
+        working-directory: source
+        run: |
+          set -eu
+          python3 -m venv /tmp/bastion-v53
+          /tmp/bastion-v53/bin/python -m pip install --disable-pip-version-check -r requirements-context-crypto.txt
+          /tmp/bastion-v53/bin/python --version
+          git rev-parse HEAD
+          for pattern in test_persistent_context.py test_context_journal.py test_encrypted_context_journal.py test_context_telemetry.py; do
+            /tmp/bastion-v53/bin/python -W error -m unittest discover -s tests -p "$pattern" -v
+          done
