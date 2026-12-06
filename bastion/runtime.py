@@ -6,6 +6,7 @@ from .backup_worker import BackupWorker
 from .correlation import Correlator
 from .denial_collector import DenialCollector
 from .horizon import Horizon
+from .horizon_snapshot import _config
 from .queued_denials import QueuedDenials
 from .snapshot_store import SnapshotStore
 from .startup import MAX_CONFIG, load
@@ -51,6 +52,13 @@ def launch(app,read_config,checkpoint,config_key,*,instance,generation,database,
         raise ValueError('unused horizon required')
     data=read_config(MAX_CONFIG+1)
     cfg=load(data,checkpoint,config_key,instance=instance,generation=generation)
+    if store._instance!=instance:
+        raise ValueError('snapshot instance mismatch')
+    if cfg.runtime is not None:
+        expected=cfg.runtime
+        actual=tuple(_config(horizon))+(queue_capacity,backup_interval,allow_empty)
+        if any(type(a) is not type(b) or a!=b for a,b in zip(actual,expected)):
+            raise ValueError('runtime policy mismatch')
     if telemetry_key==config_key or telemetry_key==store._key or store._key==config_key:
         raise ValueError('distinct component keys required')
     telemetry=Telemetry(Correlator(),{'gate':Collector(telemetry_key,frozenset({cfg.asset}),

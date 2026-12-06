@@ -8,6 +8,7 @@ from .engine import Engine, Policy
 from .enforcement import ContainmentGate
 from .middleware import BastionMiddleware
 from .concurrency import ConcurrencyGate
+from .horizon import Horizon
 
 MAX_CONFIG = 16384
 
@@ -22,6 +23,7 @@ class Settings:
     protected_assets: tuple
     actor_policy: Policy | None = None
     concurrency: tuple | None = None
+    runtime: tuple | None = None
 
 
 def _unique(pairs):
@@ -55,12 +57,14 @@ def load(data, checkpoint, key, *, instance, generation):
     except (UnicodeError, RecursionError) as exc:
         raise ValueError('invalid configuration encoding') from exc
     required = {'schema','asset','window','per_peer','global_limit','max_peers','capacity','max_ttl','protected_actors','protected_assets'}
-    if type(cfg) is not dict or type(cfg.get('schema')) is not int or cfg['schema'] not in (1, 2, 3):
+    if type(cfg) is not dict or type(cfg.get('schema')) is not int or cfg['schema'] not in (1, 2, 3, 4):
         raise ValueError('invalid configuration schema')
     if cfg['schema'] >= 2:
         required |= {'per_actor', 'max_actors'}
-    if cfg['schema'] == 3:
+    if cfg['schema'] >= 3:
         required |= {'max_inflight', 'reserved_inflight', 'reserve_actors'}
+    if cfg['schema'] == 4:
+        required |= {'runtime'}
     if set(cfg) != required or not _identifier(cfg['asset']):
         raise ValueError('invalid configuration schema')
     p = Policy(window=_integer(cfg['window'],1,3600), per_peer=_integer(cfg['per_peer'],1,10000), global_limit=_integer(cfg['global_limit'],1,100000), max_peers=_integer(cfg['max_peers'],1,4096))
@@ -78,7 +82,23 @@ def load(data, checkpoint, key, *, instance, generation):
         if bool(reserve) != bool(trusted):
             raise ValueError('inconsistent reserve policy')
         concurrency = (total, reserve, trusted)
-    return Settings(cfg['asset'], p, _integer(cfg['capacity'],1,4096), _integer(cfg['max_ttl'],1,3600), _identities(cfg['protected_actors']), _identities(cfg['protected_assets']), actor_policy, concurrency)
+    runtime = None
+    if cfg['schema'] == 4:
+        options=cfg['runtime']
+        names=('window','min_span','min_events','capacity','per_actor','per_asset','distributed_actors')
+        if type(options) is not dict or set(options)!=set(names)|{'queue_capacity','backup_interval','allow_empty'}:
+            raise ValueError('invalid runtime policy')
+        # Explicit quotas and threshold are mandatory in the signed schema.
+        if any(type(options[n]) is not int for n in names):
+            raise ValueError('invalid horizon policy')
+        Horizon(**{n:options[n] for n in names})
+        if type(options['allow_empty']) is not bool:
+            raise ValueError('invalid bootstrap policy')
+        runtime=tuple(options[n] for n in names)+(
+            _integer(options['queue_capacity'],1,4096),
+            _integer(options['backup_interval'],1,3600),
+            options['allow_empty'])
+    return Settings(cfg['asset'], p, _integer(cfg['capacity'],1,4096), _integer(cfg['max_ttl'],1,3600), _identities(cfg['protected_actors']), _identities(cfg['protected_assets']), actor_policy, concurrency, runtime)
 
 
 def start(app, data, checkpoint, key, *, instance, generation, database, denial_collector=None):
