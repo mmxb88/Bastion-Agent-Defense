@@ -161,3 +161,7 @@ Two-generation SQLite snapshot store with a separately retained anchor and authe
 ## v0.36.0-alpha — supervised periodic Horizon backups
 
 Optional explicitly started periodic backup worker, health reporting and bounded shutdown. All 411 tests passed. See [design and limits](docs/backup-worker-v36.md) and [qualification evidence](evidence/v36-ci.txt).
+
+## v0.37.0-alpha — integrated reference runtime
+
+Authenticated startup, Horizon recovery, bounded denial collection, periodic backup and combined health reporting. All 419 tests passed. See [design and limits](docs/runtime-v37.md) and [qualification evidence](evidence/v37-ci.txt).

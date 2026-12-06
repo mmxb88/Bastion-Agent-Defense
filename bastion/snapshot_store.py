@@ -101,3 +101,26 @@ class SnapshotStore:
                     raise AuditError('anchor changed during read')
             return restore(horizon,data,checkpoint,self._key,instance=self._instance,
                            expected_generation=cp[0],wall_clock=wall_clock)
+
+    def prepare(self,horizon,*,allow_empty=False,wall_clock=time):
+        """Validate startup state before exposing the service; single writer only."""
+        if type(allow_empty) is not bool:
+            raise ValueError('invalid bootstrap flag')
+        with self._lock:
+            if self._fault:
+                raise AuditError('snapshot publication recovery required')
+            cp=self._anchor()
+            with closing(self._connect()) as db:
+                db.execute('BEGIN')
+                rows=self._rows(db)
+                if any(n>cp[0] for n in rows):
+                    raise AuditError('unanchored pending snapshot')
+                if cp[0]==0:
+                    if not allow_empty or rows or self._anchor()!=cp:
+                        raise AuditError('explicit empty bootstrap required')
+                    return 0
+                data,checkpoint=self._load(db,cp)
+                if self._anchor()!=cp:
+                    raise AuditError('anchor changed during startup')
+            return restore(horizon,data,checkpoint,self._key,instance=self._instance,
+                           expected_generation=cp[0],wall_clock=wall_clock)
