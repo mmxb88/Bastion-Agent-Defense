@@ -6,6 +6,7 @@ import hmac
 import json
 import math
 from .containment import Scope, Result, _identifier
+from .replay import ReplayStore
 
 
 @dataclass(frozen=True)
@@ -57,7 +58,7 @@ def authenticate(command, secret):
 
 class Admin:
     def __init__(self, containment, credentials, *, audience, clock=time,
-                 capacity=4096, max_validity=60):
+                 capacity=4096, max_validity=60, replay_store=None):
         if not _identifier(audience) or type(capacity) is not int or not 1 <= capacity <= 65536 or type(max_validity) is not int or not 1 <= max_validity <= 300:
             raise ValueError('invalid configuration')
         self._keys = dict(credentials)
@@ -65,6 +66,9 @@ class Admin:
             raise ValueError('invalid credentials')
         self._backend, self._audience, self._clock = containment, audience, clock
         self._capacity, self._max_validity = capacity, max_validity
+        if replay_store is not None and (type(replay_store) is not ReplayStore or replay_store.audience != audience or replay_store.capacity != capacity):
+            raise ValueError('replay configuration mismatch')
+        self._replay_store = replay_store
         self._seen = {}
         self._last = float('-inf')
         self._lock = Lock()
@@ -82,17 +86,27 @@ class Admin:
             if type(now) not in (int, float) or not math.isfinite(now) or now < self._last:
                 return Result('unavailable')
             self._last = now
-            if not command.issued <= now < command.expires or command.expires - command.issued > self._max_validity:
+            if command.expires - command.issued > self._max_validity:
                 return Result('expired_or_future')
-            for nonce, expiry in list(self._seen.items()):
-                if expiry <= now:
-                    del self._seen[nonce]
-            token = (command.key_id, command.nonce)
-            if token in self._seen:
-                return Result('replay')
-            if len(self._seen) >= self._capacity:
-                return Result('capacity')
-            self._seen[token] = command.expires
+            if self._replay_store is not None:
+                try:
+                    status = self._replay_store.reserve(command.key_id, command.nonce, command.issued, command.expires, now)
+                except Exception:
+                    return Result('unavailable')
+                if status != 'reserved':
+                    return Result(status)
+            else:
+                if not command.issued <= now < command.expires:
+                    return Result('expired_or_future')
+                for nonce, expiry in list(self._seen.items()):
+                    if expiry <= now:
+                        del self._seen[nonce]
+                token = (command.key_id, command.nonce)
+                if token in self._seen:
+                    return Result('replay')
+                if len(self._seen) >= self._capacity:
+                    return Result('capacity')
+                self._seen[token] = command.expires
             try:
                 if command.operation == 'approve':
                     return self._backend.approve(command.scope, command.value, approval_id=command.nonce)

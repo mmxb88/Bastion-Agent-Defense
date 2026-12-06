@@ -41,3 +41,7 @@ HMAC-authenticated exact-scope administrative commands with asset/operation perm
 ## v0.6.0-alpha — authenticated local audit
 
 Persistent SQLite audit chain with HMAC-SHA-256 and externally retained checkpoints. Credential repr hides secret values. Not automatically wired into Admin; durable anti-replay deferred. See [design and limitations](docs/audit-v06.md) and [test evidence](evidence/v06-local.txt).
+
+## v0.7.0-alpha — persistent replay protection
+
+Optional SQLite-backed nonce reservation, clock rollback detection and fail-closed administration on store loss. See [design and limits](docs/replay-v07.md) and [local evidence](evidence/v07-local.txt).

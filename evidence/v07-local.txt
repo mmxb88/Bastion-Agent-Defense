@@ -1,0 +1,11 @@
+Python 3.13
+Command: python -m unittest discover -s tests -q
+Ran 123 tests in 0.198s
+OK
+18 new tests; 105 regression tests.
+Warnings: unclosed SQLite connections in test suite; WSGI QUERY_STRING warning.
+Tested Git blobs:
+bbecb91321cb58cd1a35fc344508b1491f10e129 bastion/admin.py
+da049eb4c6de703e5d5689e8c9fb1c98812d1e14 bastion/replay.py
+379098add69c21d02179875bcfebe25be1ec8b09 tests/test_replay.py
+Synthetic local tests only.
