@@ -81,3 +81,7 @@ Challenge-bound HMAC request and response authentication with a dedicated loopba
 ## v0.16.0-alpha — bounded health admission
 
 Optional authenticated freshness, replay reservation and concurrency guard for dedicated local readiness. See [design and limits](docs/health-guard-v16.md) and [local test evidence](evidence/v16-local.txt).
+
+## v0.17.0-alpha — availability characterization
+
+Three bounded real loopback HTTP workloads quantify legitimate access and reproduce a shared-peer collateral denial limitation. This is characterization, not a mitigation. See [findings and limits](docs/availability-v17.md) and [local evidence](evidence/v17-local.txt).

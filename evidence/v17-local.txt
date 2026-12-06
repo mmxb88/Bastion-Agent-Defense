@@ -1,0 +1,19 @@
+Command: python -W error -m unittest discover -s tests -p test_availability.py -v
+test_benign_within_budget (test_availability.AvailabilityTests.test_benign_within_budget) ... ok
+test_contained_identity_mixed_with_benign (test_availability.AvailabilityTests.test_contained_identity_mixed_with_benign) ... ok
+test_shared_peer_budget_collateral (test_availability.AvailabilityTests.test_shared_peer_budget_collateral) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.390s
+
+OK
+Full suite: python -W error -m unittest discover -s tests -q
+----------------------------------------------------------------------
+Ran 235 tests in 9.082s
+
+OK
+No emitted warnings. Three new tests and 232 regressions.
+Known shared-peer availability limitation reproduced, not fixed.
+Tested changed Git blobs:
+4ef351deddafd0db5a644b781b7b4b80907966cc tests/test_http_lab.py
+b090ae7d36975934fdfde710ae7b1d16af78029d tests/test_availability.py
