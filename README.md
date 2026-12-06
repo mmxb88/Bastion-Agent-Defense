@@ -49,3 +49,7 @@ Optional SQLite-backed nonce reservation, clock rollback detection and fail-clos
 ## v0.8.0-alpha — durable containment
 
 Optional SQLite backend persists scopes and revision counters across reopening. New credentials and audience required when creating a replacement store. See [design and limits](docs/durable-v08.md) and [local evidence](evidence/v08-local.txt).
+
+## v0.9.0-alpha — offline integrity checkpoints
+
+Authenticated exact-byte configuration and snapshot checkpoints bound to instance, purpose and independently trusted generation. Not integrated into startup or recovery. See [design and limits](docs/integrity-v09.md) and [local evidence](evidence/v09-local.txt).
