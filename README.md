@@ -205,3 +205,7 @@ Local diagnostic benchmark of 12 families and 120 synthetic variants. No product
 ## v0.47 — synthetic review-tier evaluation
 
 Local comparison on 12 development and 16 validation families. Experimental escalation not adopted due to higher false positives. No runtime changes. See [results and limits](docs/behavior-v47.md) and [local evidence](evidence/v47-local.txt).
+
+## v0.48.0-alpha — authenticated context annotations
+
+Standalone experimental context verifier; preserves the existing review tier. 14 targeted local tests passed. See [design and limitations](docs/context-review-v48.md) and [local evidence](evidence/v48-local.txt).

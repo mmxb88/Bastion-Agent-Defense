@@ -1,0 +1,11 @@
+Parent: 1d6eb57919d40add7edc220e72e4519143005e75
+Python 3.13.5
+Command: PYTHONPATH=. python -W error -m unittest discover -s tests -p test_context_review.py -v
+Ran 14 tests in 0.005s
+OK
+All 14 cases passed including concurrent replay (1 accepted, 15 duplicates), event and audience binding, key separation, role/asset ACL, capacity, expiry, clock rollback and tier preservation.
+Local Git blob hashes:
+b5433eb386c17b4bf12956c5d9020c7b3d68a0ff bastion/context_review.py
+a8ab228563932ad1a45ead5aa85d3b3da3f97c0a tests/test_context_review.py
+23b0e229786f85e5dc02a882e87ec3ccfb5374ad bastion/correlation.py (matches parent)
+No Actions, no full regression, no external target, no runtime integration or enforcement change.
