@@ -169,3 +169,7 @@ Authenticated startup, Horizon recovery, bounded denial collection, periodic bac
 ## v0.38.0-alpha — process-boundary reference laboratory
 
 Local-only child-process HTTP qualification including forced termination after a committed snapshot and authenticated restoration. All 423 tests passed. See [design and limits](docs/process-lab-v38.md) and [qualification evidence](evidence/v38-ci.txt).
+
+## v0.39.0-alpha — deterministic snapshot interruption qualification
+
+Five new process-termination tests verify recovery and strict rejection of unresolved generations at publication boundaries. All 428 tests passed. See [design and limits](docs/snapshot-crash-v39.md) and [qualification evidence](evidence/v39-ci.txt).

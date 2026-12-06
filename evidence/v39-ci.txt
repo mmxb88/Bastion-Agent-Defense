@@ -1,0 +1,14 @@
+Candidate: a2f09ade3984b774341fdb2534ed6b1a3103e093
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47693533682
+Job: 146221213251
+Python 3.14.4
+Command: python3 -W error -m unittest discover -s tests -v
+5 test_snapshot_crash cases: all ok.
+Ran 428 tests in 5.790s
+OK
+Job and run conclusion: success.
+423 regressions and 5 new tests.
+Tested blobs:
+aa61ab646bec539bc42321bbf0bf40a7ab7c2c0a tests/snapshot_crash_lab.py
+e738fe54df42e0d2aa2a71fb7cb29d9a73fd26f6 tests/test_snapshot_crash.py
+One branch-only qualification workflow. Owned child termination at deterministic transaction boundaries; temporary local SQLite stores. No external target or deployment.
