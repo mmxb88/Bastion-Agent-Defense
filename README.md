@@ -145,3 +145,7 @@ Optional authenticated telemetry horizon with bounded persistent-activity and cr
 ## v0.32.0-alpha — horizon fairness and loss visibility
 
 Optional per-actor horizon quota and separate long-window loss reporting. All 372 tests passed. See [design and limits](docs/horizon-fairness-v32.md) and [qualification evidence](evidence/v32-ci.txt).
+
+## v0.33.0-alpha — distributed horizon and asset quotas
+
+Optional long-window distributed correlation and per-asset capacity. All 380 tests passed. Designed eight-scenario characterization measures the recall/false-positive tradeoff. See [design and limits](docs/horizon-distributed-v33.md) and [qualification evidence](evidence/v33-ci.txt).
