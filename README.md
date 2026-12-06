@@ -125,3 +125,7 @@ All 309 tests passed on the exact qualification candidate, including three new l
 ## v0.27.0-alpha — durable incident retention
 
 Optional authenticated incident journal on the asynchronous denial worker. Complete suite: 317 tests passed. See [design and limits](docs/incident-journal-v27.md) and [qualification evidence](evidence/v27-ci.txt).
+
+## v0.28.0-alpha — persistent authenticated checkpoint store
+
+Dedicated SQLite checkpoint anchor with HMAC authentication and atomic compare-and-advance. All 327 tests passed. Coordinated rollback remains a limitation. See [design and limits](docs/checkpoint-store-v28.md) and [qualification evidence](evidence/v28-ci.txt).
