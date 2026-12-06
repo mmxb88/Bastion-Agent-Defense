@@ -1,0 +1,14 @@
+Candidate: 599014de6bf5a6f95f2d19e0ba7c10e1395ca266
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47692632209
+Job: 146218369163
+Python 3.14.4
+Command: python3 -W error -m unittest discover -s tests -v
+7 test_backup_worker cases: all ok.
+Ran 411 tests in 3.675s
+OK
+Job and run conclusion: success.
+404 regressions and 7 new tests.
+Tested blobs:
+07dfcc5cf728884956d640db57e4eed292523e4d bastion/backup_worker.py
+3b0fec9c417c79e389a7bc106bb78923eff57d0d tests/test_backup_worker.py
+One branch-only qualification workflow. Real threads and temporary SQLite files, injected anchor delay and controlled clocks. No external target or deployment.

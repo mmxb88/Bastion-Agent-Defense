@@ -157,3 +157,7 @@ Optional authenticated history export and restore into a fresh Horizon with down
 ## v0.35.0-alpha — durable Horizon snapshot publication
 
 Two-generation SQLite snapshot store with a separately retained anchor and authenticated recovery. All 404 tests passed. See [design and limits](docs/snapshot-store-v35.md) and [qualification evidence](evidence/v35-ci.txt).
+
+## v0.36.0-alpha — supervised periodic Horizon backups
+
+Optional explicitly started periodic backup worker, health reporting and bounded shutdown. All 411 tests passed. See [design and limits](docs/backup-worker-v36.md) and [qualification evidence](evidence/v36-ci.txt).
