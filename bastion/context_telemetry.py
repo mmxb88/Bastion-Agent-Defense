@@ -5,7 +5,7 @@ import secrets
 from threading import Lock
 from time import monotonic
 from .context_review import ContextVerifier, ContextClaim
-from .context_journal import ContextJournal
+from .context_journal import ContextJournal, DuplicateContextClaim
 from .correlation import Event
 from .telemetry import Telemetry, Admission
 
@@ -101,6 +101,10 @@ class ContextTelemetry:
             if self._journal is not None:
                 try:
                     self._journal.record(claim,tag,entry.tier)
+                except DuplicateContextClaim:
+                    claims=tuple(sorted(entry.claims))
+                    return Annotation('duplicate',entry.tier,claims,
+                                      len({role for _,role in claims})>1)
                 except Exception:
                     claims=tuple(sorted(entry.claims))
                     return Annotation('context_retention_uncertain',entry.tier,claims,

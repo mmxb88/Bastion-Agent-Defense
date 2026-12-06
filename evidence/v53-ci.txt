@@ -1,0 +1,16 @@
+Candidate: 9830e886078d72f1572d0688d109893c026d18f6
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47711755905
+Job: 146278825043
+Python 3.14.4; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+python -W error -m unittest discover -s tests -p <pattern> -v
+test_persistent_context.py: 7 tests in 0.095s, OK
+test_context_journal.py: 10 tests in 0.073s, OK
+test_encrypted_context_journal.py: 13 tests in 0.148s, OK
+test_context_telemetry.py: 14 tests in 0.003s, OK
+44/44 targeted tests, 7 new + 37 affected regressions, 0 failures.
+Job and run conclusion: success.
+Tested changed blobs:
+b6ff7dfb75c2dec2bef0bf63b7c4bb9cae122529 bastion/context_journal.py
+84de5314d5cf554b4069adb54497a615aeca5187 bastion/context_telemetry.py
+c2ec39aae424113c284799aa61778bd6206c8dbd tests/test_persistent_context.py
+One Action due to confirmed local Git DNS failure. No full regression, no external deployment.

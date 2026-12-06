@@ -225,3 +225,7 @@ Standalone AES-256-GCM codec with nine targeted local tests. Existing journals a
 ## v0.52.0-alpha — encrypted context evidence journal
 
 Explicit encrypted stream using AES-256-GCM and anchored HMAC chain. 13 targeted local tests passed. Existing plaintext journals are not migrated. See [design and limits](docs/encrypted-context-journal-v52.md) and [local evidence](evidence/v52-local.txt).
+
+## v0.53.0-alpha — persistent context claim identity protection
+
+Anchored journals reject repeated issuer/claim identifiers across reopen while preserving base alerts. 44 targeted tests passed, including seven new tests. See [design and limits](docs/persistent-context-v53.md) and [qualification evidence](evidence/v53-ci.txt).
