@@ -1,0 +1,12 @@
+Python 3.13.5
+Command: python -m unittest discover -s tests -v
+First run: 50 tests, 1 failure caused by assertion evaluating check before approve.
+Corrected test execution order; no change to implementation.
+Final run: Ran 50 tests in 0.011s
+OK
+18 new tests + 32 regression tests.
+Synthetic, local, no external network or live attack validation.
+Tested Git blobs:
+a7beea3728a2d5611c520072905c8ef2f8a61711 bastion/containment.py
+9e0a74149cf620e315a94c15f71259939aaba6ad tests/test_containment.py
+Prior six code and test blobs unchanged.

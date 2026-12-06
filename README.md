@@ -25,3 +25,7 @@ Synthetic tests are not evidence of efficacy against ARTEX or future AI agents. 
 4. Multi-node state, signed releases and safe updates.
 
 License pending owner confirmation.
+
+## v0.3.0-alpha — containment decision engine
+
+Operator-approved exact-scope temporary decisions, protected identities, bounded state, expiry and revision-matched revocation. See [design and limitations](docs/containment-v03.md) and [local test evidence](evidence/v03-local.txt). Not yet integrated with request enforcement; authentication and authorization remain external.
