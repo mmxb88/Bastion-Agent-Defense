@@ -221,3 +221,7 @@ Optional authenticated evidence journal preserving base alert tiers. 51 targeted
 ## v0.51.0-alpha — experimental context record encryption codec
 
 Standalone AES-256-GCM codec with nine targeted local tests. Existing journals are not yet encrypted. Optional dependency: `requirements-context-crypto.txt`. See [design and limitations](docs/context-cipher-v51.md) and [local evidence](evidence/v51-local.txt).
+
+## v0.52.0-alpha — encrypted context evidence journal
+
+Explicit encrypted stream using AES-256-GCM and anchored HMAC chain. 13 targeted local tests passed. Existing plaintext journals are not migrated. See [design and limits](docs/encrypted-context-journal-v52.md) and [local evidence](evidence/v52-local.txt).

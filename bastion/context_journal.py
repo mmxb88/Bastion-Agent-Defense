@@ -10,6 +10,7 @@ from threading import Lock
 from .audit import AuditError, ZERO
 from .checkpoint_store import CheckpointStore
 from .context_review import ContextClaim
+from .context_cipher import ContextCipher, OVERHEAD
 
 MAX_PAYLOAD=16384
 TIERS=frozenset(('routine','review','urgent_review','visibility_degraded'))
@@ -17,14 +18,24 @@ TIERS=frozenset(('routine','review','urgent_review','visibility_degraded'))
 
 class ContextJournal:
     """No reset or repair API. External trusted anchor required."""
-    def __init__(self,path,key,anchor,*,capacity=1024,initialize=False):
+    def __init__(self,path,key,anchor,*,capacity=1024,initialize=False,encryption_key=None):
         if (type(key) is not bytes or len(key)<32 or type(anchor) is not CheckpointStore
-                or anchor._stream!='context-journal' or key==anchor._key
+                or anchor._stream not in ('context-journal','context-journal-encrypted') or key==anchor._key
                 or type(capacity) is not int or not 1<=capacity<=4096
                 or type(initialize) is not bool):
             raise ValueError('invalid context journal configuration')
+        encrypted=anchor._stream=='context-journal-encrypted'
+        if encrypted:
+            if type(encryption_key) is not bytes or len(encryption_key)!=32 or encryption_key in (key,anchor._key):
+                raise ValueError('dedicated encryption key required')
+        elif encryption_key is not None:
+            raise ValueError('encrypted anchor required')
         self._path=Path(path).absolute()
         self._key,self._anchor,self._capacity=key,anchor,capacity
+        self._encryption_key=encryption_key
+        self._cipher=ContextCipher(encryption_key,instance=anchor._instance) if encrypted else None
+        self._table='encrypted_claims' if encrypted else 'claims'
+        self._limit=MAX_PAYLOAD+OVERHEAD if encrypted else MAX_PAYLOAD
         self._lock=Lock()
         self._fault=False
         if initialize:
@@ -33,7 +44,10 @@ class ContextJournal:
             fd=os.open(self._path,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
             os.close(fd)
             with closing(self._connect()) as db,db:
-                db.execute('CREATE TABLE claims (seq INTEGER PRIMARY KEY, payload BLOB NOT NULL, tag BLOB NOT NULL)')
+                db.execute('CREATE TABLE '+self._table+' (seq INTEGER PRIMARY KEY, payload BLOB NOT NULL, tag BLOB NOT NULL)')
+                if encrypted:
+                    db.execute('CREATE TABLE crypto_meta (id INTEGER PRIMARY KEY CHECK(id=1), tag BLOB NOT NULL)')
+                    db.execute('INSERT INTO crypto_meta VALUES (1,?)',(self._keycheck(),))
         if os.path.samefile(self._path,anchor._path):
             raise ValueError('separate anchor required')
         self.verify()
@@ -41,28 +55,47 @@ class ContextJournal:
     def _connect(self):
         return sqlite3.connect(self._path.as_uri()+'?mode=rw',uri=True,timeout=2)
 
+    def _keycheck(self):
+        context=json.dumps(['bastion-context-keycheck-v1',self._anchor._instance],
+                           ensure_ascii=True,separators=(',',':')).encode('ascii')
+        return hmac.digest(self._key,hmac.digest(self._encryption_key,context,'sha256'),'sha256')
+
+    def _format(self,db):
+        names={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' LIMIT 4")}
+        expected={'encrypted_claims','crypto_meta'} if self._cipher is not None else {'claims'}
+        if names!=expected:
+            raise AuditError('context journal format mismatch')
+        if self._cipher is not None:
+            rows=db.execute('SELECT id,CASE WHEN length(tag)=32 THEN tag END FROM crypto_meta LIMIT 2').fetchall()
+            if (len(rows)!=1 or rows[0][0]!=1 or type(rows[0][1]) is not bytes
+                    or not hmac.compare_digest(rows[0][1],self._keycheck())):
+                raise AuditError('context encryption key mismatch')
+
     def _tag(self,n,prev,payload):
-        data=json.dumps(['bastion-context-journal-v1',self._anchor._instance,n,
+        domain='bastion-context-journal-encrypted-v1' if self._cipher is not None else 'bastion-context-journal-v1'
+        data=json.dumps([domain,self._anchor._instance,n,
                          prev.hex(),hashlib.sha256(payload).hexdigest()],
                         ensure_ascii=True,separators=(',',':')).encode('ascii')
         return hmac.digest(self._key,data,'sha256')
 
     def _scan(self,db,cp,*,collect=False):
+        self._format(db)
         n=0
         prev=ZERO
         records=[]
         rows=db.execute('SELECT seq,CASE WHEN length(payload)<=? THEN payload END,'
-                        'CASE WHEN length(tag)=32 THEN tag END FROM claims ORDER BY seq LIMIT ?',
-                        (MAX_PAYLOAD,self._capacity+1))
+                        'CASE WHEN length(tag)=32 THEN tag END FROM '+self._table+' ORDER BY seq LIMIT ?',
+                        (self._limit,self._capacity+1))
         for seq,payload,tag in rows:
             n+=1
             if (n>self._capacity or seq!=n or type(payload) is not bytes
-                    or not 0<len(payload)<=MAX_PAYLOAD or type(tag) is not bytes
+                    or not 0<len(payload)<=self._limit or type(tag) is not bytes
                     or not hmac.compare_digest(self._tag(n,prev,payload),tag)):
                 raise AuditError('invalid context evidence')
+            decoded=self._cipher.decrypt(payload,seq=n,previous=prev) if self._cipher is not None else payload
             prev=tag
             if collect:
-                records.append(payload)
+                records.append(decoded)
         if (n,prev)!=cp:
             raise AuditError('context checkpoint mismatch')
         return tuple(records)
@@ -111,8 +144,9 @@ class ContextJournal:
                     if cp[0]>=self._capacity:
                         raise AuditError('context journal capacity')
                     n=cp[0]+1
-                    new=(n,self._tag(n,cp[1],payload))
-                    db.execute('INSERT INTO claims VALUES (?,?,?)',(n,payload,new[1]))
+                    stored=self._cipher.encrypt(payload,seq=n,previous=cp[1]) if self._cipher is not None else payload
+                    new=(n,self._tag(n,cp[1],stored))
+                    db.execute('INSERT INTO '+self._table+' VALUES (?,?,?)',(n,stored,new[1]))
                 if self._anchor.advance(cp,new) is not True or self._anchor.read()!=new:
                     raise AuditError('context anchor advance uncertain')
                 return new
