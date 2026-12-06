@@ -6,6 +6,7 @@ from time import monotonic
 import math
 from .supervisor import Health
 from .restart_budget import RestartBudget
+from .restart_latch import RestartLatch
 
 
 @dataclass(frozen=True)
@@ -23,7 +24,7 @@ def _child(process,port):
 
 class RestartSupervisor:
     """Never terminate a live child or reset evidence. One owner and lifetime."""
-    def __init__(self,process,port,*,spawn,preflight,probe,max_restarts=3,cooldown=5,clock=monotonic,budget=None):
+    def __init__(self,process,port,*,spawn,preflight,probe,max_restarts=3,cooldown=5,clock=monotonic,budget=None,latch=None):
         _child(process,port)
         if type(max_restarts) is not int or not 0<=max_restarts<=10:
             raise ValueError('invalid restart budget')
@@ -39,7 +40,13 @@ class RestartSupervisor:
         self._budget=budget
         self._attempts=0 if budget is None else budget.read()
         self._last=self._exited_at=None
-        self._fault=None
+        if latch is not None and type(latch) is not RestartLatch:
+            raise ValueError('invalid persistent latch')
+        if latch is not None and budget is not None:
+            if latch._store._instance!=budget._store._instance or latch._store._key==budget._store._key:
+                raise ValueError('latch and budget require matching instance and distinct keys')
+        self._latch=latch
+        self._fault=None if latch is None else latch.read()
         self._closed=False
         self._lock=Lock()
 
@@ -48,7 +55,12 @@ class RestartSupervisor:
 
     def _block(self,reason):
         self._fault=reason
-        return self._result('blocked',reason)
+        if self._latch is not None:
+            try:
+                self._fault=self._latch.trip(reason)
+            except Exception:
+                self._fault='fault_persistence_failed'
+        return self._result('blocked',self._fault)
 
     def sample(self):
         with self._lock:
@@ -57,6 +69,11 @@ class RestartSupervisor:
             if self._fault:
                 return self._result('blocked',self._fault)
             try:
+                if self._latch is not None:
+                    reason=self._latch.read()
+                    if reason is not None:
+                        self._fault=reason
+                        return self._result('blocked',reason)
                 if self._budget is not None and self._budget.read()!=self._attempts:
                     return self._block('restart_budget_changed')
                 now=self._clock()
@@ -84,6 +101,11 @@ class RestartSupervisor:
                 if self._budget is not None and self._budget.reserve(self._attempts) is not True:
                     return self._block('restart_reservation_rejected')
                 self._attempts+=1
+                if self._latch is not None:
+                    reason=self._latch.read()
+                    if reason is not None:
+                        self._fault=reason
+                        return self._result('blocked',reason)
                 process,port=self._spawn()
                 _child(process,port)
                 if process is self._process:

@@ -181,3 +181,7 @@ Explicitly polled restart supervisor with security preflight, cooldown, bounded 
 ## v0.41.0-alpha — persistent restart reservations
 
 Optional authenticated restart counter with durable reservation before spawning and strict policy checks. All 447 tests passed. See [design and limits](docs/restart-budget-v41.md) and [qualification evidence](evidence/v41-ci.txt).
+
+## v0.42.0-alpha — persistent first-fault supervisor latch
+
+Optional authenticated, durable first-fault blocking with no reset API. All 457 tests passed. See [design and limits](docs/restart-latch-v42.md) and [qualification evidence](evidence/v42-ci.txt).
