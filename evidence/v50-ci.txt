@@ -1,0 +1,17 @@
+Candidate: ea0783b158e23f5300c3830993e52068baa8ecd6
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47707764561
+Job: 146266138351
+Python 3.14.4
+python3 -W error -m unittest discover -s tests -p 'test_context*.py' -v
+Ran 38 tests in 0.101s
+OK
+python3 -W error -m unittest discover -s tests -p 'test_telemetry.py' -v
+Ran 13 tests in 0.005s
+OK
+51/51 targeted tests; 10 new and 41 existing.
+Job and run conclusion: success.
+Tested changed blobs:
+d04980a840791d50e79a8d071809d425bbcf60df bastion/context_journal.py
+20de589386afd71973a62a623e80e6ecc7a58320 bastion/context_telemetry.py
+29668b7ff23e56561d8d6af90386ad16988d2559 tests/test_context_journal.py
+One Action on exact candidate due to local Git DNS failure. No full regression or external deployment.

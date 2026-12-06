@@ -213,3 +213,7 @@ Standalone experimental context verifier; preserves the existing review tier. 14
 ## v0.49.0-alpha — contextual telemetry adapter
 
 Optional event-bound annotations and conflicting-role reporting without changing base admission or tier. 28 targeted local tests passed. See [design and limitations](docs/context-telemetry-v49.md) and [local evidence](evidence/v49-local.txt).
+
+## v0.50.0-alpha — anchored context evidence retention
+
+Optional authenticated evidence journal preserving base alert tiers. 51 targeted tests passed, including 10 new tests. See [design and limits](docs/context-journal-v50.md) and [qualification evidence](evidence/v50-ci.txt).
