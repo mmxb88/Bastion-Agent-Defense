@@ -1,0 +1,10 @@
+Local verification: previous 50 tests passed before changes.
+Command: python -m unittest discover -s tests -v
+Ran 68 tests in 0.013s
+OK
+18 new tests; 50 regression tests.
+WSGI validator with synthetic application; no external network or live attack validation.
+Tested Git blob IDs:
+4a699f350c7e47f20ded9d910bbbc4c8a87bb66a bastion/enforcement.py
+a919ebecdfe970de3f341fda9279f1892de44ce9 tests/test_enforcement.py
+Previous eight code/test blobs unchanged.
