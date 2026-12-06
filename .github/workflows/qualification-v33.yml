@@ -1,0 +1,26 @@
+name: One-off V33 qualification
+on:
+  push:
+    branches: [qualification-v33]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve exact public commit
+        run: |
+          set -eu
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run defensive tests and characterization
+        working-directory: source
+        run: |
+          set -eu
+          python3 --version
+          git rev-parse HEAD
+          PYTHONPATH=. python3 -W error tests/test_horizon_distributed.py
+          python3 -W error -m unittest discover -s tests -v
