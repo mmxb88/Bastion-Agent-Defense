@@ -33,3 +33,7 @@ Operator-approved exact-scope temporary decisions, protected identities, bounded
 ## v0.4.0-alpha — request enforcement
 
 Reference WSGI containment gate for authenticated routes. Rejects contained scopes before the application; fails closed on backend errors. Trusted upstream authentication and operator authorization remain external. See [design and limits](docs/enforcement-v04.md) and [local test evidence](evidence/v04-local.txt).
+
+## v0.5.0-alpha — local administrative authentication
+
+HMAC-authenticated exact-scope administrative commands with asset/operation permissions, expiry and process-local anti-replay. No remote listener or durable replay protection. See [design and limits](docs/admin-v05.md) and [test evidence](evidence/v05-local.txt).
