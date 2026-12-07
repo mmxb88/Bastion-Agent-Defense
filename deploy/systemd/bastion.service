@@ -1,0 +1,34 @@
+[Unit]
+Description=Bastion experimental supervised local defense sample
+After=local-fs.target
+
+[Service]
+Type=simple
+User=bastion
+Group=bastion
+StateDirectory=bastion
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/bastion
+LoadCredentialEncrypted=bastion-passphrase:/etc/credstore.encrypted/bastion-passphrase
+ExecStart=/opt/bastion/venv/bin/bastion-systemd /var/lib/bastion/state
+Restart=no
+KillMode=mixed
+TimeoutStopSec=25s
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=multi-user.target

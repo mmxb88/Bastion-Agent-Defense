@@ -1,0 +1,37 @@
+name: One-off V71 systemd integration qualification
+on:
+  push:
+    branches: [qualification-v71]
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          set -eu
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Qualify installed adapter and unit syntax
+        working-directory: source
+        run: |
+          set -eu
+          python3 -m venv /tmp/bastion-v71
+          /tmp/bastion-v71/bin/python -m pip install --disable-pip-version-check .
+          /tmp/bastion-v71/bin/python --version
+          git rev-parse HEAD
+          test "$(id -u)" != 0
+          /tmp/bastion-v71/bin/python -W error -m unittest discover -s tests -p test_systemd_service.py -v
+          /tmp/bastion-v71/bin/python -W error -m unittest discover -s tests -p test_local_supervisor.py -v
+          /tmp/bastion-v71/bin/bastion-systemd --help
+          systemd-analyze --version
+          mkdir "$RUNNER_TEMP/unit71"
+          sed 's|/opt/bastion/venv/bin/bastion-systemd|/tmp/bastion-v71/bin/bastion-systemd|' deploy/systemd/bastion.service > "$RUNNER_TEMP/unit71/bastion.service"
+          grep -qx 'Restart=no' "$RUNNER_TEMP/unit71/bastion.service"
+          grep -qx 'KillMode=mixed' "$RUNNER_TEMP/unit71/bastion.service"
+          systemd-analyze verify --man=no "$RUNNER_TEMP/unit71/bastion.service"
+          echo V71_UNIT_SYNTAX_OK
