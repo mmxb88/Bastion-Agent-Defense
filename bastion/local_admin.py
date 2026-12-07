@@ -20,8 +20,20 @@ CAPACITY=4096
 STREAM='local-admin-v66'
 
 
-def components(root,keys,*,initialize=False,external_witness=None):
+def components(root,keys,*,initialize=False,external_witness=None,windows_lab=False):
     from .local_service import _check
+    if type(windows_lab) is not bool:
+        raise ValueError('invalid storage profile')
+    if windows_lab:
+        from .windows_acl import _native
+        from .windows_storage import check_root
+        from .windows_evidence import _private
+        _native()
+        if external_witness is not None:
+            raise ValueError('external Windows witness not qualified')
+        check_root(root)
+        def _check(path):
+            _private(root,path)
     if (EXTERNAL_KEY in keys)!=(external_witness is not None):
         raise ValueError('external checkpoint requirement mismatch')
     path=external_path(root,external_witness,initialize=initialize) if external_witness is not None else None
