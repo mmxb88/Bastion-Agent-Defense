@@ -1,0 +1,27 @@
+V81 extended cryptographic refusal qualification
+Date: 2026-12-07
+Candidate: be53aa2f1412d6488805315b5968e9812cea816b
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47940834182
+Job: 147053600762
+Windows Server 2025 10.0.26100 AMD64, CPython 3.12.10
+One integration test in 430.657 seconds, OK, zero skips.
+COMBINED_PROVISION=OK
+COMBINED_CORE_CYCLE_1=OK
+COMBINED_CORE_CYCLE_2=OK
+COMBINED_ANCHOR_GENERATION_3=OK
+COMBINED_REFUSALS_PRESERVED=OK
+COMBINED_ANCHOR_UNCHANGED_AFTER_REFUSALS=OK
+COMBINED_INDEPENDENT_IDENTITY_DENIED=OK
+COMBINED_ABRUPT_STOP=OK
+COMBINED_ANCHOR_3_AFTER_INTERRUPTION=OK
+COMBINED_RESTART_ANCHOR_4=OK
+COMBINED_SQLITE_SIDECAR_ACL_OWNER=OK
+COMBINED_ANCHOR_4_AFTER_SIDECARS=OK
+COMBINED_SERVICE_REMOVED=OK
+Verified refusal harness: 5a33c70a9286d53cc4fa2be806241e5d42e46d6a
+Five cases passed in actual core admission under the virtual service SID:
+wrong binding, missing DPAPI file, missing admin witness, authentic
+divergence, residual SQLite sidecar. The fixture checks protected bytes
+before and after refusals. The harness restores its known synthetic
+fixture; the product does not repair it. Actual SCM terminal refusal
+and combined same-SID contention remain separate tests.
