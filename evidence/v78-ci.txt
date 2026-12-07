@@ -1,0 +1,17 @@
+V78 native Windows interruption qualification (test/evidence milestone; package remains 0.77.0a1)
+Base: 0a874920b8f543ff81c5b3a76f41824d5b0a356e
+Qualified commit: 3e68734aa894e9b33dfff12d95a93deeb46814e6
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47903064208
+Job: 146920755106
+Windows Server 2025 (10.0.26100), AMD64; CPython 3.12.10.
+Ran 4 tests in 64.406s; OK; no skips.
+- test_abrupt_exit_releases_process_lock
+- test_committed_journal_without_anchors_refused
+- test_committed_record_survives_abrupt_exit
+- test_partial_initialization_preserved
+Tested Git blobs:
+4497fe670edeca4e2009ebd2000fbb1306650b66 tests/test_windows_interruption.py
+bc50b48adeed58d733c78501498bd761c8cae2d9 bastion/windows_evidence.py
+551b586558083274d41f252081a7b67d86d1dad9 .github/workflows/qualification-v78.yml (qualification branch only)
+Scope: synthetic temporary Windows lab; abrupt process exits at selected boundaries.
+Refusal of inconsistent state is not automatic repair. No physical power-loss, general persistent service, full regression, ARTEX efficacy or real deployment qualified.
