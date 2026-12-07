@@ -66,7 +66,8 @@ class CombinedScmTests(unittest.TestCase):
         data.mkdir()
         shutil.copytree(stage, root / 'packages')
         for filename in ('scm_combined_host.py', 'scm_combined_fixture.py', 'scm_combined_refusals.py',
-                         'scm_independent_denial.py', 'scm_sidecar_ownership.py'):
+                         'scm_independent_denial.py', 'scm_sidecar_ownership.py',
+                         'scm_writer_contention.py'):
             shutil.copyfile(Path(__file__).with_name(filename), root / filename)
 
         (root / 'probe-marker').write_bytes(b'Bastion SCM probe')
@@ -130,6 +131,10 @@ class CombinedScmTests(unittest.TestCase):
             print('COMBINED_SQLITE_SIDECAR_ACL_OWNER=OK', flush=True)
             cycle('verify4')
             print('COMBINED_ANCHOR_4_AFTER_SIDECARS=OK', flush=True)
+            cycle('contention')
+            print('COMBINED_EXCLUSIVE_WRITER_AND_RELEASE=OK', flush=True)
+            cycle('verify5')
+            print('COMBINED_ANCHOR_5_AFTER_CONTENTION=OK', flush=True)
         finally:
             def remove(subject):
                 current = query(subject)
