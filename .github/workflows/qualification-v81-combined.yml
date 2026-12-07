@@ -24,8 +24,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_combined_fixture.py) -ne 'db35dac3f1aa253928c40c36ad7f5ebb2646ace1') { throw 'tests/scm_combined_fixture.py blob mismatch' }
-          if ((git -C source rev-parse HEAD:tests/scm_combined_host.py) -ne '31104a197470a5b20c5ca763a0674d00000c2a7d') { throw 'tests/scm_combined_host.py blob mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_native_scm_combined.py) -ne '763140636aff1ce4e921a65a1516c73607f7337a') { throw 'tests/test_native_scm_combined.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_combined_host.py) -ne '21373ceeee5d7a509120798dad8b049e5fa372fa') { throw 'tests/scm_combined_host.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_combined.py) -ne '7c6012fcdfe4b96b00f20835ff25050d2b3a5c95') { throw 'tests/test_native_scm_combined.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne 'a1f210814bfef3c4d6a6f6066f62334a54f29f73') { throw 'bastion/windows_scm.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/service_core.py) -ne '797585c7aa1b92e7f79054a192d6d467fcd0b37f') { throw 'bastion/service_core.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_service_host.py) -ne '682f150adef3cb9c341998df4b77d0adc1ec0c0a') { throw 'bastion/windows_service_host.py blob mismatch' }
@@ -35,6 +35,8 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/scm_independent_denial.py) -ne '1626a06c44ddbe19c6ac43187c4a3cc7511aa2ae') { throw 'independent denial blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_interrupt_probe.py) -ne '601a0aad7b07c7888193a881212a416ac1415e53') { throw 'interruption probe blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_sidecar_ownership.py) -ne 'e7917a37139ee6920d3c45943fcf417520828791') { throw 'sidecar ownership blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_writer_contention.py) -ne 'f27bbd81fa8e7c5b55c26b98c276a986c1fc5471') { throw 'writer contention blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_missing_secret_fixture.py) -ne '6e1cac063301ffb19298056fff525842b96366a7') { throw 'SCM refusal fixture blob mismatch' }
       - name: Qualify combined native service under dedicated identity
         working-directory: source
         env:
