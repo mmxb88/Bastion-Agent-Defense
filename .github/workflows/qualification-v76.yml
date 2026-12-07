@@ -1,0 +1,62 @@
+name: One-off V76 native Windows owner qualification
+on:
+  push:
+    branches: [qualification-v76]
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+      - name: Qualify native storage and existing diagnostics
+        working-directory: source
+        run: |
+          python -m venv "$env:RUNNER_TEMP\bastion-v76"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $py = "$env:RUNNER_TEMP\bastion-v76\Scripts\python.exe"
+          & $py -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $py -c "import sys,os,platform; assert sys.platform=='win32' and os.name=='nt'; print('V76_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          & $py -W error -m unittest -v test_windows_owner test_windows_storage test_windows_acl test_windows_check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item Env:PYTHONPATH
+          Set-Location $env:RUNNER_TEMP
+          & "$env:RUNNER_TEMP\bastion-v76\Scripts\bastion-windows-owner-check.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Disposable separate-account access experiment
+        working-directory: source
+        run: |
+          $name = 'bastionv76' + [Guid]::NewGuid().ToString('N').Substring(0,8)
+          $secret = 'Aa1!' + [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
+          $secure = ConvertTo-SecureString $secret -AsPlainText -Force
+          $created = $false
+          try {
+            New-LocalUser -Name $name -Password $secure -Description 'Disposable Bastion ACL CI fixture' -ErrorAction Stop | Out-Null
+            $created = $true
+            Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $name -ErrorAction Stop
+            $env:BASTION_TEST_USER = $name
+            $env:BASTION_TEST_PASSWORD = $secret
+            & "$env:RUNNER_TEMP\bastion-v76\Scripts\python.exe" -W error benchmarks/windows_account_v76.py
+            if ($LASTEXITCODE -ne 0) { throw 'Separate account access check failed' }
+          } finally {
+            Remove-Item Env:BASTION_TEST_PASSWORD -ErrorAction SilentlyContinue
+            Remove-Item Env:BASTION_TEST_USER -ErrorAction SilentlyContinue
+            $secret = $null
+            if ($created) { Remove-LocalUser -Name $name -ErrorAction Stop }
+          }
+          Write-Output 'V76_ACCOUNT_CLEANUP_OK'
