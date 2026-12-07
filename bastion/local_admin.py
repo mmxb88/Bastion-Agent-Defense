@@ -1,0 +1,80 @@
+"""Offline administration of the two synthetic local sample identities."""
+import os
+import secrets
+import sqlite3
+from contextlib import closing
+from time import time
+from .admin import Admin, Command, Credential, authenticate
+from .admin_journal import AdminJournal
+from .audit import Audit
+from .checkpoint_store import CheckpointStore
+from .witness import WitnessedCheckpoint
+from .replay import ReplayStore
+from .containment import Scope
+from .demo import INSTANCE, ASSET
+
+ADMIN_KEYS=('admin-command','admin-audit','admin-primary','admin-witness')
+ADMIN_FILES=('admin-audit','admin-primary','admin-witness','admin-replay')
+CAPACITY=4096
+STREAM='local-admin-v66'
+
+
+def components(root,keys,*,initialize=False):
+    from .local_service import _check
+    if initialize:
+        fd=os.open(root/'admin-audit',os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+        os.close(fd)
+    else:
+        for name in ADMIN_FILES: _check(root/name)
+        # Audit historically creates a table on open. Refuse missing schema first.
+        with closing(sqlite3.connect((root/'admin-audit').as_uri()+'?mode=ro',uri=True)) as db:
+            db.execute('SELECT seq,payload,tag FROM audit LIMIT 0')
+    audit=Audit(root/'admin-audit',keys['admin-audit'],stream=STREAM,capacity=CAPACITY)
+    p=CheckpointStore(root/'admin-primary',keys['admin-primary'],instance=INSTANCE,stream=STREAM,initialize=initialize)
+    w=CheckpointStore(root/'admin-witness',keys['admin-witness'],instance=INSTANCE,stream=STREAM,initialize=initialize)
+    checkpoint=WitnessedCheckpoint(p,w)
+    replay=ReplayStore(root/'admin-replay',audience=INSTANCE,capacity=CAPACITY,initialize=initialize)
+    journal=AdminJournal(audit,checkpoint.read,checkpoint.advance)
+    return journal,checkpoint,replay
+
+
+def administer(root,password,operation,actor,*,ttl=None,revision=None):
+    from .local_service import locked, existing, horizon
+    if actor not in ('allowed','contained'):
+        raise ValueError('unknown local sample actor')
+    if operation=='contain':
+        if type(ttl) is not int or not 1<=ttl<=300 or revision is not None:
+            raise ValueError('TTL must be 1–300 seconds')
+    elif operation=='release':
+        if type(revision) is not int or not 1<=revision<2**53 or ttl is not None:
+            raise ValueError('exact revision required')
+    elif operation=='status':
+        if ttl is not None or revision is not None:
+            raise ValueError('unexpected status arguments')
+    else:
+        raise ValueError('unknown administration operation')
+    with locked(root):
+        keys,_,_,_,store,backend,_=existing(root,password=password)
+        if not all(k in keys for k in ADMIN_KEYS):
+            raise ValueError('administration not provisioned')
+        store.prepare(horizon(),allow_empty=False)
+        journal,checkpoint,replay=components(root,keys)
+        scope=Scope(ASSET,actor)
+        if operation=='status':
+            result=backend.check(scope)
+        else:
+            if checkpoint.read()[0]>CAPACITY-2:
+                raise ValueError('administrative audit capacity')
+            credential=Credential(keys['admin-command'],frozenset({ASSET}),frozenset({'approve','revoke'}))
+            admin=Admin(backend,{'local-admin':credential},audience=INSTANCE,capacity=CAPACITY,
+                        replay_store=replay,journal=journal)
+            now=int(time())
+            cmd=Command('local-admin',INSTANCE,secrets.token_hex(32),
+                        'approve' if operation=='contain' else 'revoke',scope,
+                        now,now+30,ttl if operation=='contain' else revision)
+            result=admin.execute(cmd,authenticate(cmd,credential.secret))
+        # An uncertain operation must never be advertised as a successful change.
+        if result.status in ('audit_uncertain','audit_unavailable','unavailable'):
+            raise RuntimeError(result.status)
+        return dict(operation=operation,actor=actor,status=result.status,revision=result.revision,
+                    expires=result.expires,audit_records=checkpoint.read()[0])

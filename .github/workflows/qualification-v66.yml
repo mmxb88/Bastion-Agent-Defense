@@ -1,0 +1,29 @@
+name: One-off V66 local administration qualification
+on:
+  push:
+    branches: [qualification-v66]
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          set -eu
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Qualify local administration and regressions
+        working-directory: source
+        run: |
+          set -eu
+          python3 -m venv /tmp/bastion-v66
+          /tmp/bastion-v66/bin/python -m pip install --disable-pip-version-check .
+          /tmp/bastion-v66/bin/python --version
+          git rev-parse HEAD
+          for pattern in test_local_admin.py test_admin.py test_admin_journal.py test_replay.py test_vault_maintenance.py test_credential_vault.py test_local_service.py test_demo.py; do
+            /tmp/bastion-v66/bin/python -W error -m unittest discover -s tests -p "$pattern" -v
+          done

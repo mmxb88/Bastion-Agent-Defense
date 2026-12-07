@@ -24,6 +24,7 @@ from .runtime import launch
 from .snapshot_store import SnapshotStore
 from .startup import load, MAX_CONFIG
 from .credential_vault import seal_credentials, open_credentials, validate_password, MAX_ENVELOPE
+from .local_admin import ADMIN_KEYS, ADMIN_FILES
 
 KEY_NAMES=('config','snapshot','horizon','telemetry','journal','primary','witness','epoch0','epoch1','issuer')
 FILES=('lock','config.json','horizon-anchor','history','containment','primary','witness','journal')
@@ -94,13 +95,16 @@ def initialize(root,*,password=None,legacy=False):
     root.mkdir(mode=0o700,parents=False,exist_ok=False)
     _write(root/'lock',b'')
     with locked(root):
-        keys={name:secrets.token_bytes(32) for name in KEY_NAMES}
+        keys={name:secrets.token_bytes(32) for name in KEY_NAMES+(() if legacy else ADMIN_KEYS)}
         tokens={actor:secrets.token_hex(32) for actor in ('allowed','contained')}
         data=json.dumps(config(),separators=(',',':')).encode('ascii')
         cp=seal(data,keys['config'],instance=INSTANCE,purpose='config',generation=1)
         _write(root/'config.json',data)
         store,backend,journal=_components(root,keys,True)
         store.publish(horizon())
+        if not legacy:
+            from .local_admin import components
+            components(root,keys,initialize=True)
         if backend.approve(Scope(ASSET,'contained'),300,approval_id='persistent-sample').status!='contained':
             raise RuntimeError('sample containment failed')
         # Write credentials last: a partially provisioned state is not admitted.
@@ -141,7 +145,7 @@ def _validate_credentials(root,plain):
     raw=json.loads(plain)
     if type(raw) is not dict or set(raw)!= {'keys','tokens','digest','tag'}:
         raise ValueError('invalid credential structure')
-    if type(raw['keys']) is not dict or set(raw['keys'])!=set(KEY_NAMES):
+    if type(raw['keys']) is not dict or set(raw['keys']) not in (set(KEY_NAMES),set(KEY_NAMES+ADMIN_KEYS)):
         raise ValueError('invalid keys')
     keys={k:_hex(v) for k,v in raw['keys'].items()}
     tokens=raw['tokens']
@@ -158,6 +162,11 @@ def _validate_credentials(root,plain):
     if json.loads(data)!=config():
         raise ValueError('unsupported local sample policy')
     store,backend,journal=_components(root,keys)
+    if all(k in keys for k in ADMIN_KEYS):
+        from .local_admin import components
+        components(root,keys)
+    elif any(os.path.lexists(root/name) for name in ADMIN_FILES):
+        raise ValueError('unexpected administration state')
     return keys,tokens,cp,read_config,store,backend,journal
 
 
@@ -249,14 +258,26 @@ def _password(from_stdin,confirm,prompt='Bastion passphrase: '):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description='Bastion persistent local sample (Linux; not production)')
-    parser.add_argument('command',choices=('init','verify','exercise','serve','migrate','rekey'))
+    parser.add_argument('command',choices=('init','verify','exercise','serve','migrate','rekey','contain','release','status'))
     parser.add_argument('state',type=Path)
+    parser.add_argument('--actor',choices=('allowed','contained'))
+    parser.add_argument('--ttl',type=int)
+    parser.add_argument('--revision',type=int)
     modes=parser.add_mutually_exclusive_group()
     modes.add_argument('--legacy-plaintext',action='store_true',help='explicit insecure V63 compatibility')
     modes.add_argument('--passphrase-stdin',action='store_true',help='read one bounded secret line from a trusted pipe')
     args=parser.parse_args(argv)
     root=args.state.absolute()
     try:
+        if args.command in ('contain','release','status'):
+            if args.legacy_plaintext: raise ValueError('encrypted administration required')
+            from .local_admin import administer
+            password=_password(args.passphrase_stdin,False)
+            result=administer(root,password,args.command,args.actor or 'contained',ttl=args.ttl,revision=args.revision)
+            print(json.dumps(result,sort_keys=True),flush=True)
+            return 0 if result['status'] in ('contained','revoked','clear') else 3
+        if any(v is not None for v in (args.actor,args.ttl,args.revision)):
+            raise ValueError('unexpected administration arguments')
         if args.command in ('migrate','rekey'):
             if args.legacy_plaintext:
                 raise ValueError('maintenance requires encrypted target')
