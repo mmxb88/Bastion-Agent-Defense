@@ -1,0 +1,17 @@
+V79 native Windows persistent core admission qualification
+Base: 3cd5a2ec34d8c2a9655b472dd719e914cba1d3ff
+Qualified commit: ac3b7b3c89b8e2400b5c7725b399882ad95010b7
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47910372079
+Job: 146945887599
+Windows Server 2025 (10.0.26100), AMD64; CPython 3.12.10.
+Ran 4 tests in 59.907s; OK; no skips.
+- test_core_persists_across_processes
+- test_missing_history_refused_without_recreation
+- test_pending_sidecar_refused_without_repair
+- test_wrong_password_and_reinit_preserve_state
+Qualified Git blobs:
+6b50644708bcbca716a4e1097cbaa9f18a19a6f2 bastion/windows_core.py
+a38b6771f206b354b8d04f43f5b60f51a73805d2 tests/test_windows_core.py
+c7cff59918befbbc66b1fdc2dc5d2f015d6cbefa bastion/local_service.py
+Scope: synthetic core admission with closed-state ACL checks, trusted parent and cooperative writer.
+No service, real deployment, complete rollback protection, full regression or ARTEX efficacy qualified. Package version in tested wheel: 0.77.0a1.
