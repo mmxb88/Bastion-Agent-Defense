@@ -1,0 +1,28 @@
+name: One-off V61 autonomous local demonstration
+on:
+  push:
+    branches: [qualification-v61]
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve exact public commit
+        run: |
+          set -eu
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Qualify local demonstration
+        working-directory: source
+        run: |
+          set -eu
+          python3 -m venv /tmp/bastion-v61
+          /tmp/bastion-v61/bin/python -m pip install --disable-pip-version-check -r requirements-context-crypto.txt
+          /tmp/bastion-v61/bin/python --version
+          git rev-parse HEAD
+          /tmp/bastion-v61/bin/python -W error -m unittest discover -s tests -p test_demo.py -v
+          /tmp/bastion-v61/bin/python -W error -m bastion.demo
