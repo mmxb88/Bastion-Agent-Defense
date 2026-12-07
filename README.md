@@ -309,3 +309,7 @@ Optional `bastion-gui STATE` Linux Tk interface with seven existing administrati
 ## v0.73.0-alpha — native Windows core qualification
 
 Optional `bastion-windows-check` disposable native Windows diagnostic. 87 selected tests passed on Windows Server 2025 AMD64, CPython 3.12.10; persistent Windows service and ACL qualification remain unsupported. See [guide and limits](docs/windows-v73.md) and [evidence](evidence/v73-ci.txt).
+
+## v0.74.0-alpha — native Windows ACL diagnostics
+
+Optional `bastion-windows-acl-check` validates a strict owner/SYSTEM-only DACL and refuses widened permissions, inheritance, hard links and junctions on synthetic temporary fixtures. Seven selected Windows tests passed. Persistent Windows service remains unsupported. See [guide and limits](docs/windows-acl-v74.md) and [evidence](evidence/v74-ci.txt).

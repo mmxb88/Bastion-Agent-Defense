@@ -1,0 +1,19 @@
+Base: 57c7f42d40a900e1c9d79495c6f1ac88b20968c7
+Initial candidate: 68ef99646fe9b302008a4ed445f0e81135463b11
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47741432194
+Job: 146373287865. 7 tests, 2 errors in ACL provisioning.
+Second candidate: 17edbaf6f4375d12c1028f7c633f38dce0ad3f32
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47741583754
+Job: 146373764200. 7 tests, 2 errors; Get-Acl Microsoft.PowerShell.Security module failed to load. Direct descriptor creation reached subsequent verification.
+Qualified candidate: b5eb3916af4bdf5c558e230b406f1fa611cd7ead
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47741706819
+Job: 146374142660
+Windows-2025Server-10.0.26100-SP0 AMD64; CPython 3.12.10; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+Ran 7 tests in 5.733s; OK. Four new ACL tests and three existing Windows tests.
+Installed executable outside checkout:
+{"hardlink":"refused","inheritance":"refused","junction":"refused","owner_and_system_only":true,"persistent_service":"unsupported","platform":"win32","protected_dacl":true,"scope":"synthetic-temporary-fixtures","widened_acl":"refused"}
+Tested changed blobs:
+c88d44c39cd921a6655695f33806f4d7138b3c3f bastion/windows_acl.py
+71b2f31bbf5a666cf963fe418fd229e828eddf69 tests/test_windows_acl.py
+4309b74c4fbfa98038c881266a241ae79f9cbe68 pyproject.toml
+Final run success. Three Actions total. No full regression or deployment.
