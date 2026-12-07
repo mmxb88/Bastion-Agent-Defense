@@ -257,3 +257,7 @@ Six loopback benchmark repetitions: 768 correct HTTP decisions, zero observed te
 ## v0.60.0-alpha — verified identity parsing cache
 
 Preserves per-row authentication, decryption and checkpoint verification; 117 targeted tests passed. Two paired lab runs measured lower append and scan time. See [design and limits](docs/context-cache-v60.md) and [results](evidence/v60-results.json).
+
+## v0.61.0-alpha — autonomous local demonstration
+
+From the checkout, install `requirements-context-crypto.txt` in a virtual environment and run `python -m bastion.demo`. Optional `--serve` starts a temporary loopback-only synthetic service. Three CLI/process tests and a standalone self-test passed. See [quick start and limitations](docs/local-demo-v61.md) and [qualification evidence](evidence/v61-ci.txt).

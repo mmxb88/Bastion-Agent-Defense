@@ -1,0 +1,14 @@
+Candidate: 50495c35e1a062695651233c844bd99990727140
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47723326996
+Job: 146315793234
+Python 3.14.4; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+python -W error -m unittest discover -s tests -p test_demo.py -v
+Ran 3 tests in 0.409s
+OK
+python -W error -m bastion.demo
+{"checkpoints_match": true, "clean_shutdown": true, "context_health": "healthy", "encrypted_records": 1, "http": {"allowed": 200, "contained": 403, "spoofed": 403, "unauthenticated": 403}, "mode": "self-test", "scope": "ephemeral-loopback"}
+Job and run conclusion: success.
+Tested new blobs:
+5ba9a022479b200a6966bf1d32d8248f8f63f7e5 bastion/demo.py
+01c65ad25774928ab658b52e3ebafb0373489574 tests/test_demo.py
+One Action, no full regression or external deployment.
