@@ -11,7 +11,7 @@ def main():
     if sys.platform != 'win32' or len(sys.argv) != 5:
         return 2
     mode, name, sid, raw_data = sys.argv[1:]
-    if mode not in ('provision', 'service', 'verify', 'verify4', 'refusals', 'sidecars') or not re.fullmatch(r'BastionScmLab[0-9a-f]{32}', name):
+    if mode not in ('provision', 'service', 'verify', 'verify4', 'verify5', 'refusals', 'sidecars', 'contention') or not re.fullmatch(r'BastionScmLab[0-9a-f]{32}', name):
         return 2
     data = Path(raw_data)
     here = Path(__file__).resolve().parent
@@ -46,6 +46,10 @@ def main():
             sys.path.insert(0, str(here))
             from scm_sidecar_ownership import verify_sidecars
             return verify_sidecars(name, sid, data)
+        if mode == 'contention':
+            sys.path.insert(0, str(here))
+            from scm_writer_contention import verify_contention
+            return verify_contention(name, sid, data)
         from bastion.windows_service_secret import provider
         from bastion.windows_admin import _admit, _keys
         from bastion.windows_evidence import locked
@@ -60,7 +64,7 @@ def main():
             evidence.verify()
             # An interrupted idle service must not publish a clean-stop
             # generation. Only the subsequent clean stop advances it.
-            return store._anchor()[0] == (4 if mode == 'verify4' else 3)
+            return store._anchor()[0] == {'verify': 3, 'verify4': 4, 'verify5': 5}[mode]
 
     return run_scm(name, admit, lambda: True)
 
