@@ -1,0 +1,42 @@
+name: One-off V73 native Windows qualification
+on:
+  push:
+    branches: [qualification-v73]
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+      - name: Qualify installed package and native storage
+        working-directory: source
+        run: |
+          python -m venv "$env:RUNNER_TEMP\bastion-v73"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $py = "$env:RUNNER_TEMP\bastion-v73\Scripts\python.exe"
+          & $py -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $py -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $py -c "import sys,os,platform,sqlite3,cryptography; assert sys.platform=='win32' and os.name=='nt'; print('V73_PLATFORM',sys.version,platform.platform(),platform.machine(),sqlite3.sqlite_version,cryptography.__version__)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          & $py -W error -m unittest -v test_windows_check test_demo.DemoTests.test_default_self_test test_demo.DemoTests.test_no_bind_override test_checkpoint_store test_durable test_context_cipher test_witnessed_context test_snapshot_store test_runtime test_signed_context test_credential_vault.VaultCodecTests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item Env:PYTHONPATH
+          Set-Location $env:RUNNER_TEMP
+          & "$env:RUNNER_TEMP\bastion-v73\Scripts\bastion-windows-check.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
