@@ -1,0 +1,42 @@
+name: One-off V79 Windows persistent core qualification
+on:
+  push:
+    branches: [candidate-v79-windows-core]
+    paths:
+      - '.github/workflows/qualification-v79.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate and check source blobs
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_core.py) -ne '6b50644708bcbca716a4e1097cbaa9f18a19a6f2') { throw 'core blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_core.py) -ne 'a38b6771f206b354b8d04f43f5b60f51a73805d2') { throw 'tests blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/local_service.py) -ne 'c7cff59918befbbc66b1fdc2dc5d2f015d6cbefa') { throw 'shared core blob mismatch' }
+      - name: Qualify native Windows core admission
+        working-directory: source
+        run: |
+          python -m venv "$env:RUNNER_TEMP\bastion-v79"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $py = "$env:RUNNER_TEMP\bastion-v79\Scripts\python.exe"
+          & $py -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $py -c "import sys,os,platform; assert sys.platform=='win32' and os.name=='nt'; print('V79_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          Set-Location $env:RUNNER_TEMP
+          & $py -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromName('test_windows_core'); assert s.countTestCases()==4; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==4 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
