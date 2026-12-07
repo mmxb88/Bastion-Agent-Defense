@@ -293,3 +293,7 @@ Successful V68 token mutations bind the token set to authenticated administrativ
 ## v0.69.0-alpha — externally retained administrative checkpoint
 
 New encrypted states can require `--external-witness` outside the main state directory. Coordinated main-state rollback is rejected when the current external administrative checkpoint is retained. 65 targeted tests passed. No physical independence claimed. See [design and limitations](docs/external-checkpoint-v69.md) and [evidence](evidence/v69-ci.txt).
+
+## v0.70.0-alpha — supervised local process lifecycle
+
+New encrypted Linux sample states can opt into `bastion-local init STATE --supervised`, then `bastion-local supervise STATE`. Authenticated readiness, durable two-slot automatic replacement budget and persistent fault latch; 67 targeted tests passed, including real child termination and replacement. See [guide and limitations](docs/local-supervisor-v70.md) and [evidence](evidence/v70-ci.txt).
