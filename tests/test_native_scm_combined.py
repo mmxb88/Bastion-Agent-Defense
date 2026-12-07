@@ -67,7 +67,7 @@ class CombinedScmTests(unittest.TestCase):
         shutil.copytree(stage, root / 'packages')
         for filename in ('scm_combined_host.py', 'scm_combined_fixture.py', 'scm_combined_refusals.py',
                          'scm_independent_denial.py', 'scm_sidecar_ownership.py',
-                         'scm_writer_contention.py'):
+                         'scm_writer_contention.py', 'scm_missing_secret_fixture.py'):
             shutil.copyfile(Path(__file__).with_name(filename), root / filename)
 
         (root / 'probe-marker').write_bytes(b'Bastion SCM probe')
@@ -135,6 +135,27 @@ class CombinedScmTests(unittest.TestCase):
             print('COMBINED_EXCLUSIVE_WRITER_AND_RELEASE=OK', flush=True)
             cycle('verify5')
             print('COMBINED_ANCHOR_5_AFTER_CONTENTION=OK', flush=True)
+            cycle('prepare_missing')
+            command(sc, 'config', name, 'binPath=', image('service_missing'))
+            start = command(sc, 'start', name, check=False)
+            self.assertIn(start.returncode, (0, 1066))
+            self.assertIsNone(re.search(r'(?m)^\s*STATE\s*:\s*4\b', start.stdout),
+                              'SCM start reported RUNNING with missing secret')
+            deadline = time.monotonic() + 180
+            while time.monotonic() < deadline:
+                current = query()
+                self.assertIsNotNone(current)
+                self.assertIn(current[0], (1, 2), 'unexpected admission state')
+                if current[0] == 1:
+                    self.assertEqual(current, (1, 1066, 1))
+                    break
+                time.sleep(0.25)
+            else:
+                self.fail('missing-secret refusal did not reach STOPPED')
+            cycle('check_missing')
+            print('COMBINED_SCM_MISSING_SECRET_REFUSED_PRESERVED=OK', flush=True)
+            cycle('verify5')
+            print('COMBINED_ANCHOR_5_AFTER_SCM_REFUSAL=OK', flush=True)
         finally:
             def remove(subject):
                 current = query(subject)
