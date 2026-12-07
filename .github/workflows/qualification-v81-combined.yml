@@ -31,7 +31,7 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/windows_service_host.py) -ne '682f150adef3cb9c341998df4b77d0adc1ec0c0a') { throw 'bastion/windows_service_host.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_service_secret.py) -ne '7c52e30b977914c87531f28a2653936b87ab9399') { throw 'bastion/windows_service_secret.py blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_native_scm_smoke.py) -ne '39d30196b545b7d6a8ebd760c05b1ab7ac9aa7a0') { throw 'tests/test_native_scm_smoke.py blob mismatch' }
-          if ((git -C source rev-parse HEAD:tests/scm_combined_refusals.py) -ne '4c2d9cac89a06f19b2299556953721c2cc896cd5') { throw 'refusals blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_combined_refusals.py) -ne '5a33c70a9286d53cc4fa2be806241e5d42e46d6a') { throw 'refusals blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_independent_denial.py) -ne '1626a06c44ddbe19c6ac43187c4a3cc7511aa2ae') { throw 'independent denial blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_interrupt_probe.py) -ne '601a0aad7b07c7888193a881212a416ac1415e53') { throw 'interruption probe blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_sidecar_ownership.py) -ne 'e7917a37139ee6920d3c45943fcf417520828791') { throw 'sidecar ownership blob mismatch' }
