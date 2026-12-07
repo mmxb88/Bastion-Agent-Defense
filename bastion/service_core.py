@@ -1,6 +1,6 @@
 """Candidate offline persistent-core lease for a dedicated SCM process.
 
-No listener, secret provider implementation, service installer or token mutation.
+No listener, service installer or token mutation.
 The native admission path is not yet qualified for service identities.
 """
 from contextlib import contextmanager
@@ -44,7 +44,7 @@ class CoreLease:
 
 
 @contextmanager
-def open_windows_core(root, expected_sid, secret_provider):
+def open_windows_core(root, expected_sid, secret_provider, *, progress=lambda: None):
     """Existing synthetic V80 state only; never initialize or alter token owner."""
     import ctypes
     from ctypes import wintypes
@@ -75,22 +75,28 @@ def open_windows_core(root, expected_sid, secret_provider):
     finally:
         _ok(k.CloseHandle(token))
 
+    progress()
     root = Path(root).absolute()
     with locked(root):
         _admit(root)
+        progress()
         password = secret_provider()
         try:
             validate_password(password)
             keys = _keys(root, password)
         finally:
             del password
+        progress()
         store, backend, evidence = _components(root, keys)
+        progress()
 
         def verify():
             _admit(root)
+            progress()
             restored = horizon()
             store.prepare(restored, allow_empty=False)
             evidence.verify()
+            progress()
             # Constructing the administrative journal checks its exact anchor
             # and refuses unfinished intents; never recreate absent stores.
             components(root, keys, windows_lab=True)
@@ -99,6 +105,7 @@ def open_windows_core(root, expected_sid, secret_provider):
             if backend.check(Scope(ASSET, 'contained')).status not in ('clear', 'contained'):
                 raise RuntimeError('containment state uncertain')
             _admit(root)
+            progress()
             return restored
 
         verify()
@@ -106,6 +113,7 @@ def open_windows_core(root, expected_sid, secret_provider):
         def finish():
             restored = verify()
             store.publish(restored)
+            progress()
             verify()
             return True
 
@@ -115,5 +123,9 @@ def open_windows_core(root, expected_sid, secret_provider):
 def run_core_scm(name, root, expected_sid, secret_provider):
     """SCM glue for offline lab only; explicit external credential provider."""
     from .windows_scm import run_scm
-    lease = CoreLease(lambda: open_windows_core(root, expected_sid, secret_provider))
-    return run_scm(name, lease.admit, lease.shutdown)
+    notify = [lambda: None]
+    def bind(callback):
+        notify[0] = callback
+    lease = CoreLease(lambda: open_windows_core(root, expected_sid, secret_provider,
+                                               progress=lambda: notify[0]()))
+    return run_scm(name, lease.admit, lease.shutdown, bind_progress=bind)
