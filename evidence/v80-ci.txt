@@ -1,0 +1,18 @@
+V80 native Windows offline administrative integration qualification
+Base: 16b33051c9e52db37704b3987ac19edb6475b420
+Qualified commit: 4eae6e0d906a56ad23ac115fbded22bd9265c7f7
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47912060525
+Job: 146951929409
+Windows Server 2025 (10.0.26100), AMD64; CPython 3.12.10.
+Ran 4 tests in 251.860s; OK; no skips.
+- test_authenticated_containment_and_release
+- test_protected_actor
+- test_replay_rejected_after_reopening_admin_stores
+- test_wrong_password_and_missing_witness_preserve_state
+Qualified Git blobs:
+411a045d65746742bce4651bc6671d6da2500b21 bastion/windows_admin.py
+fbe8fe4958960d68d831b0753ce1287d34efbe6d tests/test_windows_admin.py
+3002c2a8a18c30993ba28d903a2ea93df616a1ea bastion/local_admin.py
+Scope: synthetic offline administrative lab with closed-state checks, trusted parent and cooperative writer.
+Replay test reopens stores with a fixed synthetic command clock; it is not a distinct-process replay experiment.
+No Linux regression, native SCM service, production deployment, remote witness or ARTEX efficacy established. Package version remains 0.77.0a1.
