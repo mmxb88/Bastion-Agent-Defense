@@ -22,17 +22,15 @@ $rights = [System.Security.AccessControl.FileSystemRights]::FullControl
 $allow = [System.Security.AccessControl.AccessControlType]::Allow
 """
 _SET = r"""
-$acl = Get-Acl -LiteralPath $path
-$acl.SetAccessRuleProtection($true, $false)
-foreach ($rule in @($acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]))) {
-    $acl.RemoveAccessRuleSpecific($rule)
-}
-$acl.SetOwner($owner)
-$acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($owner,$rights,$allow))
-if ($owner.Value -ne $system.Value) {
-    $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($system,$rights,$allow))
-}
-Set-Acl -LiteralPath $path -AclObject $acl
+$isDirectory = [System.IO.Directory]::Exists($path)
+if ($isDirectory) { $acl = [System.Security.AccessControl.DirectorySecurity]::new() }
+else { $acl = [System.Security.AccessControl.FileSecurity]::new() }
+$sddl = 'O:' + $owner.Value + 'D:P(A;;FA;;;' + $owner.Value + ')'
+if ($owner.Value -ne $system.Value) { $sddl += '(A;;FA;;;SY)' }
+$sections = [System.Security.AccessControl.AccessControlSections]::Owner -bor [System.Security.AccessControl.AccessControlSections]::Access
+$acl.SetSecurityDescriptorSddlForm($sddl,$sections)
+if ($isDirectory) { [System.IO.Directory]::SetAccessControl($path,$acl) }
+else { [System.IO.File]::SetAccessControl($path,$acl) }
 """
 _CHECK = r"""
 $acl = Get-Acl -LiteralPath $path
@@ -58,12 +56,14 @@ $acl = Get-Acl -LiteralPath $path
 $users = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-545')
 $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new(
     $users,[System.Security.AccessControl.FileSystemRights]::Read,$allow))
-Set-Acl -LiteralPath $path -AclObject $acl
+if ([System.IO.Directory]::Exists($path)) { [System.IO.Directory]::SetAccessControl($path,$acl) }
+else { [System.IO.File]::SetAccessControl($path,$acl) }
 """
 _INHERIT = r"""
 $acl = Get-Acl -LiteralPath $path
 $acl.SetAccessRuleProtection($false,$false)
-Set-Acl -LiteralPath $path -AclObject $acl
+if ([System.IO.Directory]::Exists($path)) { [System.IO.Directory]::SetAccessControl($path,$acl) }
+else { [System.IO.File]::SetAccessControl($path,$acl) }
 """
 _JUNCTION = r"""
 New-Item -ItemType Junction -Path $path -Target $env:BASTION_ACL_PROBE_TARGET | Out-Null
@@ -85,7 +85,7 @@ def _run(path,script,*,target=None):
     result=subprocess.run([str(powershell),'-NoProfile','-NonInteractive','-EncodedCommand',encoded],
                           env=env,stdin=subprocess.DEVNULL,capture_output=True,timeout=20)
     if result.returncode not in (0,3):
-        raise RuntimeError('Windows ACL command failed')
+        raise RuntimeError('Windows ACL command failed: '+result.stderr.decode('utf-8',errors='replace')[:2400])
     return result.returncode
 
 
