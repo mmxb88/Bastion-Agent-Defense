@@ -1,0 +1,17 @@
+Candidate: a590761b288a3f15c518e824f2e9e3f39e77a3cc
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47725916501
+Job: 146324052781
+Python 3.14.4; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+Wheel: bastion_agent_defense-0.62.0a1-py3-none-any.whl
+Bytes: 59909
+SHA-256: a9f99f618abbbf0f87082eb406c31922d90a34521d99b01c9b2fe1a1426b97ec
+43/43 packaged Python source files byte-identical.
+Separate build and installation environments; pip check: No broken requirements found.
+Installed metadata version: 0.62.0a1; package imported from target venv outside checkout.
+Two installed self-tests: {"checkpoints_match":true,"clean_shutdown":true,"context_health":"healthy","encrypted_records":1,"http":{"allowed":200,"contained":403,"spoofed":403,"unauthenticated":403},"mode":"self-test","scope":"ephemeral-loopback"}
+CLI help passed; unsupported --host argument rejected with status 2.
+Wheel not retained as release artifact. No PyPI publication.
+Tested new blobs:
+72dc71333417a01c066b010923a0e0729666a29f pyproject.toml
+e3039444d09a8fcbc5d45ea0cbc8abf4a9302f16 benchmarks/check_wheel_v62.py
+Job and run conclusion: success.

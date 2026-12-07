@@ -261,3 +261,7 @@ Preserves per-row authentication, decryption and checkpoint verification; 117 ta
 ## v0.61.0-alpha — autonomous local demonstration
 
 From the checkout, install `requirements-context-crypto.txt` in a virtual environment and run `python -m bastion.demo`. Optional `--serve` starts a temporary loopback-only synthetic service. Three CLI/process tests and a standalone self-test passed. See [quick start and limitations](docs/local-demo-v61.md) and [qualification evidence](evidence/v61-ci.txt).
+
+## v0.62.0-alpha — installable Python distribution
+
+In an activated virtual environment, run `python -m pip install .` then `bastion-demo` from a checkout. Clean wheel build and isolated installation qualified on Linux Python 3.14.4, with 43 exact package files and two successful installed self-tests. See [installation and limitations](docs/install-v62.md) and [qualification evidence](evidence/v62-ci.txt). No registry publication.
