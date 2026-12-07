@@ -1,0 +1,25 @@
+V81 independent virtual identity read-denial qualification
+Date: 2026-12-07
+Candidate: 02f69a25cdd244063defd1d86123f237103074b7
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47928596016
+Job: 147010555687
+Windows Server 2025 10.0.26100 AMD64, CPython 3.12.10
+One integration test, 210.029 seconds, OK, zero skips.
+COMBINED_PROVISION=OK
+COMBINED_CORE_CYCLE_1=OK
+COMBINED_CORE_CYCLE_2=OK
+COMBINED_ANCHOR_GENERATION_3=OK
+COMBINED_REFUSALS_PRESERVED=OK
+COMBINED_ANCHOR_UNCHANGED_AFTER_REFUSALS=OK
+COMBINED_INDEPENDENT_IDENTITY_DENIED=OK
+COMBINED_SERVICE_REMOVED=OK
+Verified integration test: d4652cd57c98a6029c9485d7ff97a403ef504361
+Verified independent probe: 1626a06c44ddbe19c6ac43187c4a3cc7511aa2ae
+Verified combined host: 5efe075173d32925507d8b69cdb2216c428d26b5
+The second virtual account was non-admin, had a distinct SID and read
+access to a harmless staging marker. The probe required Win32 error 5
+when attempting GENERIC_READ on all twelve state files and secret.dpapi.
+No protected file contents were read by the observer. Both temporary
+service registrations were removed. This is not proof against privileged
+attackers, the file owner, all account types, or live sidecar races.
+Synthetic offline fixture only. Abrupt service termination remains open.
