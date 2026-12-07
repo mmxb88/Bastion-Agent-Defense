@@ -1,0 +1,45 @@
+name: One-off V81 native DPAPI and core lease qualification
+on:
+  push:
+    branches: [candidate-v81-scm]
+    paths:
+      - '.github/workflows/qualification-v81-dpapi.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate and check source blobs
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne 'a1f210814bfef3c4d6a6f6066f62334a54f29f73') { throw 'SCM blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/service_core.py) -ne '797585c7aa1b92e7f79054a192d6d467fcd0b37f') { throw 'core blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_secret.py) -ne '7c52e30b977914c87531f28a2653936b87ab9399') { throw 'DPAPI blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_host.py) -ne '682f150adef3cb9c341998df4b77d0adc1ec0c0a') { throw 'host blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_service_secret.py) -ne '55d1619d7ff03a8e1690e201b5dcc57e9893cec2') { throw 'DPAPI test blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_service_core.py) -ne '5a05934d48a9a3f5830f3723f202c3cc1d33e4fe') { throw 'integration test blob mismatch' }
+      - name: Qualify native DPAPI and offline persistent core
+        working-directory: source
+        run: |
+          python -m venv "$env:RUNNER_TEMP\bastion-v81"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $py = "$env:RUNNER_TEMP\bastion-v81\Scripts\python.exe"
+          & $py -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $py -c "import sys,os,platform; assert sys.platform=='win32' and os.name=='nt'; print('V81_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          Set-Location $env:RUNNER_TEMP
+          & $py -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_service_secret.NativeDpapiTests','test_native_service_core.NativeServiceCoreTests']); assert s.countTestCases()==2; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==2 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
