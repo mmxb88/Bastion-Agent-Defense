@@ -285,3 +285,7 @@ New encrypted sample states support authenticated `status`, `contain` and `relea
 ## v0.67.0-alpha — offline local token lifecycle
 
 Admin-enabled encrypted sample states support explicit token status, renewal, revocation and interactive display, with witnessed audit for mutations. 48 targeted tests passed. See [guide and limitations](docs/local-tokens-v67.md) and [evidence](evidence/v67-ci.txt).
+
+## v0.68.0-alpha — witnessed token set binding
+
+Successful V68 token mutations bind the token set to authenticated administrative history. Stale vault restoration with different tokens is rejected when current history is retained. Binding is not retroactive, and coordinated rollback of all local stores remains outside the guarantee. 56 targeted tests passed. See [design and limitations](docs/token-binding-v68.md) and [evidence](evidence/v68-ci.txt).

@@ -1,0 +1,20 @@
+Candidate: e4e9972c399ccb264e81c17a91bb70c02282f125
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47730040983
+Job: 146337063200
+Python 3.14.4; installed bastion-agent-defense 0.68.0a1; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+test_token_binding.py: 8 tests in 26.234s, OK
+test_local_tokens.py: 8 tests in 24.441s, OK
+test_local_admin.py: 10 tests in 11.353s, OK
+test_vault_maintenance.py: 9 tests in 19.322s, OK
+test_credential_vault.py: 10 tests in 8.232s, OK
+test_local_service.py: 8 tests in 2.532s, OK
+test_demo.py: 3 tests in 0.425s, OK
+56/56 targeted tests, 8 new + 48 existing, zero failures.
+The coordinated rollback negative test confirms the remaining limitation; it does not demonstrate prevention.
+Tested changed blobs:
+bd128ebd9ce579e87696c64e773a9203732d0fc1 bastion/token_binding.py
+15e5f0f44402536364c22d3f642f4c75db9ce168 bastion/local_service.py
+99445b54d264ddbd0657b114a339f4481d628b33 bastion/local_tokens.py
+b6ce519c0b8377d662abba5c09a362b3475213ed tests/test_token_binding.py
+564a0b12d237d117858e7e47a01fd9104463b866 pyproject.toml
+Job and run conclusion: success. One Action, no full regression or external deployment.

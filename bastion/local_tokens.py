@@ -1,5 +1,4 @@
 """Offline lifecycle for sample bearer tokens; no remote administration."""
-import hashlib
 import json
 import os
 import secrets
@@ -9,6 +8,7 @@ from .demo import ASSET
 from .local_admin import ADMIN_KEYS, CAPACITY, components
 from .credential_vault import open_credentials, MAX_ENVELOPE
 from .vault_maintenance import _stage, _matching, _sync_directory
+from .token_binding import commitment, verify_binding
 
 
 def token_operation(root,password,operation,actor):
@@ -41,11 +41,10 @@ def token_operation(root,password,operation,actor):
             new=None
         raw['tokens'][actor]=new
         plain=json.dumps(raw,separators=(',',':')).encode('ascii')
-        _validate_credentials(root,plain)
+        _validate_credentials(root,plain,check_token_binding=False)
         # Record intent before the vault can change. No secret appears in audit.
-        cmd=SimpleNamespace(operation=operation,scope=Scope(ASSET,actor))
-        fingerprint=hashlib.sha256(json.dumps(['bastion-token-operation-v1',actor,operation,
-                   secrets.token_hex(32)],separators=(',',':')).encode('ascii')).hexdigest()
+        cmd=SimpleNamespace(operation=operation+'-v68',scope=Scope(ASSET,actor))
+        fingerprint=commitment(keys,raw['tokens'])
         journal._record(cmd,'intent:'+fingerprint)
         # Any interrupted intent blocks normal startup. Never silently repair.
         staged=_stage(root,plain,password)
@@ -53,4 +52,6 @@ def token_operation(root,password,operation,actor):
         _sync_directory(root)
         _matching(target,plain,password)
         journal._record(cmd,'result:'+fingerprint+':'+('renewed' if new is not None else 'revoked'))
+        if not verify_binding(journal,checkpoint,keys,raw['tokens']):
+            raise RuntimeError('token binding missing')
         return dict(actor=actor,active=new is not None,changed=True,audit_records=checkpoint.read()[0])
