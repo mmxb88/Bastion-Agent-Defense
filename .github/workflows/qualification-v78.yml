@@ -1,0 +1,41 @@
+name: One-off V78 Windows interruption qualification
+on:
+  push:
+    branches: [candidate-v78-interruption]
+    paths:
+      - '.github/workflows/qualification-v78.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_interruption.py) -ne '4497fe670edeca4e2009ebd2000fbb1306650b66') { throw 'test blob mismatch' }
+          git -C source rev-parse HEAD:bastion/windows_evidence.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Qualify four native interruption boundaries
+        working-directory: source
+        run: |
+          python -m venv "$env:RUNNER_TEMP\bastion-v78"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $py = "$env:RUNNER_TEMP\bastion-v78\Scripts\python.exe"
+          & $py -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $py -c "import sys,os,platform; assert sys.platform=='win32' and os.name=='nt'; print('V78_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          & $py -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromName('test_windows_interruption'); assert s.countTestCases()==4; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==4 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
