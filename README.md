@@ -305,3 +305,7 @@ Optional non-root Linux service adapter with systemd encrypted credential config
 ## v0.72.0-alpha — offline desktop administration
 
 Optional `bastion-gui STATE` Linux Tk interface with seven existing administrative and verification operations, explicit mutation confirmation and vault authentication. 27 targeted tests passed under Xvfb. See [guide and limitations](docs/local-gui-v72.md) and [evidence](evidence/v72-ci.txt).
+
+## v0.73.0-alpha — native Windows core qualification
+
+Optional `bastion-windows-check` disposable native Windows diagnostic. 87 selected tests passed on Windows Server 2025 AMD64, CPython 3.12.10; persistent Windows service and ACL qualification remain unsupported. See [guide and limits](docs/windows-v73.md) and [evidence](evidence/v73-ci.txt).
