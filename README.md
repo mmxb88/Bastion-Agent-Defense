@@ -265,3 +265,7 @@ From the checkout, install `requirements-context-crypto.txt` in a virtual enviro
 ## v0.62.0-alpha — installable Python distribution
 
 In an activated virtual environment, run `python -m pip install .` then `bastion-demo` from a checkout. Clean wheel build and isolated installation qualified on Linux Python 3.14.4, with 43 exact package files and two successful installed self-tests. See [installation and limitations](docs/install-v62.md) and [qualification evidence](evidence/v62-ci.txt). No registry publication.
+
+## v0.63.0-alpha — persistent local sample
+
+Install from source and use `bastion-local init`, `exercise`, `verify`, or `serve` with a private state directory. Linux-only foreground loopback sample, with persistent witnessed encrypted evidence and exclusive launcher ownership. Eleven targeted tests and installed commands qualified. See [instructions and limitations](docs/persistent-local-v63.md) and [evidence](evidence/v63-ci.txt).
