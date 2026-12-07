@@ -59,7 +59,7 @@ class CombinedScmTests(unittest.TestCase):
         data = root / 'data'
         data.mkdir()
         shutil.copytree(stage, root / 'packages')
-        for filename in ('scm_combined_host.py', 'scm_combined_fixture.py'):
+        for filename in ('scm_combined_host.py', 'scm_combined_fixture.py', 'scm_combined_refusals.py'):
             shutil.copyfile(Path(__file__).with_name(filename), root / filename)
 
         def image(mode):
@@ -87,6 +87,10 @@ class CombinedScmTests(unittest.TestCase):
                 print(f'COMBINED_CORE_CYCLE_{i + 1}=OK', flush=True)
             cycle('verify')
             print('COMBINED_ANCHOR_GENERATION_3=OK', flush=True)
+            cycle('refusals')
+            print('COMBINED_REFUSALS_PRESERVED=OK', flush=True)
+            cycle('verify')
+            print('COMBINED_ANCHOR_UNCHANGED_AFTER_REFUSALS=OK', flush=True)
         finally:
             current = query()
             if current is not None:
