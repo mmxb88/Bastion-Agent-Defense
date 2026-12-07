@@ -253,3 +253,7 @@ Six loopback benchmark repetitions: 768 correct HTTP decisions, zero observed te
 ## v0.59 — witnessed journal scaling benchmark
 
 1024 encrypted records appended and verified after reopen; duplicate rejected. Full-chain scan cost measured separately from checkpoint advancement. See [method and limits](docs/journal-scaling-v59.md) and [measured results](evidence/v59-results.json).
+
+## v0.60.0-alpha — verified identity parsing cache
+
+Preserves per-row authentication, decryption and checkpoint verification; 117 targeted tests passed. Two paired lab runs measured lower append and scan time. See [design and limits](docs/context-cache-v60.md) and [results](evidence/v60-results.json).

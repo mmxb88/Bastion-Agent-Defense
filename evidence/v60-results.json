@@ -1,0 +1,64 @@
+{
+  "candidate": "cfe420fd4770547eb441bebffb4930cb5125f03e",
+  "baseline": "6d0052ec43eec62c12faefe843d0fc7b97070515",
+  "run_id": 47720441666,
+  "job_id": 146306626646,
+  "samples": [
+    {
+      "append_s": 4.948356,
+      "cpu_s": 2.697028,
+      "last_128_median_ms": 9.3856,
+      "mode": "baseline",
+      "records": 512,
+      "repeat": 1,
+      "scan_s": 1.770088
+    },
+    {
+      "append_s": 3.353117,
+      "cpu_s": 2.150261,
+      "last_128_median_ms": 7.5434,
+      "mode": "candidate",
+      "records": 512,
+      "repeat": 1,
+      "scan_s": 1.258092
+    },
+    {
+      "append_s": 3.46075,
+      "cpu_s": 2.198914,
+      "last_128_median_ms": 7.6281,
+      "mode": "candidate",
+      "records": 512,
+      "repeat": 2,
+      "scan_s": 1.289604
+    },
+    {
+      "append_s": 3.95597,
+      "cpu_s": 2.689333,
+      "last_128_median_ms": 9.313,
+      "mode": "baseline",
+      "records": 512,
+      "repeat": 2,
+      "scan_s": 1.768005
+    }
+  ],
+  "mean_of_two_runs": {
+    "baseline": {
+      "append_s": 4.4521630000000005,
+      "scan_s": 1.7690465,
+      "cpu_s": 2.6931805,
+      "last_128_median_ms": 9.3493
+    },
+    "candidate": {
+      "append_s": 3.4069335,
+      "scan_s": 1.273848,
+      "cpu_s": 2.1745875,
+      "last_128_median_ms": 7.58575
+    }
+  },
+  "reduction_percent": {
+    "append_s": 23.476892018553684,
+    "scan_s": 27.992395903669,
+    "cpu_s": 19.255783264434,
+    "last_128_median_ms": 18.86290952263805
+  }
+}
