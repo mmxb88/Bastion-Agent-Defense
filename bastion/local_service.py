@@ -139,7 +139,7 @@ def existing(root,*,password=None,legacy=False):
     return _validate_credentials(root,plain)
 
 
-def _validate_credentials(root,plain):
+def _validate_credentials(root,plain,*,check_token_binding=True):
     for name in FILES:
         _check(root/name)
     raw=json.loads(plain)
@@ -166,7 +166,10 @@ def _validate_credentials(root,plain):
     store,backend,journal=_components(root,keys)
     if all(k in keys for k in ADMIN_KEYS):
         from .local_admin import components
-        components(root,keys)
+        admin_journal,admin_checkpoint,_=components(root,keys)
+        if check_token_binding:
+            from .token_binding import verify_binding
+            verify_binding(admin_journal,admin_checkpoint,keys,tokens)
     elif any(os.path.lexists(root/name) for name in ADMIN_FILES):
         raise ValueError('unexpected administration state')
     return keys,tokens,cp,read_config,store,backend,journal
