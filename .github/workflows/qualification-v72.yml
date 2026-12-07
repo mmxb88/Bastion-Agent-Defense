@@ -1,0 +1,31 @@
+name: One-off V72 desktop UI qualification
+on:
+  push:
+    branches: [qualification-v72]
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          set -eu
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Qualify actual Tk widgets and existing administrative paths
+        working-directory: source
+        run: |
+          set -eu
+          python3 -m venv /tmp/bastion-v72
+          /tmp/bastion-v72/bin/python -m pip install --disable-pip-version-check .
+          /tmp/bastion-v72/bin/python --version
+          /tmp/bastion-v72/bin/python -c 'import tkinter; print("Tk", tkinter.TkVersion)'
+          command -v xvfb-run
+          xvfb-run -a /tmp/bastion-v72/bin/python -W error -m unittest discover -s tests -p test_local_gui.py -v
+          /tmp/bastion-v72/bin/python -W error -m unittest discover -s tests -p test_local_admin.py -v
+          /tmp/bastion-v72/bin/python -W error -m unittest discover -s tests -p test_local_tokens.py -v
+          /tmp/bastion-v72/bin/bastion-gui --help

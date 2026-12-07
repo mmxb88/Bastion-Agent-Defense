@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bastion-agent-defense"
-version = "0.71.0a1"
+version = "0.72.0a1"
 description = "Experimental local defensive core and disposable demonstration"
 requires-python = ">=3.11"
 dependencies = ["cryptography==46.0.4"]
@@ -13,6 +13,7 @@ dependencies = ["cryptography==46.0.4"]
 bastion-demo = "bastion.demo:main"
 bastion-local = "bastion.local_service:main"
 bastion-systemd = "bastion.systemd_service:main"
+bastion-gui = "bastion.local_gui:main"
 
 [project.urls]
 Repository = "https://github.com/mmxb88/Bastion-Agent-Defense"
