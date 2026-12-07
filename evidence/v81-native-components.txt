@@ -1,0 +1,44 @@
+V81 native qualification — 2026-12-07
+Scope: two independent lab qualifications; not a combined production service.
+
+DPAPI + persistent core
+Candidate: 6fcaac74477c52cf32a7112d2bf4b70b4728de23
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47924055709
+Job: 146994513078
+Windows Server 2025 10.0.26100 AMD64, CPython 3.12.10
+Ran 2 tests in 171.354s; OK; zero skips.
+- test_round_trip_and_wrong_binding
+- test_dpapi_core_lease_restart_and_refusal
+The latter used a disposable process with aligned token default owner,
+not a native SCM service identity.
+Verified blobs:
+a1f210814bfef3c4d6a6f6066f62334a54f29f73 bastion/windows_scm.py
+797585c7aa1b92e7f79054a192d6d467fcd0b37f bastion/service_core.py
+7c52e30b977914c87531f28a2653936b87ab9399 bastion/windows_service_secret.py
+682f150adef3cb9c341998df4b77d0adc1ec0c0a bastion/windows_service_host.py
+55d1619d7ff03a8e1690e201b5dcc57e9893cec2 tests/test_windows_service_secret.py
+5a05934d48a9a3f5830f3723f202c3cc1d33e4fe tests/test_native_service_core.py
+
+SCM virtual-account smoke qualification
+Candidate: 8e73c11d10a6bde938724307037e9b487b0c3137
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47925744127
+Job: 147000500229
+Windows Server 2025 10.0.26100 AMD64, CPython 3.12.10
+Ran 1 test in 24.819s; OK; zero skips.
+SCM_PROBE_ACL=OK; SCM_CYCLE_1=OK; SCM_CYCLE_2=OK.
+The test asserts expected virtual SID, non-admin status, clean start/stop
+twice, and disappearance of the temporary service registration.
+Verified blobs:
+a1f210814bfef3c4d6a6f6066f62334a54f29f73 bastion/windows_scm.py
+7be04e2a19c713964ab404b946ac4d101ae7fcd3 bastion/service_lifecycle.py
+ccae7c5aa8712d923e9c0e4dcb8a7cb083df24a5 tests/scm_smoke_host.py
+39d30196b545b7d6a8ebd760c05b1ab7ac9aa7a0 tests/test_native_scm_smoke.py
+Prior run 47924889088 failed in icacls (1332) before registration.
+Corrected by registering before granting the unique service SID RX.
+No core code change between the two SCM smoke runs.
+
+Remaining gates: combined SCM + DPAPI + persistent core under the same
+dedicated identity, independent ordinary-account denial, live sidecar
+ownership, abrupt termination and evidence refusal. No public listener,
+production installer, ARTEX effectiveness, Windows desktop or full Linux
+regression established. Do not promote V81 to main on these results alone.
