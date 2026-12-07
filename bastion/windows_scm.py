@@ -35,7 +35,35 @@ def supervise(admit, shutdown, stop_event, report):
     return exit_code
 
 
-def run_scm(name, admit, shutdown):
+class PendingStatus:
+    """Advance checkpoints only when an actual admission/shutdown stage finishes."""
+
+    def __init__(self, wait_hint_ms=120000):
+        if type(wait_hint_ms) is not int or not 1000 <= wait_hint_ms <= 180000:
+            raise ValueError('invalid SCM wait hint')
+        self.wait_hint_ms = wait_hint_ms
+        self.state = None
+        self.checkpoint = 0
+
+    def report(self, state, code):
+        self.state = state
+        self.checkpoint = int(state in (START_PENDING, STOP_PENDING))
+        return self.values(code)
+
+    def progress(self):
+        if self.state not in (START_PENDING, STOP_PENDING):
+            return None
+        self.checkpoint += 1
+        return self.values(0)
+
+    def values(self, code):
+        pending = self.state in (START_PENDING, STOP_PENDING)
+        return (0x10, self.state, int(self.state == RUNNING),
+                1066 if code else 0, code, self.checkpoint,
+                self.wait_hint_ms if pending else 0)
+
+
+def run_scm(name, admit, shutdown, *, bind_progress=None):
     """Own-process SCM entry; call from the main thread of a dedicated host.
 
     Callbacks must have bounded admission/shutdown and own partial cleanup.
@@ -47,6 +75,8 @@ def run_scm(name, admit, shutdown):
         raise ValueError('invalid service name')
     if not callable(admit) or not callable(shutdown):
         raise TypeError('callbacks required')
+    if bind_progress is not None and not callable(bind_progress):
+        raise TypeError('progress binder must be callable')
     dword = wintypes.DWORD
     main_type = ctypes.WINFUNCTYPE(None, dword, ctypes.POINTER(wintypes.LPWSTR))
     handler_type = ctypes.WINFUNCTYPE(dword, dword, dword, ctypes.c_void_p, ctypes.c_void_p)
@@ -85,14 +115,23 @@ def run_scm(name, admit, shutdown):
             if not handle:
                 return
 
-            def report(state, code):
-                pending = state in (START_PENDING, STOP_PENDING)
-                value = Status(0x10, state, int(state == RUNNING),
-                               1066 if code else 0, code,
-                               int(pending), 30000 if pending else 0)
+            tracker = PendingStatus()
+
+            def send(values):
+                value = Status(*values)
                 if not status(handle, ctypes.byref(value)):
                     raise ctypes.WinError(ctypes.get_last_error())
 
+            def report(state, code):
+                send(tracker.report(state, code))
+
+            def progress():
+                values = tracker.progress()
+                if values is not None:
+                    send(values)
+
+            if bind_progress is not None:
+                bind_progress(progress)
             result[0] = supervise(admit, shutdown, stop, report)
         except BaseException:
             result[0] = 1
