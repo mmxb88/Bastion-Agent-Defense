@@ -67,6 +67,7 @@ class ContextJournal:
         self._limit=MAX_PAYLOAD+OVERHEAD if encrypted else MAX_PAYLOAD
         self._lock=Lock()
         self._fault=False
+        self._nonce_cache={}
         if initialize:
             if checkpoint.read()!=(0,ZERO):
                 raise AuditError('unused anchor required')
@@ -134,6 +135,7 @@ class ContextJournal:
         n=0
         prev=ZERO
         records=[]
+        next_cache={}
         duplicate=False
         epoch=0
         rows=db.execute('SELECT seq,CASE WHEN length(payload)<=? THEN payload END,'
@@ -152,7 +154,11 @@ class ContextJournal:
                     raise AuditError('missing or invalid rotation key')
                 epoch+=1
             else:
-                nonce=self._nonce(decoded)
+                # The row was read again, its chain tag recomputed, and its AEAD
+                # verified above. Cache only identity parsing, never authentication.
+                cached=self._nonce_cache.get(n)
+                nonce=cached[1] if cached is not None and hmac.compare_digest(cached[0],tag) else self._nonce(decoded)
+                next_cache[n]=(tag,nonce)
                 if reject_nonce is not None and nonce==reject_nonce:
                     duplicate=True
                 if collect:
@@ -160,6 +166,7 @@ class ContextJournal:
             prev=tag
         if (n,prev)!=cp:
             raise AuditError('context checkpoint mismatch')
+        self._nonce_cache=next_cache
         if duplicate:
             raise DuplicateContextClaim('claim identity already retained')
         return tuple(records),epoch
