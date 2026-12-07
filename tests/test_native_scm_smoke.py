@@ -65,8 +65,7 @@ class NativeScmSmokeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='BastionScmLab-', dir=os.environ['ProgramData']) as tmp:
             root = Path(tmp).resolve()
             command(acl, str(root), '/inheritance:r', '/grant:r',
-                    '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F',
-                    '*' + sid + ':(OI)(CI)RX')
+                    '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F')
             package = root / 'bastion'
             package.mkdir()
             (package / '__init__.py').write_bytes(b'')
@@ -81,6 +80,10 @@ class NativeScmSmokeTests(unittest.TestCase):
             command(sc, 'create', name, 'binPath=', image, 'start=', 'demand',
                     'type=', 'own', 'obj=', account)
             try:
+                # The account must exist before icacls resolves its SID.
+                # Grant only read/execute on the isolated probe, never on host data.
+                command(acl, str(root), '/grant:r', '*' + sid + ':(OI)(CI)RX', '/T')
+                print('SCM_PROBE_ACL=OK', flush=True)
                 for cycle in range(2):
                     command(sc, 'start', name)
                     self.assertEqual(wait_for(4), (4, 0, 0))
