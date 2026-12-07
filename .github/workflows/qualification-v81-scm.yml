@@ -1,0 +1,39 @@
+name: One-off V81 native SCM virtual account lifecycle
+on:
+  push:
+    branches: [candidate-v81-scm]
+    paths:
+      - '.github/workflows/qualification-v81-scm.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate and check source blobs
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne 'a1f210814bfef3c4d6a6f6066f62334a54f29f73') { throw 'SCM blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/service_lifecycle.py) -ne '7be04e2a19c713964ab404b946ac4d101ae7fcd3') { throw 'lifecycle blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_smoke_host.py) -ne 'ccae7c5aa8712d923e9c0e4dcb8a7cb083df24a5') { throw 'probe blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_smoke.py) -ne '24a8d958ca6157ee8556284fd0122f2a3cddcb38') { throw 'test blob mismatch' }
+      - name: Qualify isolated native SCM lifecycle
+        working-directory: source
+        env:
+          BASTION_SCM_PROBE: '1'
+        run: |
+          python -c "import sys,os,platform; assert sys.platform=='win32' and os.name=='nt'; print('V81_SCM_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD;$PWD\tests"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromName('test_native_scm_smoke.NativeScmSmokeTests'); assert s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
