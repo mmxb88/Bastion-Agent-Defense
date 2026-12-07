@@ -26,7 +26,7 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne 'a1f210814bfef3c4d6a6f6066f62334a54f29f73') { throw 'SCM blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/service_lifecycle.py) -ne '7be04e2a19c713964ab404b946ac4d101ae7fcd3') { throw 'lifecycle blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_smoke_host.py) -ne 'ccae7c5aa8712d923e9c0e4dcb8a7cb083df24a5') { throw 'probe blob mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_native_scm_smoke.py) -ne '24a8d958ca6157ee8556284fd0122f2a3cddcb38') { throw 'test blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_smoke.py) -ne '39d30196b545b7d6a8ebd760c05b1ab7ac9aa7a0') { throw 'test blob mismatch' }
       - name: Qualify isolated native SCM lifecycle
         working-directory: source
         env:
