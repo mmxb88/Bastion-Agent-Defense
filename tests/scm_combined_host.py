@@ -11,7 +11,7 @@ def main():
     if sys.platform != 'win32' or len(sys.argv) != 5:
         return 2
     mode, name, sid, raw_data = sys.argv[1:]
-    if mode not in ('provision', 'service', 'verify', 'refusals') or not re.fullmatch(r'BastionScmLab[0-9a-f]{32}', name):
+    if mode not in ('provision', 'service', 'verify', 'verify4', 'refusals') or not re.fullmatch(r'BastionScmLab[0-9a-f]{32}', name):
         return 2
     data = Path(raw_data)
     here = Path(__file__).resolve().parent
@@ -54,8 +54,9 @@ def main():
             store, _, evidence = _components(state, keys)
             store.prepare(horizon(), allow_empty=False)
             evidence.verify()
-            # Initialization commits generation 1, two clean stops add two.
-            return store._anchor()[0] == 3
+            # An interrupted idle service must not publish a clean-stop
+            # generation. Only the subsequent clean stop advances it.
+            return store._anchor()[0] == (4 if mode == 'verify4' else 3)
 
     return run_scm(name, admit, lambda: True)
 
