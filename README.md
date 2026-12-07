@@ -301,3 +301,7 @@ New encrypted Linux sample states can opt into `bastion-local init STATE --super
 ## v0.71.0-alpha — systemd integration template
 
 Optional non-root Linux service adapter with systemd encrypted credential configuration, existing bounded supervision and `Restart=no`. 14 targeted tests and unit syntax verification passed on the corrected candidate. No live systemd installation qualified. See [deployment outline and limitations](docs/systemd-v71.md) and [evidence](evidence/v71-ci.txt).
+
+## v0.72.0-alpha — offline desktop administration
+
+Optional `bastion-gui STATE` Linux Tk interface with seven existing administrative and verification operations, explicit mutation confirmation and vault authentication. 27 targeted tests passed under Xvfb. See [guide and limitations](docs/local-gui-v72.md) and [evidence](evidence/v72-ci.txt).

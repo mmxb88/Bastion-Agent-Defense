@@ -1,0 +1,18 @@
+Base: d61a6dcefae27402364badbe07ef9c01d447ce97
+Initial candidate: 490f45488d5b33eca30a36522e6d32c72b973be4
+Initial run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47736227845
+Initial job: 146356802373; failed before tests: ModuleNotFoundError tkinter.
+Qualified candidate: d7416a731ad16b4f87371f6c9acc807eadfe3617
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47736321193
+Job: 146357094747
+Python 3.14.4; Tk 8.6; Xvfb; cryptography 46.0.4.
+test_local_gui.py: 9 tests in 10.790s, OK
+test_local_admin.py: 10 tests in 10.864s, OK
+test_local_tokens.py: 8 tests in 23.837s, OK
+27/27 targeted tests, zero failures on corrected run.
+Installed CLI help succeeded. Only workflow dependencies changed between candidates.
+Tested changed blobs:
+f3b76281bed6a0dafde2957eab1848bfc16baa08 bastion/local_gui.py
+e88bddfa7c553cbf190d017947f367a5c5cf7cc9 tests/test_local_gui.py
+ab68015e85fbd665f65050869e88f550fe84f37c pyproject.toml
+Two Actions total. No full regression or deployment.
