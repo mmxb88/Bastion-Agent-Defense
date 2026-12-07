@@ -1,0 +1,15 @@
+Candidate: 04ca91bb67381e732004467022aaa4601b7f3a27
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47728389651
+Job: 146331848957
+Python 3.14.4; installed bastion-agent-defense 0.65.0a1; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+test_vault_maintenance.py: 9 tests in 19.363s, OK
+test_credential_vault.py: 10 tests in 8.097s, OK
+test_local_service.py: 8 tests in 2.404s, OK
+test_demo.py: 3 tests in 0.400s, OK
+30/30 targeted tests, 9 new + 21 existing, zero failures.
+Tested changed blobs:
+18e02f777c945e854585dfe12df0424abcb14d1d bastion/vault_maintenance.py
+6999e59276f7176bf96b1f31b03d64e89437fc65 bastion/local_service.py
+ff1708485b97a4dac319940dbbd0baf097b8fd38 tests/test_vault_maintenance.py
+56fb2a307e8d076f8e5e3155278f570c6f9825bb pyproject.toml
+Job and run conclusion: success. One Action, no full regression or deployment. Injected faults, not physical power failures.

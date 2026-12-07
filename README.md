@@ -273,3 +273,7 @@ Install from source and use `bastion-local init`, `exercise`, `verify`, or `serv
 ## v0.64.0-alpha — encrypted local credentials
 
 New persistent local samples encrypt credentials at rest using AES-256-GCM and scrypt; explicit legacy plaintext compatibility remains. 21 targeted tests passed. See [vault usage and limitations](docs/credential-vault-v64.md) and [evidence](evidence/v64-ci.txt).
+
+## v0.65.0-alpha — offline vault maintenance
+
+Explicit `bastion-local migrate` and `rekey` preserve the exact credential payload and existing evidence, with checked encrypted staging and interrupted-operation handling. 30 targeted tests passed. See [maintenance guide and limitations](docs/vault-maintenance-v65.md) and [evidence](evidence/v65-ci.txt).
