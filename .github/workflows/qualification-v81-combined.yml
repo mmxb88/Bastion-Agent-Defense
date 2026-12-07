@@ -24,8 +24,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_combined_fixture.py) -ne 'db35dac3f1aa253928c40c36ad7f5ebb2646ace1') { throw 'tests/scm_combined_fixture.py blob mismatch' }
-          if ((git -C source rev-parse HEAD:tests/scm_combined_host.py) -ne '5efe075173d32925507d8b69cdb2216c428d26b5') { throw 'tests/scm_combined_host.py blob mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_native_scm_combined.py) -ne 'd4652cd57c98a6029c9485d7ff97a403ef504361') { throw 'tests/test_native_scm_combined.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_combined_host.py) -ne '8997483e3d57ec6bbf0aac7ddf9e6f309e96db08') { throw 'tests/scm_combined_host.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_combined.py) -ne '10d14e4318369c6c1da37f237b09784002b1aaef') { throw 'tests/test_native_scm_combined.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne 'a1f210814bfef3c4d6a6f6066f62334a54f29f73') { throw 'bastion/windows_scm.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/service_core.py) -ne '797585c7aa1b92e7f79054a192d6d467fcd0b37f') { throw 'bastion/service_core.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_service_host.py) -ne '682f150adef3cb9c341998df4b77d0adc1ec0c0a') { throw 'bastion/windows_service_host.py blob mismatch' }
@@ -33,6 +33,7 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_native_scm_smoke.py) -ne '39d30196b545b7d6a8ebd760c05b1ab7ac9aa7a0') { throw 'tests/test_native_scm_smoke.py blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_combined_refusals.py) -ne '4c2d9cac89a06f19b2299556953721c2cc896cd5') { throw 'refusals blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_independent_denial.py) -ne '1626a06c44ddbe19c6ac43187c4a3cc7511aa2ae') { throw 'independent denial blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_interrupt_probe.py) -ne '601a0aad7b07c7888193a881212a416ac1415e53') { throw 'interruption probe blob mismatch' }
       - name: Qualify combined native service under dedicated identity
         working-directory: source
         env:
