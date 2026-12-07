@@ -24,6 +24,7 @@ class CredentialTests(unittest.TestCase):
         self.file=self.creds/CREDENTIAL
 
     def write(self,data):
+        if self.file.exists(): self.file.chmod(0o600)
         self.file.write_bytes(data)
         self.file.chmod(0o400)
 
