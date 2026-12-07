@@ -249,3 +249,7 @@ Schema 6 binds required witnessed context integration, limits and issuer ACLs to
 ## v0.58 — bounded runtime performance benchmark
 
 Six loopback benchmark repetitions: 768 correct HTTP decisions, zero observed telemetry loss, 192 persisted annotations. No runtime code changes. See [method and limits](docs/runtime-performance-v58.md) and [sample summaries](evidence/v58-results.json).
+
+## v0.59 — witnessed journal scaling benchmark
+
+1024 encrypted records appended and verified after reopen; duplicate rejected. Full-chain scan cost measured separately from checkpoint advancement. See [method and limits](docs/journal-scaling-v59.md) and [measured results](evidence/v59-results.json).

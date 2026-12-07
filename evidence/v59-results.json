@@ -1,0 +1,235 @@
+{
+  "candidate": "09d38fe9585575eeb5d08a777be11e1c6430a493",
+  "run_id": 47720109505,
+  "job_id": 146305545755,
+  "environment": {
+    "checkpoints_match": true,
+    "duplicate_rejected": true,
+    "peak_rss_kib": 39232,
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "records": 1024,
+    "repetitions": 1,
+    "verify_repetitions": 5
+  },
+  "samples": [
+    {
+      "advance": {
+        "n": 64,
+        "p50_ms": 1.2168,
+        "p95_ms": 1.5745,
+        "total_s": 0.08066
+      },
+      "append": {
+        "n": 64,
+        "p50_ms": 2.3597,
+        "p95_ms": 3.0548,
+        "total_s": 0.157516
+      },
+      "append_cpu_s": 0.102137,
+      "database_bytes": 36864,
+      "from_history": 0,
+      "history": 64,
+      "scan": {
+        "n": 64,
+        "p50_ms": 0.4765,
+        "p95_ms": 0.8262,
+        "total_s": 0.030681
+      },
+      "verify": {
+        "n": 5,
+        "p50_ms": 1.1165,
+        "p95_ms": 1.2314,
+        "total_s": 0.005671
+      }
+    },
+    {
+      "advance": {
+        "n": 192,
+        "p50_ms": 1.3362,
+        "p95_ms": 1.6506,
+        "total_s": 0.264621
+      },
+      "append": {
+        "n": 192,
+        "p50_ms": 4.2063,
+        "p95_ms": 5.3396,
+        "total_s": 0.805555
+      },
+      "append_cpu_s": 0.614784,
+      "database_bytes": 102400,
+      "from_history": 64,
+      "history": 256,
+      "scan": {
+        "n": 192,
+        "p50_ms": 2.0342,
+        "p95_ms": 3.0866,
+        "total_s": 0.389499
+      },
+      "verify": {
+        "n": 5,
+        "p50_ms": 3.441,
+        "p95_ms": 3.5594,
+        "total_s": 0.017301
+      }
+    },
+    {
+      "advance": {
+        "n": 256,
+        "p50_ms": 1.3695,
+        "p95_ms": 1.7093,
+        "total_s": 0.357673
+      },
+      "append": {
+        "n": 256,
+        "p50_ms": 7.0388,
+        "p95_ms": 8.3944,
+        "total_s": 1.80108
+      },
+      "append_cpu_s": 1.527241,
+      "database_bytes": 188416,
+      "from_history": 256,
+      "history": 512,
+      "scan": {
+        "n": 256,
+        "p50_ms": 4.7767,
+        "p95_ms": 6.2087,
+        "total_s": 1.225647
+      },
+      "verify": {
+        "n": 5,
+        "p50_ms": 6.5995,
+        "p95_ms": 6.7092,
+        "total_s": 0.033098
+      }
+    },
+    {
+      "advance": {
+        "n": 512,
+        "p50_ms": 1.241,
+        "p95_ms": 1.566,
+        "total_s": 0.661057
+      },
+      "append": {
+        "n": 512,
+        "p50_ms": 11.42,
+        "p95_ms": 14.4643,
+        "total_s": 5.89057
+      },
+      "append_cpu_s": 5.413644,
+      "database_bytes": 364544,
+      "from_history": 512,
+      "history": 1024,
+      "scan": {
+        "n": 512,
+        "p50_ms": 9.3621,
+        "p95_ms": 12.1446,
+        "total_s": 4.801485
+      },
+      "verify": {
+        "n": 5,
+        "p50_ms": 12.7711,
+        "p95_ms": 12.97,
+        "total_s": 0.064091
+      }
+    }
+  ],
+  "profile": {
+    "functions": [
+      {
+        "calls": 1,
+        "cumulative_s": 0.033601,
+        "file": "context_journal.py",
+        "function": "verify",
+        "line": 183,
+        "self_s": 0.000002
+      },
+      {
+        "calls": 1,
+        "cumulative_s": 0.033598,
+        "file": "context_journal.py",
+        "function": "_read",
+        "line": 167,
+        "self_s": 0.000012
+      },
+      {
+        "calls": 1,
+        "cumulative_s": 0.03286,
+        "file": "context_journal.py",
+        "function": "_scan",
+        "line": 132,
+        "self_s": 0.002717
+      },
+      {
+        "calls": 1024,
+        "cumulative_s": 0.013959,
+        "file": "context_journal.py",
+        "function": "_nonce",
+        "line": 110,
+        "self_s": 0.00209
+      },
+      {
+        "calls": 1024,
+        "cumulative_s": 0.008702,
+        "file": "context_journal.py",
+        "function": "_tag",
+        "line": 103,
+        "self_s": 0.001594
+      },
+      {
+        "calls": 1024,
+        "cumulative_s": 0.006934,
+        "file": "context_cipher.py",
+        "function": "decrypt",
+        "line": 32,
+        "self_s": 0.000908
+      },
+      {
+        "calls": 1024,
+        "cumulative_s": 0.004993,
+        "file": "context_cipher.py",
+        "function": "_aad",
+        "line": 19,
+        "self_s": 0.001164
+      },
+      {
+        "calls": 2,
+        "cumulative_s": 0.000646,
+        "file": "witness.py",
+        "function": "read",
+        "line": 27,
+        "self_s": 0.000003
+      },
+      {
+        "calls": 4,
+        "cumulative_s": 0.000636,
+        "file": "checkpoint_store.py",
+        "function": "read",
+        "line": 55,
+        "self_s": 0.00002
+      },
+      {
+        "calls": 4,
+        "cumulative_s": 0.00028,
+        "file": "checkpoint_store.py",
+        "function": "_read",
+        "line": 43,
+        "self_s": 0.000021
+      },
+      {
+        "calls": 4,
+        "cumulative_s": 0.000069,
+        "file": "checkpoint_store.py",
+        "function": "_tag",
+        "line": 38,
+        "self_s": 0.00001
+      }
+    ],
+    "total_s": 0.033637
+  },
+  "total_measured_seconds": {
+    "append": 8.654721,
+    "scan": 6.447311999999999,
+    "advance": 1.364011
+  }
+}
