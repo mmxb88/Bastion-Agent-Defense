@@ -1,0 +1,29 @@
+V81 combined native SCM + DPAPI + persistent core qualification
+Date: 2026-12-07
+Candidate: cddae678f045ecbf2f613b47975370cea0eb4bce
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47926834260
+Job: 147004326867
+Platform: Windows Server 2025 10.0.26100 AMD64, CPython 3.12.10
+Result: Ran 1 test in 138.179s; OK; zero skips.
+COMBINED_PROVISION=OK
+COMBINED_CORE_CYCLE_1=OK
+COMBINED_CORE_CYCLE_2=OK
+COMBINED_ANCHOR_GENERATION_3=OK
+COMBINED_SERVICE_REMOVED=OK
+Eight source blobs checked by the successful workflow:
+db35dac3f1aa253928c40c36ad7f5ebb2646ace1 tests/scm_combined_fixture.py
+1a39e99bc9f888fa77186253d70db7b99b78a53a tests/scm_combined_host.py
+0d2a752d5bfcebb5280c5b73b75a6636210501b5 tests/test_native_scm_combined.py
+a1f210814bfef3c4d6a6f6066f62334a54f29f73 bastion/windows_scm.py
+797585c7aa1b92e7f79054a192d6d467fcd0b37f bastion/service_core.py
+682f150adef3cb9c341998df4b77d0adc1ec0c0a bastion/windows_service_host.py
+7c52e30b977914c87531f28a2653936b87ab9399 bastion/windows_service_secret.py
+39d30196b545b7d6a8ebd760c05b1ab7ac9aa7a0 tests/test_native_scm_smoke.py
+
+Scope: actual SCM start/stop cycles of the offline service host under the
+dedicated virtual account, synthetic fixtures, generation verification.
+Protected state left to disposable VM teardown.
+No claim of live hostile-agent protection, production installer, active
+runtime listener, independent account denial, crash recovery, or desktop OS
+qualification. Extended refusal checks added after this tested commit are
+not covered by this result. Do not promote on this evidence alone.
