@@ -1,0 +1,19 @@
+Candidate: 046b4e061a328a7365ac3c1444a8bbf96d051c09
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47728786363
+Job: 146333103908
+Python 3.14.4; bastion-agent-defense 0.66.0a1; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+test_local_admin.py: 10 tests in 11.978s, OK
+test_admin.py: 22 tests in 0.007s, OK
+test_admin_journal.py: 13 tests in 0.062s, OK
+test_replay.py: 18 tests in 0.129s, OK
+test_vault_maintenance.py: 9 tests in 20.685s, OK
+test_credential_vault.py: 10 tests in 8.421s, OK
+test_local_service.py: 8 tests in 2.640s, OK
+test_demo.py: 3 tests in 0.391s, OK
+93/93 targeted tests, 10 new + 83 existing, zero failures.
+Tested changed blobs:
+3e50367b2e8f15ac84d051e13516e88009816ac7 bastion/local_admin.py
+f395337d926365eaebf2ce1aabcc51ee31bb2d01 bastion/local_service.py
+570eb5eb911e89fbf569564e615e2ed307397b1a tests/test_local_admin.py
+ff2a8a9877d7cca326bc7119843e6d997842a3c7 pyproject.toml
+Job and run conclusion: success. One Action, no full regression or external deployment.

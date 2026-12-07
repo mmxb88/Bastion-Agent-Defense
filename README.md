@@ -277,3 +277,7 @@ New persistent local samples encrypt credentials at rest using AES-256-GCM and s
 ## v0.65.0-alpha — offline vault maintenance
 
 Explicit `bastion-local migrate` and `rekey` preserve the exact credential payload and existing evidence, with checked encrypted staging and interrupted-operation handling. 30 targeted tests passed. See [maintenance guide and limitations](docs/vault-maintenance-v65.md) and [evidence](evidence/v65-ci.txt).
+
+## v0.66.0-alpha — offline local administration
+
+New encrypted sample states support authenticated `status`, `contain` and `release` commands with persistent replay reservation and witnessed administrative audit. 93 targeted tests passed. See [guide and limits](docs/local-admin-v66.md) and [evidence](evidence/v66-ci.txt).
