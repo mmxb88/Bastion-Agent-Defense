@@ -1,0 +1,39 @@
+name: One-off V62 installable distribution qualification
+on:
+  push:
+    branches: [qualification-v62]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve exact public commit
+        run: |
+          set -eu
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Build wheel and qualify clean installation
+        run: |
+          set -eu
+          ROOT="$PWD/source"
+          python3 -m venv "$RUNNER_TEMP/build62"
+          python3 -m venv "$RUNNER_TEMP/install62"
+          B="$RUNNER_TEMP/build62/bin/python"
+          I="$RUNNER_TEMP/install62/bin/python"
+          "$B" --version
+          mkdir "$RUNNER_TEMP/wheels62" "$RUNNER_TEMP/outside62"
+          "$B" -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels62" "$ROOT"
+          W="$RUNNER_TEMP/wheels62/bastion_agent_defense-0.62.0a1-py3-none-any.whl"
+          "$B" "$ROOT/benchmarks/check_wheel_v62.py" "$W" "$ROOT"
+          "$I" -m pip install "$W"
+          "$I" -m pip check
+          cd "$RUNNER_TEMP/outside62"
+          "$I" -I "$ROOT/benchmarks/check_wheel_v62.py"
+          "$RUNNER_TEMP/install62/bin/bastion-demo"
+          "$I" -I -m bastion.demo
+          "$RUNNER_TEMP/install62/bin/bastion-demo" --help
+          if "$RUNNER_TEMP/install62/bin/bastion-demo" --host 0.0.0.0; then exit 1; else test "$?" = 2; fi
