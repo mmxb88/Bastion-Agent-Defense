@@ -11,7 +11,7 @@ Keep the candidate separate until remaining native results are inspected.
 | DPAPI under dedicated service SID | 47926834260 | Passed |
 | Distinct non-admin virtual account denied all 13 files | 47928596016 | Passed within virtual-account scope |
 | Closed-state ACL and file ownership | 47926834260 | Passed |
-| SQLite live DB/journal/WAL/SHM ownership in synthetic isolated DB | 47935922468 | Pending at report creation |
+| SQLite live DB/journal/WAL/SHM ownership in synthetic isolated DB | 47935922468 | Passed for isolated synthetic DB under actual service SID |
 | Wrong service binding, missing admin witness, residual sidecar | 47927507172 | Passed through actual core admission under service SID |
 | Missing credential, divergent witness through actual product SCM start | No specific V81 evidence | Open |
 | Exclusive cooperative writer | 47924055709 | Passed in native diagnostic process; combined SCM lock contention still open |
@@ -29,6 +29,7 @@ Keep the candidate separate until remaining native results are inspected.
 - [Refusal report](../evidence/v81-refusals-ci.txt)
 - [Independent identity report](../evidence/v81-independent-denial-ci.txt)
 - [Interruption report](../evidence/v81-interruption-ci.txt)
+- [SQLite sidecar report](../evidence/v81-sidecars-ci.txt)
 
 ## Decisions
 
