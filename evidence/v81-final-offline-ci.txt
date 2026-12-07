@@ -1,0 +1,38 @@
+V81 combined native qualification — 2026-12-07
+Candidate: 9fecb762066412bb554a9bc3b6cf0efa0dacefd7
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47942251298
+Job: 147058494024
+Windows Server 2025 10.0.26100 AMD64, CPython 3.12.10
+Ran 1 integration test in 393.258 seconds. OK, zero skips.
+All 14 expected source blobs verified.
+COMBINED_PROVISION=OK
+COMBINED_CORE_CYCLE_1=OK
+COMBINED_CORE_CYCLE_2=OK
+COMBINED_ANCHOR_GENERATION_3=OK
+COMBINED_REFUSALS_PRESERVED=OK
+COMBINED_ANCHOR_UNCHANGED_AFTER_REFUSALS=OK
+COMBINED_INDEPENDENT_IDENTITY_DENIED=OK
+COMBINED_ABRUPT_STOP=OK
+COMBINED_ANCHOR_3_AFTER_INTERRUPTION=OK
+COMBINED_RESTART_ANCHOR_4=OK
+COMBINED_SQLITE_SIDECAR_ACL_OWNER=OK
+COMBINED_ANCHOR_4_AFTER_SIDECARS=OK
+COMBINED_EXCLUSIVE_WRITER_AND_RELEASE=OK
+COMBINED_ANCHOR_5_AFTER_CONTENTION=OK
+COMBINED_SCM_MISSING_SECRET_REFUSED_PRESERVED=OK
+COMBINED_ANCHOR_5_AFTER_SCM_REFUSAL=OK
+COMBINED_SERVICE_REMOVED=OK
+
+Same-SID child process acquired the cooperative lock before admission,
+was denied specifically at nonblocking byte-lock acquisition during
+the test-only SCM callback's actual core lease, and succeeded after
+release. The product host was separately started with an existing
+private empty credential directory. SCM returned STOPPED (1066,1);
+no RUNNING was observed in the start response or status polling.
+The original credential and all state file hashes were unchanged.
+The empty credential directory remained empty.
+This is a disposable, offline synthetic fixture, not active application
+work, live product sidecar monitoring, hostile writer exclusion,
+privileged compromise protection, or ARTEX efficacy.
+Actual SCM status for divergent witness remains open; core admission
+refusal for authenticated divergence already passed.
