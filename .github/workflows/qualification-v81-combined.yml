@@ -1,0 +1,47 @@
+name: One-off V81 combined SCM DPAPI persistent core
+on:
+  push:
+    branches: [candidate-v81-scm]
+    paths:
+      - '.github/workflows/qualification-v81-combined.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-2025
+    timeout-minutes: 22
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate and verify source blobs
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_combined_fixture.py) -ne 'db35dac3f1aa253928c40c36ad7f5ebb2646ace1') { throw 'tests/scm_combined_fixture.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_combined_host.py) -ne '1a39e99bc9f888fa77186253d70db7b99b78a53a') { throw 'tests/scm_combined_host.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_combined.py) -ne '0d2a752d5bfcebb5280c5b73b75a6636210501b5') { throw 'tests/test_native_scm_combined.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne 'a1f210814bfef3c4d6a6f6066f62334a54f29f73') { throw 'bastion/windows_scm.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/service_core.py) -ne '797585c7aa1b92e7f79054a192d6d467fcd0b37f') { throw 'bastion/service_core.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_host.py) -ne '682f150adef3cb9c341998df4b77d0adc1ec0c0a') { throw 'bastion/windows_service_host.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_secret.py) -ne '7c52e30b977914c87531f28a2653936b87ab9399') { throw 'bastion/windows_service_secret.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_smoke.py) -ne '39d30196b545b7d6a8ebd760c05b1ab7ac9aa7a0') { throw 'tests/test_native_scm_smoke.py blob mismatch' }
+      - name: Qualify combined native service under dedicated identity
+        working-directory: source
+        env:
+          BASTION_SCM_COMBINED: '1'
+        run: |
+          python -c "import sys,os,platform; assert sys.platform=='win32' and os.name=='nt'; print('V81_COMBINED_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:BASTION_SCM_STAGE = "$env:RUNNER_TEMP\bastion-v81-packages"
+          python -m pip install --disable-pip-version-check --target "$env:BASTION_SCM_STAGE" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          Set-Location $env:RUNNER_TEMP
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromName('test_native_scm_combined.CombinedScmTests'); assert s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
