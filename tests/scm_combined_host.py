@@ -11,7 +11,7 @@ def main():
     if sys.platform != 'win32' or len(sys.argv) != 5:
         return 2
     mode, name, sid, raw_data = sys.argv[1:]
-    if mode not in ('provision', 'service', 'verify') or not re.fullmatch(r'BastionScmLab[0-9a-f]{32}', name):
+    if mode not in ('provision', 'service', 'verify', 'refusals') or not re.fullmatch(r'BastionScmLab[0-9a-f]{32}', name):
         return 2
     data = Path(raw_data)
     here = Path(__file__).resolve().parent
@@ -38,6 +38,10 @@ def main():
                                 '--name', name, '--sid', sid, '--data', str(data)],
                                stdin=subprocess.DEVNULL, capture_output=True, timeout=105)
             return p.returncode == 0
+        if mode == 'refusals':
+            sys.path.insert(0, str(here))
+            from scm_combined_refusals import verify_refusals
+            return verify_refusals(name, sid, data)
         from bastion.windows_service_secret import provider
         from bastion.windows_admin import _admit, _keys
         from bastion.windows_evidence import locked
