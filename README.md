@@ -281,3 +281,7 @@ Explicit `bastion-local migrate` and `rekey` preserve the exact credential paylo
 ## v0.66.0-alpha — offline local administration
 
 New encrypted sample states support authenticated `status`, `contain` and `release` commands with persistent replay reservation and witnessed administrative audit. 93 targeted tests passed. See [guide and limits](docs/local-admin-v66.md) and [evidence](evidence/v66-ci.txt).
+
+## v0.67.0-alpha — offline local token lifecycle
+
+Admin-enabled encrypted sample states support explicit token status, renewal, revocation and interactive display, with witnessed audit for mutations. 48 targeted tests passed. See [guide and limitations](docs/local-tokens-v67.md) and [evidence](evidence/v67-ci.txt).
