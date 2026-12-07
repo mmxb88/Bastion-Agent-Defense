@@ -55,7 +55,6 @@ class LifecycleTests(unittest.TestCase):
             self.assertTrue(entered.wait(2))
             self.assertEqual(s.state, 'start_pending')
             self.assertFalse(s.start())
-            self.assertFalse(s.stop())
         finally:
             release.set()
             t.join(3)
@@ -84,6 +83,41 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(t.is_alive())
         self.assertEqual(results, [True])
         self.assertEqual(s.state, 'stopped')
+
+
+    def test_stop_during_admission_is_not_lost(self):
+        calls = []
+        def admit():
+            calls.append('admit')
+            self.assertTrue(s.stop())
+            self.assertFalse(s.stop())
+            return True
+        def shutdown():
+            calls.append(s.state)
+            return True
+        s = ServiceLifecycle(admit, shutdown)
+        self.assertFalse(s.start())
+        self.assertEqual(s.state, 'stopped')
+        self.assertEqual(calls, ['admit', 'stop_pending'])
+
+    def test_deferred_stop_failure_is_terminal(self):
+        def admit():
+            self.assertTrue(s.stop())
+            return True
+        s = ServiceLifecycle(admit, lambda: False)
+        with self.assertRaises(RuntimeError):
+            s.start()
+        self.assertEqual(s.state, 'failed')
+        self.assertFalse(s.start())
+
+    def test_admission_failure_after_stop_request(self):
+        def admit():
+            self.assertTrue(s.stop())
+            return False
+        s = ServiceLifecycle(admit, lambda: self.fail('shutdown after failed admission'))
+        with self.assertRaises(RuntimeError):
+            s.start()
+        self.assertEqual(s.state, 'failed')
 
 
 if __name__ == '__main__':
