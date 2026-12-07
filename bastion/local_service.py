@@ -121,6 +121,8 @@ def _hex(s):
 def existing(root,*,password=None,legacy=False):
     for name in FILES:
         _check(root/name)
+    if os.path.lexists(root/'credentials.pending'):
+        raise ValueError('credential maintenance pending')
     name='credentials.json' if legacy else 'credentials.vault'
     other=root/('credentials.vault' if legacy else 'credentials.json')
     if os.path.lexists(other):
@@ -130,6 +132,12 @@ def existing(root,*,password=None,legacy=False):
         plain=_read(root/name,8192)
     else:
         plain=open_credentials(_read(root/name,MAX_ENVELOPE),password)
+    return _validate_credentials(root,plain)
+
+
+def _validate_credentials(root,plain):
+    for name in FILES:
+        _check(root/name)
     raw=json.loads(plain)
     if type(raw) is not dict or set(raw)!= {'keys','tokens','digest','tag'}:
         raise ValueError('invalid credential structure')
@@ -223,7 +231,7 @@ def exercise(root,**credentials):
     return dict(report,clean_shutdown=True)
 
 
-def _password(from_stdin,confirm):
+def _password(from_stdin,confirm,prompt='Bastion passphrase: '):
     if from_stdin:
         raw=sys.stdin.buffer.readline(1026)
         if not raw.endswith(b'\n'):
@@ -232,7 +240,7 @@ def _password(from_stdin,confirm):
     else:
         with warnings.catch_warnings():
             warnings.simplefilter('error',getpass.GetPassWarning)
-            password=getpass.getpass('Bastion passphrase: ').encode('utf-8')
+            password=getpass.getpass(prompt).encode('utf-8')
             if confirm and getpass.getpass('Confirm passphrase: ').encode('utf-8')!=password:
                 raise ValueError('passphrases differ')
     validate_password(password)
@@ -241,7 +249,7 @@ def _password(from_stdin,confirm):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description='Bastion persistent local sample (Linux; not production)')
-    parser.add_argument('command',choices=('init','verify','exercise','serve'))
+    parser.add_argument('command',choices=('init','verify','exercise','serve','migrate','rekey'))
     parser.add_argument('state',type=Path)
     modes=parser.add_mutually_exclusive_group()
     modes.add_argument('--legacy-plaintext',action='store_true',help='explicit insecure V63 compatibility')
@@ -249,6 +257,18 @@ def main(argv=None):
     args=parser.parse_args(argv)
     root=args.state.absolute()
     try:
+        if args.command in ('migrate','rekey'):
+            if args.legacy_plaintext:
+                raise ValueError('maintenance requires encrypted target')
+            from .vault_maintenance import migrate, rekey
+            if args.command=='migrate':
+                result=migrate(root,_password(args.passphrase_stdin,True,'New vault passphrase: '))
+            else:
+                old=_password(args.passphrase_stdin,False,'Current vault passphrase: ')
+                new=_password(args.passphrase_stdin,True,'New vault passphrase: ')
+                result=rekey(root,old,new)
+            print(json.dumps(result,sort_keys=True),flush=True)
+            return 0
         password=None if args.legacy_plaintext else _password(args.passphrase_stdin,args.command=='init')
         credentials=dict(password=password,legacy=args.legacy_plaintext)
         if args.command=='init': result=initialize(root,**credentials)
