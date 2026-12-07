@@ -1,0 +1,234 @@
+"""Persistent local sample service; Linux/POSIX trusted owner, no public listener."""
+import argparse
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import secrets
+import stat
+import sys
+from threading import Thread
+from time import time
+from wsgiref.simple_server import make_server
+from .audit import AuditError
+from .checkpoint_store import CheckpointStore
+from .context_journal import ContextJournal
+from .context_review import ContextVerifier, ContextIssuer, ContextClaim, sign_context
+from .containment import Scope
+from .demo import INSTANCE, ASSET, STREAM, config, horizon, wait_for, request, LocalServer, Quiet
+from .durable import DurableContainment
+from .integrity import Checkpoint, seal
+from .runtime import launch
+from .snapshot_store import SnapshotStore
+from .startup import load, MAX_CONFIG
+
+KEY_NAMES=('config','snapshot','horizon','telemetry','journal','primary','witness','epoch0','epoch1','issuer')
+FILES=('lock','config.json','credentials.json','horizon-anchor','history','containment','primary','witness','journal')
+
+
+def _posix():
+    if sys.platform!='linux':
+        raise RuntimeError('persistent local sample currently requires Linux')
+
+
+def _check(path,directory=False):
+    s=path.lstat()
+    if (not (stat.S_ISDIR(s.st_mode) if directory else stat.S_ISREG(s.st_mode))
+            or s.st_uid!=os.getuid() or stat.S_IMODE(s.st_mode)&0o077
+            or (not directory and s.st_nlink!=1)):
+        raise ValueError('private owner-only state required')
+
+
+def _write(path,data):
+    with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def _read(path,limit):
+    _check(path)
+    with path.open('rb') as f:
+        data=f.read(limit+1)
+    if len(data)>limit:
+        raise ValueError('state file too large')
+    return data
+
+
+@contextmanager
+def locked(root):
+    _posix()
+    import fcntl
+    _check(root,True)
+    _check(root/'lock')
+    with (root/'lock').open('rb') as f:
+        try:
+            fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError('state already in use') from exc
+        yield
+
+
+def _components(root,keys,initialize=False):
+    a=CheckpointStore(root/'horizon-anchor',keys['horizon'],instance=INSTANCE,stream='horizon',initialize=initialize)
+    store=SnapshotStore(root/'history',keys['snapshot'],instance=INSTANCE,
+                        read_anchor=a.read,advance_anchor=a.advance,initialize=initialize)
+    backend=DurableContainment(root/'containment',instance=INSTANCE,capacity=16,max_ttl=300,
+                               protected_actors=('allowed',),initialize=initialize)
+    p=CheckpointStore(root/'primary',keys['primary'],instance=INSTANCE,stream=STREAM,initialize=initialize)
+    w=CheckpointStore(root/'witness',keys['witness'],instance=INSTANCE,stream=STREAM,initialize=initialize)
+    journal=ContextJournal(root/'journal',keys['journal'],p,witness=w,
+                           rotation_keys=(keys['epoch0'],keys['epoch1']),initialize=initialize)
+    return store,backend,journal
+
+
+def initialize(root):
+    _posix()
+    root.mkdir(mode=0o700,parents=False,exist_ok=False)
+    _write(root/'lock',b'')
+    with locked(root):
+        keys={name:secrets.token_bytes(32) for name in KEY_NAMES}
+        tokens={actor:secrets.token_hex(32) for actor in ('allowed','contained')}
+        data=json.dumps(config(),separators=(',',':')).encode('ascii')
+        cp=seal(data,keys['config'],instance=INSTANCE,purpose='config',generation=1)
+        _write(root/'config.json',data)
+        store,backend,journal=_components(root,keys,True)
+        store.publish(horizon())
+        if backend.approve(Scope(ASSET,'contained'),300,approval_id='persistent-sample').status!='contained':
+            raise RuntimeError('sample containment failed')
+        # Write credentials last: a partially provisioned state is not admitted.
+        _write(root/'credentials.json',json.dumps(dict(keys={k:v.hex() for k,v in keys.items()},
+               tokens=tokens,digest=cp.digest.hex(),tag=cp.tag.hex())).encode('ascii'))
+    return dict(initialized=True,scope='persistent-loopback-sample',credentials_file=str(root/'credentials.json'))
+
+
+def _hex(s):
+    if type(s) is not str or len(s)!=64 or any(c not in '0123456789abcdef' for c in s):
+        raise ValueError('invalid credential')
+    return bytes.fromhex(s)
+
+
+def existing(root):
+    for name in FILES:
+        _check(root/name)
+    raw=json.loads(_read(root/'credentials.json',8192))
+    if type(raw) is not dict or set(raw)!= {'keys','tokens','digest','tag'}:
+        raise ValueError('invalid credential structure')
+    if type(raw['keys']) is not dict or set(raw['keys'])!=set(KEY_NAMES):
+        raise ValueError('invalid keys')
+    keys={k:_hex(v) for k,v in raw['keys'].items()}
+    tokens=raw['tokens']
+    if type(tokens) is not dict or set(tokens)!= {'allowed','contained'}:
+        raise ValueError('invalid identities')
+    values=list(keys.values())+[_hex(v) for v in tokens.values()]
+    if len(set(values))!=len(values):
+        raise ValueError('credential reuse')
+    cp=Checkpoint(INSTANCE,'config',1,_hex(raw['digest']),_hex(raw['tag']))
+    def read_config(limit):
+        return _read(root/'config.json',limit-1)
+    data=read_config(MAX_CONFIG+1)
+    load(data,cp,keys['config'],instance=INSTANCE,generation=1)
+    if json.loads(data)!=config():
+        raise ValueError('unsupported local sample policy')
+    store,backend,journal=_components(root,keys)
+    return keys,tokens,cp,read_config,store,backend,journal
+
+
+def verify_state(root):
+    with locked(root):
+        _,_,_,_,store,backend,journal=existing(root)
+        restored=store.prepare(horizon(),allow_empty=False)
+        cp=journal.verify()
+        return dict(verified=True,records=len(journal.records()),checkpoint=cp[0],
+                    restored=restored,scope='persistent-loopback-sample')
+
+
+@contextmanager
+def running(root):
+    with locked(root):
+        keys,tokens,cp,read_config,store,backend,journal=existing(root)
+        verifier=ContextVerifier({'local-operator':ContextIssuer(keys['issuer'],frozenset({ASSET}),frozenset({'maintenance'}))},
+                                 audience=INSTANCE,telemetry_keys=(keys['telemetry'],))
+        def app(env,begin):
+            body=b'Bastion persistent local sample\n'
+            begin('200 OK',[('Content-Type','text/plain'),('Content-Length',str(len(body))),('Cache-Control','no-store')])
+            return [body]
+        runtime=launch(app,read_config,cp,keys['config'],instance=INSTANCE,generation=1,
+                       database=root/'containment',store=store,horizon=horizon(),telemetry_key=keys['telemetry'],
+                       queue_capacity=128,backup_interval=1,context_verifier=verifier,context_journal=journal,
+                       context_capacity=128,context_retention=120)
+        def identity(env,begin):
+            env.pop('REMOTE_USER',None)
+            supplied=env.get('HTTP_AUTHORIZATION','').encode('utf-8')
+            for actor,token in tokens.items():
+                if secrets.compare_digest(supplied,('Bearer '+token).encode('ascii')):
+                    env['REMOTE_USER']=actor
+            return runtime.app(env,begin)
+        normal=False
+        try:
+            wait_for(lambda:runtime.health().backup.status=='healthy')
+            with make_server('127.0.0.1',0,identity,server_class=LocalServer,handler_class=Quiet) as server:
+                yield server,runtime,journal,tokens,keys['issuer']
+            normal=True
+        finally:
+            if not runtime.close(5):
+                raise RuntimeError('workers did not stop')
+            if normal:
+                store.publish(runtime.horizon)
+
+
+def exercise(root):
+    with running(root) as (server,runtime,journal,tokens,issuer):
+        thread=Thread(target=server.serve_forever,kwargs={'poll_interval':.02})
+        thread.start()
+        try:
+            port=server.server_port
+            decisions=dict(allowed=request(port,tokens['allowed']),contained=request(port,tokens['contained']),
+                           unauthenticated=request(port))
+            if decisions!=dict(allowed=200,contained=403,unauthenticated=403):
+                raise RuntimeError('sample containment expired or unexpected HTTP decision')
+            wait_for(lambda:runtime._queue.snapshot()['completed']>=1)
+            matches=[x for x in runtime.context.references() if x[1].actor=='contained']
+            if len(matches)!=1:
+                raise RuntimeError('missing containment reference')
+            ref,event,tier=matches[0]
+            now=int(time())
+            c=ContextClaim('local-operator',INSTANCE,ref,event,secrets.token_hex(16),now,now+30,'maintenance')
+            if runtime.context.annotate(c,sign_context(c,issuer)).status!='annotated':
+                raise RuntimeError('sample annotation failed')
+            report=dict(http=decisions,records=len(journal.records()),restored=runtime.restored)
+        finally:
+            server.shutdown()
+            thread.join(5)
+            if thread.is_alive(): raise RuntimeError('listener did not stop')
+    return dict(report,clean_shutdown=True)
+
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(description='Bastion persistent local sample (Linux; not production)')
+    parser.add_argument('command',choices=('init','verify','exercise','serve'))
+    parser.add_argument('state',type=Path)
+    args=parser.parse_args(argv)
+    root=args.state.absolute()
+    try:
+        if args.command=='init': result=initialize(root)
+        elif args.command=='verify': result=verify_state(root)
+        elif args.command=='exercise': result=exercise(root)
+        else:
+            with running(root) as (server,runtime,journal,_,__):
+                print(json.dumps(dict(url='http://127.0.0.1:'+str(server.server_port)+'/',
+                       restored=runtime.restored,records=len(journal.records()),
+                       scope='persistent-loopback-sample')),flush=True)
+                try: server.serve_forever(poll_interval=.1)
+                except KeyboardInterrupt: pass
+            result=dict(clean_shutdown=True)
+        print(json.dumps(result,sort_keys=True),flush=True)
+    except (OSError,ValueError,RuntimeError) as exc:
+        # Never dump credentials or arbitrary state contents into logs.
+        print('Bastion local state refused: '+type(exc).__name__,file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__=='__main__':
+    raise SystemExit(main())
