@@ -1,0 +1,60 @@
+"""Disposable combined SCM qualification entry; separate from product host."""
+import ctypes
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def main():
+    if sys.platform != 'win32' or len(sys.argv) != 5:
+        return 2
+    mode, name, sid, raw_data = sys.argv[1:]
+    if mode not in ('provision', 'service', 'verify') or not re.fullmatch(r'BastionScmLab[0-9a-f]{32}', name):
+        return 2
+    data = Path(raw_data)
+    here = Path(__file__).resolve().parent
+    if (not data.is_absolute() or data.resolve(strict=True) != data
+            or data.name != 'data' or data.parent != here
+            or here.parent != Path(os.environ['ProgramData']).resolve(strict=True)
+            or not here.name.startswith('BastionScmLab-')):
+        return 2
+    sys.path.insert(0, str(here / 'packages'))
+    from bastion.windows_storage import current_sid
+    from bastion.windows_scm import run_scm
+    if mode == 'service':
+        # The actual product host: no bootstrap, fallback or token mutation.
+        from bastion.windows_service_host import main as host
+        return host(['--name', name, '--sid', sid, '--state', str(data / 'state'),
+                     '--secret-dir', str(data / 'secret')])
+
+    def admit():
+        if current_sid() != sid or not sid.startswith('S-1-5-80-') or ctypes.WinDLL('shell32').IsUserAnAdmin():
+            return False
+        if mode == 'provision':
+            # Token-owner changes, if needed, remain in the separate child.
+            p = subprocess.run([sys.executable, '-I', '-B', str(here / 'scm_combined_fixture.py'),
+                                '--name', name, '--sid', sid, '--data', str(data)],
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=105)
+            return p.returncode == 0
+        from bastion.windows_service_secret import provider
+        from bastion.windows_admin import _admit, _keys
+        from bastion.windows_evidence import locked
+        from bastion.local_service import _components
+        from bastion.demo import horizon
+        state = data / 'state'
+        with locked(state):
+            _admit(state)
+            keys = _keys(state, provider(data / 'secret', sid, name)())
+            store, _, evidence = _components(state, keys)
+            store.prepare(horizon(), allow_empty=False)
+            evidence.verify()
+            # Initialization commits generation 1, two clean stops add two.
+            return store._anchor()[0] == 3
+
+    return run_scm(name, admit, lambda: True)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
