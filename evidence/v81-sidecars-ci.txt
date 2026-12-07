@@ -1,0 +1,31 @@
+V81 native SQLite transient-file ownership qualification
+Date: 2026-12-07
+Candidate: aa0074fb7b29281fa1d80fc8739c27d66c1e26ba
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47935922468
+Job: 147036388105
+Windows Server 2025 10.0.26100 AMD64, CPython 3.12.10
+One integration test in 394.780 seconds, OK, zero skips.
+COMBINED_PROVISION=OK
+COMBINED_CORE_CYCLE_1=OK
+COMBINED_CORE_CYCLE_2=OK
+COMBINED_ANCHOR_GENERATION_3=OK
+COMBINED_REFUSALS_PRESERVED=OK
+COMBINED_ANCHOR_UNCHANGED_AFTER_REFUSALS=OK
+COMBINED_INDEPENDENT_IDENTITY_DENIED=OK
+COMBINED_ABRUPT_STOP=OK
+COMBINED_ANCHOR_3_AFTER_INTERRUPTION=OK
+COMBINED_RESTART_ANCHOR_4=OK
+COMBINED_SQLITE_SIDECAR_ACL_OWNER=OK
+COMBINED_ANCHOR_4_AFTER_SIDECARS=OK
+COMBINED_SERVICE_REMOVED=OK
+Verified host: 31104a197470a5b20c5ca763a0674d00000c2a7d
+Verified integration test: 763140636aff1ce4e921a65a1516c73607f7337a
+Verified SQLite ownership probe: e7917a37139ee6920d3c45943fcf417520828791
+Verified prior refusal probe: 4c2d9cac89a06f19b2299556953721c2cc896cd5
+All 12 expected source blobs checked. The service account's default owner
+was unchanged. DB, rollback journal, WAL and SHM checked while present
+in an isolated synthetic database. Rollback and reopen verified. Actual
+persistent core anchor generation 4 still verified after the probe.
+No claim of continuous monitoring of product stores, interrupted
+transaction recovery, or active defense efficacy. New refusal checks
+committed after this candidate are not qualified by this result.
