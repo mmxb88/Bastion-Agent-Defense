@@ -1,0 +1,42 @@
+name: One-off V80 Windows administrative qualification
+on:
+  push:
+    branches: [candidate-v80-windows-admin]
+    paths:
+      - '.github/workflows/qualification-v80.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate and check source blobs
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_admin.py) -ne '411a045d65746742bce4651bc6671d6da2500b21') { throw 'admin blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_admin.py) -ne 'fbe8fe4958960d68d831b0753ce1287d34efbe6d') { throw 'tests blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/local_admin.py) -ne '3002c2a8a18c30993ba28d903a2ea93df616a1ea') { throw 'shared admin blob mismatch' }
+      - name: Qualify native offline administrative integration
+        working-directory: source
+        run: |
+          python -m venv "$env:RUNNER_TEMP\bastion-v80"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $py = "$env:RUNNER_TEMP\bastion-v80\Scripts\python.exe"
+          & $py -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $py -c "import sys,os,platform; assert sys.platform=='win32' and os.name=='nt'; print('V80_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          Set-Location $env:RUNNER_TEMP
+          & $py -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromName('test_windows_admin'); assert s.countTestCases()==4; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==4 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
