@@ -1,0 +1,22 @@
+Base: 46700b9c2bcd3e07ed235603b3e105097398a75d
+Initial candidate: 25a2d65e7cbe04d66bdc6e3a8f21307146cb73ad
+Initial run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47734934315
+Initial job: 146352647834; failure: PermissionError in test_invalid_lines fixture rewriting read-only credential; 7 other tests passed. Only fixture setup corrected.
+Qualified candidate: 28f7090dfdb28478508a3f99bc8b4f2ec3d3eef9
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47735043305
+Job: 146352996469
+Non-root Linux, Python 3.14.4; bastion-agent-defense 0.71.0a1; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+test_systemd_service.py: 8 tests in 2.600s, OK
+test_local_supervisor.py: 6 tests in 11.129s, OK
+14/14 targeted tests, 8 new + 6 existing, zero failures on corrected candidate.
+Installed CLI help succeeded.
+systemd 259 (259.9-0ubuntu0.1)
+systemd-analyze verify --man=no with only ExecStart executable path substituted for runner venv.
+Restart=no and KillMode=mixed checks passed. V71_UNIT_SYNTAX_OK.
+No live systemd manager invocation or encrypted systemd credential decryption.
+Tested changed blobs:
+870b2720c0f424ba4a902724cb39684e45ae0d09 bastion/systemd_service.py
+2117db8f61abe32a6e794e4396577b3c2023653c deploy/systemd/bastion.service
+cfa3a8632d3ac6bc677b0b11be62b2218290e9d5 tests/test_systemd_service.py
+4706fadfec69cfed0c6ed55894ae6f92c4b74a71 pyproject.toml
+Corrected job and run conclusion: success. Two Actions total, no full regression or deployment.

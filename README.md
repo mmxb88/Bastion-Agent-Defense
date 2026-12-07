@@ -297,3 +297,7 @@ New encrypted states can require `--external-witness` outside the main state dir
 ## v0.70.0-alpha — supervised local process lifecycle
 
 New encrypted Linux sample states can opt into `bastion-local init STATE --supervised`, then `bastion-local supervise STATE`. Authenticated readiness, durable two-slot automatic replacement budget and persistent fault latch; 67 targeted tests passed, including real child termination and replacement. See [guide and limitations](docs/local-supervisor-v70.md) and [evidence](evidence/v70-ci.txt).
+
+## v0.71.0-alpha — systemd integration template
+
+Optional non-root Linux service adapter with systemd encrypted credential configuration, existing bounded supervision and `Restart=no`. 14 targeted tests and unit syntax verification passed on the corrected candidate. No live systemd installation qualified. See [deployment outline and limitations](docs/systemd-v71.md) and [evidence](evidence/v71-ci.txt).
