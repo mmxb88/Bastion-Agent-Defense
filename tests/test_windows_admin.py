@@ -59,5 +59,47 @@ class WindowsAdminTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
 
 
+    def test_replay_rejected_after_reopening_admin_stores(self):
+        self.ok('init')
+        # Dedicated child; use a fixed synthetic command clock rather than a
+        # race against a 30-second validity window on a loaded runner.
+        script = """
+from pathlib import Path
+import sys
+from bastion.admin import Admin, Command, Credential, authenticate
+from bastion.containment import Scope
+from bastion.demo import ASSET, INSTANCE
+from bastion.local_admin import CAPACITY, components
+from bastion.local_service import _components
+from bastion.windows_admin import _admit, _keys
+from bastion.windows_evidence import locked
+from bastion.windows_owner import user_as_default_owner
+
+root = Path(sys.argv[1])
+password = sys.stdin.buffer.readline().rstrip()
+with user_as_default_owner(), locked(root):
+    _admit(root)
+    keys = _keys(root, password)
+    credential = Credential(keys['admin-command'], frozenset({ASSET}), frozenset({'approve'}))
+    command = Command('local-admin', INSTANCE, 'synthetic-replay-v80',
+                      'approve', Scope(ASSET, 'contained'), 1000, 1060, 300)
+    tag = authenticate(command, credential.secret)
+    for expected in ('contained', 'replay'):
+        _, backend, _ = _components(root, keys)
+        journal, checkpoint, replay = components(root, keys, windows_lab=True)
+        admin = Admin(backend, {'local-admin': credential}, audience=INSTANCE,
+                      clock=lambda: 1001, capacity=CAPACITY,
+                      replay_store=replay, journal=journal)
+        result = admin.execute(command, tag)
+        if result.status != expected or checkpoint.read()[0] != 2:
+            raise RuntimeError('unexpected replay result')
+    _admit(root)
+"""
+        p = subprocess.run([sys.executable, '-W', 'error', '-c', script, str(self.root)],
+                           input=PASSWORD + b'\n', capture_output=True, timeout=90)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.ok('status')['audit_records'], 2)
+
+
 if __name__ == '__main__':
     unittest.main()
