@@ -23,13 +23,21 @@ jobs:
           test "$(git -C source rev-parse HEAD:bastion/windows_scm.py)" = 'a1f210814bfef3c4d6a6f6066f62334a54f29f73'
           test "$(git -C source rev-parse HEAD:bastion/windows_service_host.py)" = '682f150adef3cb9c341998df4b77d0adc1ec0c0a'
           test "$(git -C source rev-parse HEAD:bastion/windows_service_secret.py)" = '7c52e30b977914c87531f28a2653936b87ab9399'
+      - name: Prepare native Tk and virtual display
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk xvfb xauth
+          /usr/bin/python3 -c "import tkinter; print('TK_VERSION', tkinter.TkVersion)"
+          xvfb-run -a /usr/bin/python3 -c "import tkinter as tk; root=tk.Tk(); root.update(); root.destroy(); print('TK_DISPLAY=OK')"
       - name: Full unittest discovery on Linux
         working-directory: source
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/bastion-regression"
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/bastion-regression"
           source "$RUNNER_TEMP/bastion-regression/bin/activate"
           python -m pip install --disable-pip-version-check .
           python -c "import platform,sys; assert sys.platform=='linux'; print('V81_PORTABLE_PLATFORM',sys.version,platform.platform())"
-          python -W error -m unittest discover -s tests -v
+          xvfb-run -a python -W error -m unittest discover -s tests -v
