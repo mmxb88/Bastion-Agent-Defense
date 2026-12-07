@@ -20,7 +20,9 @@ jobs:
         working-directory: source
         run: |
           set -eu
-          python3 -m venv /tmp/bastion-v72
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-tk xvfb xauth
+          /usr/bin/python3 -m venv /tmp/bastion-v72
           /tmp/bastion-v72/bin/python -m pip install --disable-pip-version-check .
           /tmp/bastion-v72/bin/python --version
           /tmp/bastion-v72/bin/python -c 'import tkinter; print("Tk", tkinter.TkVersion)'
