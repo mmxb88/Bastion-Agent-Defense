@@ -317,3 +317,7 @@ Optional `bastion-windows-acl-check` validates a strict owner/SYSTEM-only DACL a
 ## v0.75.0-alpha — Windows storage qualification lab
 
 Optional `bastion-windows-storage-check` validates root ACL at creation and inherited DACLs on four live SQLite file types. 12 selected Windows tests passed; child owner identity did not match the current runner identity. Persistent Windows service remains unsupported. See [guide and limits](docs/windows-storage-v75.md) and [evidence](evidence/v75-ci.txt).
+
+## v0.76.0-alpha — Windows token owner qualification
+
+Optional `bastion-windows-owner-check` in an isolated process verifies explicit default ownership on all four live SQLite file types and restoration of the original process token owner. 14 selected tests passed, plus a distinct-account effective-access experiment on a disposable CI fixture. Persistent Windows service remains unsupported. See [guide and limitations](docs/windows-owner-v76.md) and [evidence](evidence/v76-ci.txt).
