@@ -13,8 +13,8 @@ def _sync_directory(root):
         os.close(fd)
 
 
-def _validate_state(root,plain):
-    _,_,_,_,store,_,journal=_validate_credentials(root,plain)
+def _validate_state(root,plain,*,external_witness=None):
+    _,_,_,_,store,_,journal=_validate_credentials(root,plain,external_witness=external_witness)
     store.prepare(horizon(),allow_empty=False)
     journal.verify()
 
@@ -57,7 +57,7 @@ def migrate(root,password):
     return dict(migrated=True,credential_mode='encrypted',keys_changed=False)
 
 
-def rekey(root,old,new):
+def rekey(root,old,new,*,external_witness=None):
     validate_password(old)
     validate_password(new)
     if hmac.compare_digest(old,new):
@@ -67,7 +67,7 @@ def rekey(root,old,new):
             raise ValueError('legacy or ambiguous state')
         target=root/'credentials.vault'
         plain=open_credentials(_read(target,MAX_ENVELOPE),old)
-        _validate_state(root,plain)
+        _validate_state(root,plain,external_witness=external_witness)
         staged=_stage(root,plain,new)
         os.replace(staged,target)
         _sync_directory(root)
