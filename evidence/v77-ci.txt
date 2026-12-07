@@ -1,0 +1,16 @@
+Base: cf0810b4f75956d6325c0e71ce5538283483b63d
+Candidate: a5454bd333c70ee6c3522ed8ec590f11e7e763b3
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47748634053
+Job: 146396104481
+Windows-2025Server-10.0.26100-SP0 AMD64; CPython 3.12.10; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+Ran 21 tests in 126.602s; OK. Seven new evidence tests and fourteen existing Windows tests.
+Installed executable outside checkout:
+init: {"records":0,"scope":"synthetic-windows-evidence-lab","verified":true}
+append: {"records":1,"scope":"synthetic-windows-evidence-lab","verified":true}
+verify: {"records":1,"scope":"synthetic-windows-evidence-lab","verified":true}
+Owner diagnostic: all four SQLite owners matched, original default owner restored.
+Tested changed blobs:
+bc50b48adeed58d733c78501498bd761c8cae2d9 bastion/windows_evidence.py
+498a8fe94f38ea5548fbbe928ad1875ef9753f21 tests/test_windows_evidence.py
+e6c907f7413ec4678977f4a4b151864ef0578ec3 pyproject.toml
+Run success. One Actions run. No full regression or deployment.

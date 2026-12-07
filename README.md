@@ -321,3 +321,7 @@ Optional `bastion-windows-storage-check` validates root ACL at creation and inhe
 ## v0.76.0-alpha — Windows token owner qualification
 
 Optional `bastion-windows-owner-check` in an isolated process verifies explicit default ownership on all four live SQLite file types and restoration of the original process token owner. 14 selected tests passed, plus a distinct-account effective-access experiment on a disposable CI fixture. Persistent Windows service remains unsupported. See [guide and limitations](docs/windows-owner-v76.md) and [evidence](evidence/v76-ci.txt).
+
+## v0.77.0-alpha — persistent synthetic Windows evidence lab
+
+Optional `bastion-windows-evidence init|append|verify STATE` combines strict closed-state ACL/owner checks, a cooperative lock, encrypted vault and witnessed context evidence. 21 selected Windows tests passed. General persistent Windows service remains unsupported. See [guide and limits](docs/windows-evidence-v77.md) and [evidence](evidence/v77-ci.txt).
