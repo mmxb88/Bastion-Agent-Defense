@@ -151,7 +151,9 @@ def _validate_credentials(root,plain):
     tokens=raw['tokens']
     if type(tokens) is not dict or set(tokens)!= {'allowed','contained'}:
         raise ValueError('invalid identities')
-    values=list(keys.values())+[_hex(v) for v in tokens.values()]
+    if any(v is None for v in tokens.values()) and not all(k in keys for k in ADMIN_KEYS):
+        raise ValueError('token lifecycle not provisioned')
+    values=list(keys.values())+[_hex(v) for v in tokens.values() if v is not None]
     if len(set(values))!=len(values):
         raise ValueError('credential reuse')
     cp=Checkpoint(INSTANCE,'config',1,_hex(raw['digest']),_hex(raw['tag']))
@@ -197,7 +199,7 @@ def running(root,**credentials):
             env.pop('REMOTE_USER',None)
             supplied=env.get('HTTP_AUTHORIZATION','').encode('utf-8')
             for actor,token in tokens.items():
-                if secrets.compare_digest(supplied,('Bearer '+token).encode('ascii')):
+                if token is not None and secrets.compare_digest(supplied,('Bearer '+token).encode('ascii')):
                     env['REMOTE_USER']=actor
             return runtime.app(env,begin)
         normal=False
@@ -258,7 +260,7 @@ def _password(from_stdin,confirm,prompt='Bastion passphrase: '):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description='Bastion persistent local sample (Linux; not production)')
-    parser.add_argument('command',choices=('init','verify','exercise','serve','migrate','rekey','contain','release','status'))
+    parser.add_argument('command',choices=('init','verify','exercise','serve','migrate','rekey','contain','release','status','token-status','token-show','token-renew','token-revoke'))
     parser.add_argument('state',type=Path)
     parser.add_argument('--actor',choices=('allowed','contained'))
     parser.add_argument('--ttl',type=int)
@@ -269,6 +271,16 @@ def main(argv=None):
     args=parser.parse_args(argv)
     root=args.state.absolute()
     try:
+        if args.command in ('token-status','token-show','token-renew','token-revoke'):
+            if args.legacy_plaintext or args.actor is None or args.ttl is not None or args.revision is not None:
+                raise ValueError('encrypted token operation requires explicit actor')
+            if args.command=='token-show' and (not sys.stdout.isatty() or args.passphrase_stdin):
+                raise ValueError('token display requires an interactive terminal')
+            from .local_tokens import token_operation
+            password=_password(args.passphrase_stdin,False)
+            result=token_operation(root,password,args.command,args.actor)
+            print(result if args.command=='token-show' else json.dumps(result,sort_keys=True),flush=True)
+            return 0
         if args.command in ('contain','release','status'):
             if args.legacy_plaintext: raise ValueError('encrypted administration required')
             from .local_admin import administer

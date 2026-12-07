@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bastion-agent-defense"
-version = "0.66.0a1"
+version = "0.67.0a1"
 description = "Experimental local defensive core and disposable demonstration"
 requires-python = ">=3.11"
 dependencies = ["cryptography==46.0.4"]
