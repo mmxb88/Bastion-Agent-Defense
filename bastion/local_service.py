@@ -26,6 +26,7 @@ from .startup import load, MAX_CONFIG
 from .credential_vault import seal_credentials, open_credentials, validate_password, MAX_ENVELOPE
 from .local_admin import ADMIN_KEYS, ADMIN_FILES
 from .external_checkpoint import EXTERNAL_KEY, external_path
+from .local_supervisor_profile import SUPERVISOR_KEYS, sample_config, stores as supervisor_stores
 
 KEY_NAMES=('config','snapshot','horizon','telemetry','journal','primary','witness','epoch0','epoch1','issuer')
 FILES=('lock','config.json','horizon-anchor','history','containment','primary','witness','journal')
@@ -87,21 +88,22 @@ def _components(root,keys,initialize=False):
     return store,backend,journal
 
 
-def initialize(root,*,password=None,legacy=False,external_witness=None):
+def initialize(root,*,password=None,legacy=False,external_witness=None,supervised=False):
     _posix()
     if legacy:
         if password is not None: raise ValueError('ambiguous credential mode')
     else:
         validate_password(password)
+    if supervised and legacy: raise ValueError('encrypted supervisor profile required')
     if external_witness is not None:
         if legacy: raise ValueError('encrypted external checkpoint required')
         external_path(root,external_witness,initialize=True)
     root.mkdir(mode=0o700,parents=False,exist_ok=False)
     _write(root/'lock',b'')
     with locked(root):
-        keys={name:secrets.token_bytes(32) for name in KEY_NAMES+(() if legacy else ADMIN_KEYS)+((EXTERNAL_KEY,) if external_witness is not None else ())}
+        keys={name:secrets.token_bytes(32) for name in KEY_NAMES+(() if legacy else ADMIN_KEYS)+((EXTERNAL_KEY,) if external_witness is not None else ())+ (SUPERVISOR_KEYS if supervised else ())}
         tokens={actor:secrets.token_hex(32) for actor in ('allowed','contained')}
-        data=json.dumps(config(),separators=(',',':')).encode('ascii')
+        data=json.dumps(sample_config(supervised),separators=(',',':')).encode('ascii')
         cp=seal(data,keys['config'],instance=INSTANCE,purpose='config',generation=1)
         _write(root/'config.json',data)
         store,backend,journal=_components(root,keys,True)
@@ -109,6 +111,7 @@ def initialize(root,*,password=None,legacy=False,external_witness=None):
         if not legacy:
             from .local_admin import components
             components(root,keys,initialize=True,external_witness=external_witness)
+        if supervised: supervisor_stores(root,keys,initialize=True)
         if backend.approve(Scope(ASSET,'contained'),300,approval_id='persistent-sample').status!='contained':
             raise RuntimeError('sample containment failed')
         # Write credentials last: a partially provisioned state is not admitted.
@@ -117,7 +120,7 @@ def initialize(root,*,password=None,legacy=False,external_witness=None):
         name='credentials.json' if legacy else 'credentials.vault'
         _write(root/name,plain if legacy else seal_credentials(plain,password))
     return dict(initialized=True,scope='persistent-loopback-sample',credentials_file=str(root/name),
-                credential_mode='legacy-plaintext' if legacy else 'encrypted',external_checkpoint=external_witness is not None)
+                credential_mode='legacy-plaintext' if legacy else 'encrypted',external_checkpoint=external_witness is not None,supervised=supervised)
 
 
 def _hex(s):
@@ -149,7 +152,7 @@ def _validate_credentials(root,plain,*,check_token_binding=True,external_witness
     raw=json.loads(plain)
     if type(raw) is not dict or set(raw)!= {'keys','tokens','digest','tag'}:
         raise ValueError('invalid credential structure')
-    if type(raw['keys']) is not dict or set(raw['keys']) not in (set(KEY_NAMES),set(KEY_NAMES+ADMIN_KEYS),set(KEY_NAMES+ADMIN_KEYS+(EXTERNAL_KEY,))):
+    if type(raw['keys']) is not dict or set(raw['keys']) not in (set(KEY_NAMES),set(KEY_NAMES+ADMIN_KEYS),set(KEY_NAMES+ADMIN_KEYS+(EXTERNAL_KEY,)),set(KEY_NAMES+ADMIN_KEYS+SUPERVISOR_KEYS),set(KEY_NAMES+ADMIN_KEYS+(EXTERNAL_KEY,)+SUPERVISOR_KEYS)):
         raise ValueError('invalid keys')
     keys={k:_hex(v) for k,v in raw['keys'].items()}
     if (EXTERNAL_KEY in keys)!=(external_witness is not None):
@@ -167,7 +170,8 @@ def _validate_credentials(root,plain,*,check_token_binding=True,external_witness
         return _read(root/'config.json',limit-1)
     data=read_config(MAX_CONFIG+1)
     load(data,cp,keys['config'],instance=INSTANCE,generation=1)
-    if json.loads(data)!=config():
+    supervised=all(k in keys for k in SUPERVISOR_KEYS)
+    if json.loads(data)!=sample_config(supervised):
         raise ValueError('unsupported local sample policy')
     store,backend,journal=_components(root,keys)
     if all(k in keys for k in ADMIN_KEYS):
@@ -178,6 +182,7 @@ def _validate_credentials(root,plain,*,check_token_binding=True,external_witness
             verify_binding(admin_journal,admin_checkpoint,keys,tokens)
     elif any(os.path.lexists(root/name) for name in ADMIN_FILES):
         raise ValueError('unexpected administration state')
+    supervisor_stores(root,keys)
     return keys,tokens,cp,read_config,store,backend,journal
 
 
@@ -191,7 +196,7 @@ def verify_state(root,**credentials):
 
 
 @contextmanager
-def running(root,**credentials):
+def running(root,*,_health_key=None,**credentials):
     with locked(root):
         keys,tokens,cp,read_config,store,backend,journal=existing(root,**credentials)
         verifier=ContextVerifier({'local-operator':ContextIssuer(keys['issuer'],frozenset({ASSET}),frozenset({'maintenance'}))},
@@ -204,7 +209,14 @@ def running(root,**credentials):
                        database=root/'containment',store=store,horizon=horizon(),telemetry_key=keys['telemetry'],
                        queue_capacity=128,backup_interval=1,context_verifier=verifier,context_journal=journal,
                        context_capacity=128,context_retention=120)
+        health=None
+        if _health_key is not None:
+            from .runtime_health import runtime_health
+            health=runtime_health(runtime,_health_key,instance=INSTANCE,
+                    containment_ready=lambda: backend.check(Scope(ASSET,'allowed')).status=='clear' and backend.check(Scope(ASSET,'contained')).status in ('clear','contained'))
         def identity(env,begin):
+            if health is not None and env.get('PATH_INFO')=='/healthz':
+                return health(env,begin)
             env.pop('REMOTE_USER',None)
             supplied=env.get('HTTP_AUTHORIZATION','').encode('utf-8')
             for actor,token in tokens.items():
@@ -269,8 +281,9 @@ def _password(from_stdin,confirm,prompt='Bastion passphrase: '):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description='Bastion persistent local sample (Linux; not production)')
-    parser.add_argument('command',choices=('init','verify','exercise','serve','migrate','rekey','contain','release','status','token-status','token-show','token-renew','token-revoke'))
+    parser.add_argument('command',choices=('init','verify','exercise','serve','migrate','rekey','contain','release','status','token-status','token-show','token-renew','token-revoke','supervise'))
     parser.add_argument('state',type=Path)
+    parser.add_argument('--supervised',action='store_true',help='init only: provision signed supervisor profile')
     parser.add_argument('--external-witness',type=Path,help='required external checkpoint for externally provisioned state')
     parser.add_argument('--actor',choices=('allowed','contained'))
     parser.add_argument('--ttl',type=int)
@@ -281,6 +294,7 @@ def main(argv=None):
     args=parser.parse_args(argv)
     root=args.state.absolute()
     try:
+        if args.supervised and args.command!='init': raise ValueError('supervised is init-only')
         if args.command in ('token-status','token-show','token-renew','token-revoke'):
             if args.legacy_plaintext or args.actor is None or args.ttl is not None or args.revision is not None:
                 raise ValueError('encrypted token operation requires explicit actor')
@@ -315,7 +329,13 @@ def main(argv=None):
             return 0
         password=None if args.legacy_plaintext else _password(args.passphrase_stdin,args.command=='init')
         credentials=dict(password=password,legacy=args.legacy_plaintext,external_witness=args.external_witness)
-        if args.command=='init': result=initialize(root,**credentials)
+        if args.command=='init': result=initialize(root,supervised=args.supervised,**credentials)
+        elif args.command=='supervise':
+            if args.legacy_plaintext: raise ValueError('encrypted supervisor required')
+            from .local_supervisor import supervise
+            result=supervise(root,password,external_witness=args.external_witness)
+            print(json.dumps(result,sort_keys=True),flush=True)
+            return 0 if result['status']=='stopped' else 2
         elif args.command=='verify': result=verify_state(root,**credentials)
         elif args.command=='exercise': result=exercise(root,**credentials)
         else:
