@@ -11,7 +11,7 @@ def main():
     if sys.platform != 'win32' or len(sys.argv) != 5:
         return 2
     mode, name, sid, raw_data = sys.argv[1:]
-    if mode not in ('provision', 'service', 'verify', 'verify4', 'verify5', 'refusals', 'sidecars', 'contention') or not re.fullmatch(r'BastionScmLab[0-9a-f]{32}', name):
+    if mode not in ('provision', 'service', 'verify', 'verify4', 'verify5', 'refusals', 'sidecars', 'contention', 'prepare_missing', 'service_missing', 'check_missing') or not re.fullmatch(r'BastionScmLab[0-9a-f]{32}', name):
         return 2
     data = Path(raw_data)
     here = Path(__file__).resolve().parent
@@ -23,11 +23,11 @@ def main():
     sys.path.insert(0, str(here / 'packages'))
     from bastion.windows_storage import current_sid
     from bastion.windows_scm import run_scm
-    if mode == 'service':
+    if mode in ('service', 'service_missing'):
         # The actual product host: no bootstrap, fallback or token mutation.
         from bastion.windows_service_host import main as host
         return host(['--name', name, '--sid', sid, '--state', str(data / 'state'),
-                     '--secret-dir', str(data / 'secret')])
+                     '--secret-dir', str(data / ('empty-secret' if mode == 'service_missing' else 'secret'))])
 
     def admit():
         if current_sid() != sid or not sid.startswith('S-1-5-80-') or ctypes.WinDLL('shell32').IsUserAnAdmin():
@@ -50,6 +50,10 @@ def main():
             sys.path.insert(0, str(here))
             from scm_writer_contention import verify_contention
             return verify_contention(name, sid, data)
+        if mode in ('prepare_missing', 'check_missing'):
+            sys.path.insert(0, str(here))
+            from scm_missing_secret_fixture import check_missing_secret_fixture
+            return check_missing_secret_fixture(name, sid, data, prepare=mode == 'prepare_missing')
         from bastion.windows_service_secret import provider
         from bastion.windows_admin import _admit, _keys
         from bastion.windows_evidence import locked
