@@ -10,16 +10,24 @@ from pathlib import Path
 import re
 import sys
 
-from bastion.windows_scm import run_scm
-from bastion.windows_storage import current_sid
+from ctypes import wintypes
 
 
 def denied(path):
-    try:
-        with path.open('rb'):
-            pass
-    except PermissionError as exc:
-        return getattr(exc, 'winerror', None) == 5
+    # Use the native error code; Python's CRT open may expose only errno.
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    create = kernel.CreateFileW
+    create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                       ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    create.restype = wintypes.HANDLE
+    close = kernel.CloseHandle
+    close.argtypes = [wintypes.HANDLE]
+    close.restype = wintypes.BOOL
+    handle = create(str(path), 0x80000000, 7, None, 3, 0x80, None)
+    if handle == ctypes.c_void_p(-1).value:
+        return ctypes.get_last_error() == 5
+    if not close(handle):
+        raise OSError('probe handle close failed')
     return False
 
 
@@ -28,6 +36,7 @@ def probe(name, sid, owner_sid, root):
         return False
     if not re.fullmatch(r'BastionScmLab[0-9a-f]{32}', name):
         return False
+    from bastion.windows_storage import current_sid
     if (sid == owner_sid or current_sid() != sid
             or not all(re.fullmatch(r'S-1-5-80-(?:[0-9]+-){4}[0-9]+', s)
                        for s in (sid, owner_sid))
@@ -56,6 +65,8 @@ def main():
     if len(sys.argv) != 5 or sys.platform != 'win32':
         return 2
     name, sid, owner_sid, root = sys.argv[1:]
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'packages'))
+    from bastion.windows_scm import run_scm
     return run_scm(name, lambda: probe(name, sid, owner_sid, root), lambda: True)
 
 
