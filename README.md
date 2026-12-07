@@ -313,3 +313,7 @@ Optional `bastion-windows-check` disposable native Windows diagnostic. 87 select
 ## v0.74.0-alpha — native Windows ACL diagnostics
 
 Optional `bastion-windows-acl-check` validates a strict owner/SYSTEM-only DACL and refuses widened permissions, inheritance, hard links and junctions on synthetic temporary fixtures. Seven selected Windows tests passed. Persistent Windows service remains unsupported. See [guide and limits](docs/windows-acl-v74.md) and [evidence](evidence/v74-ci.txt).
+
+## v0.75.0-alpha — Windows storage qualification lab
+
+Optional `bastion-windows-storage-check` validates root ACL at creation and inherited DACLs on four live SQLite file types. 12 selected Windows tests passed; child owner identity did not match the current runner identity. Persistent Windows service remains unsupported. See [guide and limits](docs/windows-storage-v75.md) and [evidence](evidence/v75-ci.txt).
