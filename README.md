@@ -269,3 +269,7 @@ In an activated virtual environment, run `python -m pip install .` then `bastion
 ## v0.63.0-alpha — persistent local sample
 
 Install from source and use `bastion-local init`, `exercise`, `verify`, or `serve` with a private state directory. Linux-only foreground loopback sample, with persistent witnessed encrypted evidence and exclusive launcher ownership. Eleven targeted tests and installed commands qualified. See [instructions and limitations](docs/persistent-local-v63.md) and [evidence](evidence/v63-ci.txt).
+
+## v0.64.0-alpha — encrypted local credentials
+
+New persistent local samples encrypt credentials at rest using AES-256-GCM and scrypt; explicit legacy plaintext compatibility remains. 21 targeted tests passed. See [vault usage and limitations](docs/credential-vault-v64.md) and [evidence](evidence/v64-ci.txt).

@@ -1,0 +1,15 @@
+Candidate: 09f821a5cade04696506c4b28c1bebacee734028
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47727190973
+Job: 146328075203
+Python 3.14.4; installed bastion-agent-defense 0.64.0a1; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+test_credential_vault.py: 10 tests in 7.977s, OK
+test_local_service.py: 8 tests in 2.436s, OK
+test_demo.py: 3 tests in 0.411s, OK
+21/21 targeted tests, 10 new + 11 existing, zero failures.
+Tested changed blobs:
+355ac7418b3c755c1decbeb3ffedd45053544308 bastion/credential_vault.py
+c09e624e08d477594329837f7ea8d5a87402af9c bastion/local_service.py
+a3750e131d032b1431f1db1e7d474121dba24c63 tests/test_local_service.py
+0576be5b88be40dfc05f09aa256a4499b3ff7792 tests/test_credential_vault.py
+0640704b59d67a9cddd7f4c09cdb6fbac8984bfa pyproject.toml
+Job and run conclusion: success. One Action, no full regression, registry publication or external deployment.

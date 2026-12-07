@@ -1,5 +1,7 @@
 """Persistent local sample service; Linux/POSIX trusted owner, no public listener."""
 import argparse
+import getpass
+import warnings
 from contextlib import contextmanager
 import json
 import os
@@ -21,9 +23,10 @@ from .integrity import Checkpoint, seal
 from .runtime import launch
 from .snapshot_store import SnapshotStore
 from .startup import load, MAX_CONFIG
+from .credential_vault import seal_credentials, open_credentials, validate_password, MAX_ENVELOPE
 
 KEY_NAMES=('config','snapshot','horizon','telemetry','journal','primary','witness','epoch0','epoch1','issuer')
-FILES=('lock','config.json','credentials.json','horizon-anchor','history','containment','primary','witness','journal')
+FILES=('lock','config.json','horizon-anchor','history','containment','primary','witness','journal')
 
 
 def _posix():
@@ -82,8 +85,12 @@ def _components(root,keys,initialize=False):
     return store,backend,journal
 
 
-def initialize(root):
+def initialize(root,*,password=None,legacy=False):
     _posix()
+    if legacy:
+        if password is not None: raise ValueError('ambiguous credential mode')
+    else:
+        validate_password(password)
     root.mkdir(mode=0o700,parents=False,exist_ok=False)
     _write(root/'lock',b'')
     with locked(root):
@@ -97,9 +104,12 @@ def initialize(root):
         if backend.approve(Scope(ASSET,'contained'),300,approval_id='persistent-sample').status!='contained':
             raise RuntimeError('sample containment failed')
         # Write credentials last: a partially provisioned state is not admitted.
-        _write(root/'credentials.json',json.dumps(dict(keys={k:v.hex() for k,v in keys.items()},
-               tokens=tokens,digest=cp.digest.hex(),tag=cp.tag.hex())).encode('ascii'))
-    return dict(initialized=True,scope='persistent-loopback-sample',credentials_file=str(root/'credentials.json'))
+        plain=json.dumps(dict(keys={k:v.hex() for k,v in keys.items()},
+               tokens=tokens,digest=cp.digest.hex(),tag=cp.tag.hex())).encode('ascii')
+        name='credentials.json' if legacy else 'credentials.vault'
+        _write(root/name,plain if legacy else seal_credentials(plain,password))
+    return dict(initialized=True,scope='persistent-loopback-sample',credentials_file=str(root/name),
+                credential_mode='legacy-plaintext' if legacy else 'encrypted')
 
 
 def _hex(s):
@@ -108,10 +118,19 @@ def _hex(s):
     return bytes.fromhex(s)
 
 
-def existing(root):
+def existing(root,*,password=None,legacy=False):
     for name in FILES:
         _check(root/name)
-    raw=json.loads(_read(root/'credentials.json',8192))
+    name='credentials.json' if legacy else 'credentials.vault'
+    other=root/('credentials.vault' if legacy else 'credentials.json')
+    if os.path.lexists(other):
+        raise ValueError('credential mode mismatch or ambiguous state')
+    if legacy:
+        if password is not None: raise ValueError('ambiguous credential mode')
+        plain=_read(root/name,8192)
+    else:
+        plain=open_credentials(_read(root/name,MAX_ENVELOPE),password)
+    raw=json.loads(plain)
     if type(raw) is not dict or set(raw)!= {'keys','tokens','digest','tag'}:
         raise ValueError('invalid credential structure')
     if type(raw['keys']) is not dict or set(raw['keys'])!=set(KEY_NAMES):
@@ -134,9 +153,9 @@ def existing(root):
     return keys,tokens,cp,read_config,store,backend,journal
 
 
-def verify_state(root):
+def verify_state(root,**credentials):
     with locked(root):
-        _,_,_,_,store,backend,journal=existing(root)
+        _,_,_,_,store,backend,journal=existing(root,**credentials)
         restored=store.prepare(horizon(),allow_empty=False)
         cp=journal.verify()
         return dict(verified=True,records=len(journal.records()),checkpoint=cp[0],
@@ -144,9 +163,9 @@ def verify_state(root):
 
 
 @contextmanager
-def running(root):
+def running(root,**credentials):
     with locked(root):
-        keys,tokens,cp,read_config,store,backend,journal=existing(root)
+        keys,tokens,cp,read_config,store,backend,journal=existing(root,**credentials)
         verifier=ContextVerifier({'local-operator':ContextIssuer(keys['issuer'],frozenset({ASSET}),frozenset({'maintenance'}))},
                                  audience=INSTANCE,telemetry_keys=(keys['telemetry'],))
         def app(env,begin):
@@ -177,8 +196,8 @@ def running(root):
                 store.publish(runtime.horizon)
 
 
-def exercise(root):
-    with running(root) as (server,runtime,journal,tokens,issuer):
+def exercise(root,**credentials):
+    with running(root,**credentials) as (server,runtime,journal,tokens,issuer):
         thread=Thread(target=server.serve_forever,kwargs={'poll_interval':.02})
         thread.start()
         try:
@@ -204,18 +223,39 @@ def exercise(root):
     return dict(report,clean_shutdown=True)
 
 
+def _password(from_stdin,confirm):
+    if from_stdin:
+        raw=sys.stdin.buffer.readline(1026)
+        if not raw.endswith(b'\n'):
+            raise ValueError('bounded passphrase line required')
+        password=raw[:-1]
+    else:
+        with warnings.catch_warnings():
+            warnings.simplefilter('error',getpass.GetPassWarning)
+            password=getpass.getpass('Bastion passphrase: ').encode('utf-8')
+            if confirm and getpass.getpass('Confirm passphrase: ').encode('utf-8')!=password:
+                raise ValueError('passphrases differ')
+    validate_password(password)
+    return password
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description='Bastion persistent local sample (Linux; not production)')
     parser.add_argument('command',choices=('init','verify','exercise','serve'))
     parser.add_argument('state',type=Path)
+    modes=parser.add_mutually_exclusive_group()
+    modes.add_argument('--legacy-plaintext',action='store_true',help='explicit insecure V63 compatibility')
+    modes.add_argument('--passphrase-stdin',action='store_true',help='read one bounded secret line from a trusted pipe')
     args=parser.parse_args(argv)
     root=args.state.absolute()
     try:
-        if args.command=='init': result=initialize(root)
-        elif args.command=='verify': result=verify_state(root)
-        elif args.command=='exercise': result=exercise(root)
+        password=None if args.legacy_plaintext else _password(args.passphrase_stdin,args.command=='init')
+        credentials=dict(password=password,legacy=args.legacy_plaintext)
+        if args.command=='init': result=initialize(root,**credentials)
+        elif args.command=='verify': result=verify_state(root,**credentials)
+        elif args.command=='exercise': result=exercise(root,**credentials)
         else:
-            with running(root) as (server,runtime,journal,_,__):
+            with running(root,**credentials) as (server,runtime,journal,_,__):
                 print(json.dumps(dict(url='http://127.0.0.1:'+str(server.server_port)+'/',
                        restored=runtime.restored,records=len(journal.records()),
                        scope='persistent-loopback-sample')),flush=True)
@@ -223,7 +263,7 @@ def main(argv=None):
                 except KeyboardInterrupt: pass
             result=dict(clean_shutdown=True)
         print(json.dumps(result,sort_keys=True),flush=True)
-    except (OSError,ValueError,RuntimeError) as exc:
+    except (OSError,ValueError,RuntimeError,EOFError,getpass.GetPassWarning) as exc:
         # Never dump credentials or arbitrary state contents into logs.
         print('Bastion local state refused: '+type(exc).__name__,file=sys.stderr)
         return 2

@@ -18,7 +18,7 @@ class PersistentLocalTests(unittest.TestCase):
         self.root=Path(tmp.name)/'state'
 
     def command(self,action,check=True):
-        r=subprocess.run([sys.executable,'-W','error','-m','bastion.local_service',action,str(self.root)],
+        r=subprocess.run([sys.executable,'-W','error','-m','bastion.local_service',action,str(self.root),'--legacy-plaintext'],
                          capture_output=True,text=True,timeout=20)
         if check:
             self.assertEqual(r.returncode,0,r.stderr)
@@ -26,7 +26,7 @@ class PersistentLocalTests(unittest.TestCase):
         return r
 
     def start(self):
-        p=subprocess.Popen([sys.executable,'-W','error','-m','bastion.local_service','serve',str(self.root)],
+        p=subprocess.Popen([sys.executable,'-W','error','-m','bastion.local_service','serve',str(self.root),'--legacy-plaintext'],
                            stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         def cleanup():
             if p.poll() is None: p.kill()
