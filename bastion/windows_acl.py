@@ -33,7 +33,8 @@ if ($isDirectory) { [System.IO.Directory]::SetAccessControl($path,$acl) }
 else { [System.IO.File]::SetAccessControl($path,$acl) }
 """
 _CHECK = r"""
-$acl = Get-Acl -LiteralPath $path
+if ([System.IO.Directory]::Exists($path)) { $acl = [System.IO.Directory]::GetAccessControl($path) }
+else { $acl = [System.IO.File]::GetAccessControl($path) }
 $expected = @($owner.Value)
 if ($owner.Value -ne $system.Value) { $expected += $system.Value }
 if ($acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $owner.Value) { exit 3 }
@@ -52,7 +53,8 @@ foreach ($rule in $rules) {
 exit 0
 """
 _WIDEN = r"""
-$acl = Get-Acl -LiteralPath $path
+if ([System.IO.Directory]::Exists($path)) { $acl = [System.IO.Directory]::GetAccessControl($path) }
+else { $acl = [System.IO.File]::GetAccessControl($path) }
 $users = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-545')
 $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new(
     $users,[System.Security.AccessControl.FileSystemRights]::Read,$allow))
@@ -60,7 +62,8 @@ if ([System.IO.Directory]::Exists($path)) { [System.IO.Directory]::SetAccessCont
 else { [System.IO.File]::SetAccessControl($path,$acl) }
 """
 _INHERIT = r"""
-$acl = Get-Acl -LiteralPath $path
+if ([System.IO.Directory]::Exists($path)) { $acl = [System.IO.Directory]::GetAccessControl($path) }
+else { $acl = [System.IO.File]::GetAccessControl($path) }
 $acl.SetAccessRuleProtection($false,$false)
 if ([System.IO.Directory]::Exists($path)) { [System.IO.Directory]::SetAccessControl($path,$acl) }
 else { [System.IO.File]::SetAccessControl($path,$acl) }
@@ -80,6 +83,8 @@ def _run(path,script,*,target=None):
     powershell=Path(os.environ['SystemRoot'])/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
     encoded=base64.b64encode((_PREAMBLE+script).encode('utf-16-le')).decode('ascii')
     env=dict(os.environ,BASTION_ACL_PROBE_PATH=str(Path(path).absolute()))
+    # Do not inherit PowerShell 7 module search paths into Windows PowerShell 5.1.
+    env['PSModulePath']=str(powershell.parent/'Modules')
     if target is not None:
         env['BASTION_ACL_PROBE_TARGET']=str(Path(target).absolute())
     result=subprocess.run([str(powershell),'-NoProfile','-NonInteractive','-EncodedCommand',encoded],
