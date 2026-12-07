@@ -12,6 +12,7 @@ from .witness import WitnessedCheckpoint
 from .replay import ReplayStore
 from .containment import Scope
 from .demo import INSTANCE, ASSET
+from .external_checkpoint import EXTERNAL_KEY, ExternalCheckpoint, external_path
 
 ADMIN_KEYS=('admin-command','admin-audit','admin-primary','admin-witness')
 ADMIN_FILES=('admin-audit','admin-primary','admin-witness','admin-replay')
@@ -19,8 +20,11 @@ CAPACITY=4096
 STREAM='local-admin-v66'
 
 
-def components(root,keys,*,initialize=False):
+def components(root,keys,*,initialize=False,external_witness=None):
     from .local_service import _check
+    if (EXTERNAL_KEY in keys)!=(external_witness is not None):
+        raise ValueError('external checkpoint requirement mismatch')
+    path=external_path(root,external_witness,initialize=initialize) if external_witness is not None else None
     if initialize:
         fd=os.open(root/'admin-audit',os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
         os.close(fd)
@@ -33,12 +37,15 @@ def components(root,keys,*,initialize=False):
     p=CheckpointStore(root/'admin-primary',keys['admin-primary'],instance=INSTANCE,stream=STREAM,initialize=initialize)
     w=CheckpointStore(root/'admin-witness',keys['admin-witness'],instance=INSTANCE,stream=STREAM,initialize=initialize)
     checkpoint=WitnessedCheckpoint(p,w)
+    if path is not None:
+        ext=CheckpointStore(path,keys[EXTERNAL_KEY],instance=INSTANCE,stream=STREAM,initialize=initialize)
+        checkpoint=ExternalCheckpoint(checkpoint,ext)
     replay=ReplayStore(root/'admin-replay',audience=INSTANCE,capacity=CAPACITY,initialize=initialize)
     journal=AdminJournal(audit,checkpoint.read,checkpoint.advance)
     return journal,checkpoint,replay
 
 
-def administer(root,password,operation,actor,*,ttl=None,revision=None):
+def administer(root,password,operation,actor,*,ttl=None,revision=None,external_witness=None):
     from .local_service import locked, existing, horizon
     if actor not in ('allowed','contained'):
         raise ValueError('unknown local sample actor')
@@ -54,11 +61,11 @@ def administer(root,password,operation,actor,*,ttl=None,revision=None):
     else:
         raise ValueError('unknown administration operation')
     with locked(root):
-        keys,_,_,_,store,backend,_=existing(root,password=password)
+        keys,_,_,_,store,backend,_=existing(root,password=password,external_witness=external_witness)
         if not all(k in keys for k in ADMIN_KEYS):
             raise ValueError('administration not provisioned')
         store.prepare(horizon(),allow_empty=False)
-        journal,checkpoint,replay=components(root,keys)
+        journal,checkpoint,replay=components(root,keys,external_witness=external_witness)
         scope=Scope(ASSET,actor)
         if operation=='status':
             result=backend.check(scope)

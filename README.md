@@ -289,3 +289,7 @@ Admin-enabled encrypted sample states support explicit token status, renewal, re
 ## v0.68.0-alpha — witnessed token set binding
 
 Successful V68 token mutations bind the token set to authenticated administrative history. Stale vault restoration with different tokens is rejected when current history is retained. Binding is not retroactive, and coordinated rollback of all local stores remains outside the guarantee. 56 targeted tests passed. See [design and limitations](docs/token-binding-v68.md) and [evidence](evidence/v68-ci.txt).
+
+## v0.69.0-alpha — externally retained administrative checkpoint
+
+New encrypted states can require `--external-witness` outside the main state directory. Coordinated main-state rollback is rejected when the current external administrative checkpoint is retained. 65 targeted tests passed. No physical independence claimed. See [design and limitations](docs/external-checkpoint-v69.md) and [evidence](evidence/v69-ci.txt).

@@ -1,0 +1,23 @@
+Candidate: 6488d69b7465d9e4be81cea38c124c3bd0be7251
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47731637579
+Job: 146342123211
+Python 3.14.4; installed bastion-agent-defense 0.69.0a1; cryptography 46.0.4; cffi 2.1.1; pycparser 3.12.
+test_external_checkpoint.py: 9 tests in 16.142s, OK
+test_token_binding.py: 8 tests in 24.397s, OK
+test_local_tokens.py: 8 tests in 22.398s, OK
+test_local_admin.py: 10 tests in 10.611s, OK
+test_vault_maintenance.py: 9 tests in 18.317s, OK
+test_credential_vault.py: 10 tests in 7.510s, OK
+test_local_service.py: 8 tests in 2.297s, OK
+test_demo.py: 3 tests in 0.399s, OK
+65/65 targeted tests, 9 new + 56 existing, zero failures.
+The coordinated rollback including the external file is an explicit negative guarantee test.
+Tested changed blobs:
+55e8fbccd3b578c24f97489b3dab2dd7c0a60427 bastion/external_checkpoint.py
+521f59b58fc33b9d50b89a015fe5541c75dd9bcb bastion/local_admin.py
+ef19dfd17c78081d93e65a4a27a812402ca4434b bastion/local_service.py
+0bba5874b97fa5c52790c9180a0f7e414af83ca4 bastion/local_tokens.py
+014a32fa66fa147a821c1821222028ca9878f352 bastion/vault_maintenance.py
+9175df384f68e127f747a80bb8ff8d26ba4a7089 tests/test_external_checkpoint.py
+cf0705dce942b7501d463d4847246e2b9962ac8a pyproject.toml
+Job and run conclusion: success. One Action, no full regression or deployment.

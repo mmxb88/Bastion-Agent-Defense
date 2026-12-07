@@ -11,16 +11,16 @@ from .vault_maintenance import _stage, _matching, _sync_directory
 from .token_binding import commitment, verify_binding
 
 
-def token_operation(root,password,operation,actor):
+def token_operation(root,password,operation,actor,*,external_witness=None):
     from .local_service import locked, existing, _read, horizon, _validate_credentials
     if actor not in ('allowed','contained') or operation not in ('token-status','token-show','token-renew','token-revoke'):
         raise ValueError('invalid token operation')
     with locked(root):
-        keys,tokens,_,_,store,_,_=existing(root,password=password)
+        keys,tokens,_,_,store,_,_=existing(root,password=password,external_witness=external_witness)
         if not all(k in keys for k in ADMIN_KEYS):
             raise ValueError('administration not provisioned')
         store.prepare(horizon(),allow_empty=False)
-        journal,checkpoint,_=components(root,keys)
+        journal,checkpoint,_=components(root,keys,external_witness=external_witness)
         current=tokens[actor]
         if operation=='token-status':
             return dict(actor=actor,active=current is not None,audit_records=checkpoint.read()[0])
@@ -41,7 +41,7 @@ def token_operation(root,password,operation,actor):
             new=None
         raw['tokens'][actor]=new
         plain=json.dumps(raw,separators=(',',':')).encode('ascii')
-        _validate_credentials(root,plain,check_token_binding=False)
+        _validate_credentials(root,plain,check_token_binding=False,external_witness=external_witness)
         # Record intent before the vault can change. No secret appears in audit.
         cmd=SimpleNamespace(operation=operation+'-v68',scope=Scope(ASSET,actor))
         fingerprint=commitment(keys,raw['tokens'])

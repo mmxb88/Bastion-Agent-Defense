@@ -25,6 +25,7 @@ from .snapshot_store import SnapshotStore
 from .startup import load, MAX_CONFIG
 from .credential_vault import seal_credentials, open_credentials, validate_password, MAX_ENVELOPE
 from .local_admin import ADMIN_KEYS, ADMIN_FILES
+from .external_checkpoint import EXTERNAL_KEY, external_path
 
 KEY_NAMES=('config','snapshot','horizon','telemetry','journal','primary','witness','epoch0','epoch1','issuer')
 FILES=('lock','config.json','horizon-anchor','history','containment','primary','witness','journal')
@@ -86,16 +87,19 @@ def _components(root,keys,initialize=False):
     return store,backend,journal
 
 
-def initialize(root,*,password=None,legacy=False):
+def initialize(root,*,password=None,legacy=False,external_witness=None):
     _posix()
     if legacy:
         if password is not None: raise ValueError('ambiguous credential mode')
     else:
         validate_password(password)
+    if external_witness is not None:
+        if legacy: raise ValueError('encrypted external checkpoint required')
+        external_path(root,external_witness,initialize=True)
     root.mkdir(mode=0o700,parents=False,exist_ok=False)
     _write(root/'lock',b'')
     with locked(root):
-        keys={name:secrets.token_bytes(32) for name in KEY_NAMES+(() if legacy else ADMIN_KEYS)}
+        keys={name:secrets.token_bytes(32) for name in KEY_NAMES+(() if legacy else ADMIN_KEYS)+((EXTERNAL_KEY,) if external_witness is not None else ())}
         tokens={actor:secrets.token_hex(32) for actor in ('allowed','contained')}
         data=json.dumps(config(),separators=(',',':')).encode('ascii')
         cp=seal(data,keys['config'],instance=INSTANCE,purpose='config',generation=1)
@@ -104,7 +108,7 @@ def initialize(root,*,password=None,legacy=False):
         store.publish(horizon())
         if not legacy:
             from .local_admin import components
-            components(root,keys,initialize=True)
+            components(root,keys,initialize=True,external_witness=external_witness)
         if backend.approve(Scope(ASSET,'contained'),300,approval_id='persistent-sample').status!='contained':
             raise RuntimeError('sample containment failed')
         # Write credentials last: a partially provisioned state is not admitted.
@@ -113,7 +117,7 @@ def initialize(root,*,password=None,legacy=False):
         name='credentials.json' if legacy else 'credentials.vault'
         _write(root/name,plain if legacy else seal_credentials(plain,password))
     return dict(initialized=True,scope='persistent-loopback-sample',credentials_file=str(root/name),
-                credential_mode='legacy-plaintext' if legacy else 'encrypted')
+                credential_mode='legacy-plaintext' if legacy else 'encrypted',external_checkpoint=external_witness is not None)
 
 
 def _hex(s):
@@ -122,7 +126,7 @@ def _hex(s):
     return bytes.fromhex(s)
 
 
-def existing(root,*,password=None,legacy=False):
+def existing(root,*,password=None,legacy=False,external_witness=None):
     for name in FILES:
         _check(root/name)
     if os.path.lexists(root/'credentials.pending'):
@@ -136,18 +140,20 @@ def existing(root,*,password=None,legacy=False):
         plain=_read(root/name,8192)
     else:
         plain=open_credentials(_read(root/name,MAX_ENVELOPE),password)
-    return _validate_credentials(root,plain)
+    return _validate_credentials(root,plain,external_witness=external_witness)
 
 
-def _validate_credentials(root,plain,*,check_token_binding=True):
+def _validate_credentials(root,plain,*,check_token_binding=True,external_witness=None):
     for name in FILES:
         _check(root/name)
     raw=json.loads(plain)
     if type(raw) is not dict or set(raw)!= {'keys','tokens','digest','tag'}:
         raise ValueError('invalid credential structure')
-    if type(raw['keys']) is not dict or set(raw['keys']) not in (set(KEY_NAMES),set(KEY_NAMES+ADMIN_KEYS)):
+    if type(raw['keys']) is not dict or set(raw['keys']) not in (set(KEY_NAMES),set(KEY_NAMES+ADMIN_KEYS),set(KEY_NAMES+ADMIN_KEYS+(EXTERNAL_KEY,))):
         raise ValueError('invalid keys')
     keys={k:_hex(v) for k,v in raw['keys'].items()}
+    if (EXTERNAL_KEY in keys)!=(external_witness is not None):
+        raise ValueError('external checkpoint requirement mismatch')
     tokens=raw['tokens']
     if type(tokens) is not dict or set(tokens)!= {'allowed','contained'}:
         raise ValueError('invalid identities')
@@ -166,7 +172,7 @@ def _validate_credentials(root,plain,*,check_token_binding=True):
     store,backend,journal=_components(root,keys)
     if all(k in keys for k in ADMIN_KEYS):
         from .local_admin import components
-        admin_journal,admin_checkpoint,_=components(root,keys)
+        admin_journal,admin_checkpoint,_=components(root,keys,external_witness=external_witness)
         if check_token_binding:
             from .token_binding import verify_binding
             verify_binding(admin_journal,admin_checkpoint,keys,tokens)
@@ -265,6 +271,7 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description='Bastion persistent local sample (Linux; not production)')
     parser.add_argument('command',choices=('init','verify','exercise','serve','migrate','rekey','contain','release','status','token-status','token-show','token-renew','token-revoke'))
     parser.add_argument('state',type=Path)
+    parser.add_argument('--external-witness',type=Path,help='required external checkpoint for externally provisioned state')
     parser.add_argument('--actor',choices=('allowed','contained'))
     parser.add_argument('--ttl',type=int)
     parser.add_argument('--revision',type=int)
@@ -281,14 +288,14 @@ def main(argv=None):
                 raise ValueError('token display requires an interactive terminal')
             from .local_tokens import token_operation
             password=_password(args.passphrase_stdin,False)
-            result=token_operation(root,password,args.command,args.actor)
+            result=token_operation(root,password,args.command,args.actor,external_witness=args.external_witness)
             print(result if args.command=='token-show' else json.dumps(result,sort_keys=True),flush=True)
             return 0
         if args.command in ('contain','release','status'):
             if args.legacy_plaintext: raise ValueError('encrypted administration required')
             from .local_admin import administer
             password=_password(args.passphrase_stdin,False)
-            result=administer(root,password,args.command,args.actor or 'contained',ttl=args.ttl,revision=args.revision)
+            result=administer(root,password,args.command,args.actor or 'contained',ttl=args.ttl,revision=args.revision,external_witness=args.external_witness)
             print(json.dumps(result,sort_keys=True),flush=True)
             return 0 if result['status'] in ('contained','revoked','clear') else 3
         if any(v is not None for v in (args.actor,args.ttl,args.revision)):
@@ -298,15 +305,16 @@ def main(argv=None):
                 raise ValueError('maintenance requires encrypted target')
             from .vault_maintenance import migrate, rekey
             if args.command=='migrate':
+                if args.external_witness is not None: raise ValueError('migration cannot provision external checkpoint')
                 result=migrate(root,_password(args.passphrase_stdin,True,'New vault passphrase: '))
             else:
                 old=_password(args.passphrase_stdin,False,'Current vault passphrase: ')
                 new=_password(args.passphrase_stdin,True,'New vault passphrase: ')
-                result=rekey(root,old,new)
+                result=rekey(root,old,new,external_witness=args.external_witness)
             print(json.dumps(result,sort_keys=True),flush=True)
             return 0
         password=None if args.legacy_plaintext else _password(args.passphrase_stdin,args.command=='init')
-        credentials=dict(password=password,legacy=args.legacy_plaintext)
+        credentials=dict(password=password,legacy=args.legacy_plaintext,external_witness=args.external_witness)
         if args.command=='init': result=initialize(root,**credentials)
         elif args.command=='verify': result=verify_state(root,**credentials)
         elif args.command=='exercise': result=exercise(root,**credentials)
