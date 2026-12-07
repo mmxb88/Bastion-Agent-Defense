@@ -54,7 +54,7 @@ def main(argv=None):
     try:
         # A read-only staging directory contains the exact candidate and
         # dependencies; a separate data directory contains the fixture.
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        sys.path.insert(0, str(Path(__file__).resolve().parent / 'packages'))
         fixture(a.name, a.sid, a.data)
         return 0
     except Exception:
