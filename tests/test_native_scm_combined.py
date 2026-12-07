@@ -10,6 +10,7 @@ import time
 import unittest
 import uuid
 from test_native_scm_smoke import command
+from scm_interrupt_probe import interrupt
 
 
 @unittest.skipUnless(sys.platform == 'win32' and os.environ.get('GITHUB_ACTIONS') == 'true'
@@ -113,6 +114,18 @@ class CombinedScmTests(unittest.TestCase):
             command(sc, 'stop', observer)
             self.assertEqual(wait_for(1, observer), (1, 0, 0))
             print('COMBINED_INDEPENDENT_IDENTITY_DENIED=OK', flush=True)
+            command(sc, 'config', name, 'binPath=', image('service'))
+            command(sc, 'start', name)
+            self.assertEqual(wait_for(4), (4, 0, 0))
+            interrupt(sc, name, sys._base_executable)
+            stopped = wait_for(1)
+            self.assertNotEqual(stopped[1:], (0, 0), 'abrupt stop reported clean')
+            print('COMBINED_ABRUPT_STOP=OK', flush=True)
+            cycle('verify')
+            print('COMBINED_ANCHOR_3_AFTER_INTERRUPTION=OK', flush=True)
+            cycle('service')
+            cycle('verify4')
+            print('COMBINED_RESTART_ANCHOR_4=OK', flush=True)
         finally:
             def remove(subject):
                 current = query(subject)
