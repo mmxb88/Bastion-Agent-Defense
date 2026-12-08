@@ -14,13 +14,13 @@ def evaluate(count, group, *, depart=False, gap=False):
                     for i in range(count))
     if samples:
         result = engine.consume(MonitorReport('healthy',
-            (Changes('observed', appeared=samples),), 2))
+            (Changes('observed', appeared=samples, observed_at=now[0]),), 2))
     else:
         result = engine.consume(MonitorReport('healthy', (), 2))
     if depart:
         now[0] += 1
         result = engine.consume(MonitorReport('healthy',
-            (Changes('observed', disappeared=samples),), 3))
+            (Changes('observed', disappeared=samples, observed_at=now[0]),), 3))
     if gap:
         result = engine.consume(MonitorReport('sample_gap', (), 3))
     return result
