@@ -196,7 +196,9 @@ def verify_state(root,**credentials):
 
 
 @contextmanager
-def running(root,*,_health_key=None,**credentials):
+def running(root,*,_health_key=None,active=False,**credentials):
+    if type(active) is not bool or (active and (credentials.get('legacy',False) or _health_key is not None)):
+        raise ValueError('active profile requires encrypted state and exclusive admission path')
     with locked(root):
         keys,tokens,cp,read_config,store,backend,journal=existing(root,**credentials)
         verifier=ContextVerifier({'local-operator':ContextIssuer(keys['issuer'],frozenset({ASSET}),frozenset({'maintenance'}))},
@@ -210,6 +212,7 @@ def running(root,*,_health_key=None,**credentials):
                        queue_capacity=128,backup_interval=1,context_verifier=verifier,context_journal=journal,
                        context_capacity=128,context_retention=120)
         health=None
+        gate=monitor=None
         if _health_key is not None:
             from .runtime_health import runtime_health
             health=runtime_health(runtime,_health_key,instance=INSTANCE,
@@ -222,16 +225,30 @@ def running(root,*,_health_key=None,**credentials):
             for actor,token in tokens.items():
                 if token is not None and secrets.compare_digest(supplied,('Bearer '+token).encode('ascii')):
                     env['REMOTE_USER']=actor
-            return runtime.app(env,begin)
+            return (gate if gate is not None else runtime.app)(env,begin)
         normal=False
         try:
-            wait_for(lambda:runtime.health().backup.status=='healthy')
+            if active:
+                from .active_gate import ActiveGate
+                from .active_monitor import ActiveMonitor
+                gate=ActiveGate(runtime)
+                monitor=ActiveMonitor(gate,interval=0.25)
+                monitor.start()
+                wait_for(lambda:monitor.status=='healthy')
+            else:
+                wait_for(lambda:runtime.health().backup.status=='healthy')
             with make_server('127.0.0.1',0,identity,server_class=LocalServer,handler_class=Quiet) as server:
                 yield server,runtime,journal,tokens,keys['issuer']
             normal=True
         finally:
-            if not runtime.close(5):
-                raise RuntimeError('workers did not stop')
+            monitor_ok=True
+            try:
+                if monitor is not None:
+                    monitor_ok=monitor.close(5) and monitor.status=='stopped' and gate.stopped_without_observed_fault()
+            finally:
+                workers_ok=runtime.close(5)
+            if not workers_ok or not monitor_ok:
+                raise RuntimeError('active admission or worker shutdown uncertain; no final publication')
             if normal:
                 store.publish(runtime.horizon)
 
@@ -281,7 +298,7 @@ def _password(from_stdin,confirm,prompt='Bastion passphrase: '):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description='Bastion persistent local sample (Linux; not production)')
-    parser.add_argument('command',choices=('init','verify','exercise','serve','migrate','rekey','contain','release','status','token-status','token-show','token-renew','token-revoke','supervise'))
+    parser.add_argument('command',choices=('init','verify','exercise','serve','serve-active','migrate','rekey','contain','release','status','token-status','token-show','token-renew','token-revoke','supervise'))
     parser.add_argument('state',type=Path)
     parser.add_argument('--supervised',action='store_true',help='init only: provision signed supervisor profile')
     parser.add_argument('--external-witness',type=Path,help='required external checkpoint for externally provisioned state')
@@ -327,6 +344,8 @@ def main(argv=None):
                 result=rekey(root,old,new,external_witness=args.external_witness)
             print(json.dumps(result,sort_keys=True),flush=True)
             return 0
+        if args.command=='serve-active' and args.legacy_plaintext:
+            raise ValueError('active profile requires encrypted state')
         password=None if args.legacy_plaintext else _password(args.passphrase_stdin,args.command=='init')
         credentials=dict(password=password,legacy=args.legacy_plaintext,external_witness=args.external_witness)
         if args.command=='init': result=initialize(root,supervised=args.supervised,**credentials)
@@ -339,10 +358,11 @@ def main(argv=None):
         elif args.command=='verify': result=verify_state(root,**credentials)
         elif args.command=='exercise': result=exercise(root,**credentials)
         else:
-            with running(root,**credentials) as (server,runtime,journal,_,__):
+            with running(root,active=args.command=='serve-active',**credentials) as (server,runtime,journal,_,__):
                 print(json.dumps(dict(url='http://127.0.0.1:'+str(server.server_port)+'/',
                        restored=runtime.restored,records=len(journal.records()),
-                       scope='persistent-loopback-sample')),flush=True)
+                       scope='persistent-loopback-sample',
+                       **({'admission':'active'} if args.command=='serve-active' else {}))),flush=True)
                 try: server.serve_forever(poll_interval=.1)
                 except KeyboardInterrupt: pass
             result=dict(clean_shutdown=True)
