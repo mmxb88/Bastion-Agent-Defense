@@ -9,7 +9,7 @@ from bastion.correlation import Event as SecurityEvent
 from bastion.telemetry import Collector, Envelope, sign
 from bastion.process_monitor import ProcessMonitor
 from bastion.process_review import ProcessReview
-from bastion.windows_process_sensor import ProcessSample
+from bastion.windows_process_sensor import ProcessSample, inventory
 
 KEY = b'k' * 32
 
@@ -31,7 +31,7 @@ def wait_review(session, predicate):
         report=session.poll()
         if predicate(report):
             return report
-        if report.status not in ('starting','routine','review'):
+        if report.status not in ('starting','routine','review','urgent_review'):
             raise AssertionError('review failed: '+report.status)
         sleep(.01)
     raise AssertionError('review condition not reached')
@@ -84,6 +84,21 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.session.start()
 
+    def test_urgent_security_review_preserved(self):
+        monitor=ProcessMonitor(interval=.01,source=lambda:(ProcessSample(10,1,'a.exe'),))
+        session=ProcessReview('lab-host',{'sensor':Collector(KEY,
+            frozenset({'lab-host'}),frozenset({'decoy_access'}))},
+            audience='lab',monitor=monitor,wall_clock=lambda:100)
+        self.addCleanup(session.close)
+        session.start()
+        wait_review(session,lambda r:r.status=='routine')
+        e=message(kind='decoy_access')
+        self.assertEqual(session.ingest(e,sign(e,KEY)).tier,'urgent_review')
+        report=session.poll()
+        self.assertEqual((report.status,report.security_tier,report.process.status),
+                         ('urgent_review','urgent_review','routine'))
+        self.assertEqual(report.signals,())
+
     def test_clock_rollback_latches(self):
         self.now-=1
         self.assertEqual(self.session.poll().status,'review_unavailable')
@@ -94,7 +109,13 @@ class ReviewTests(unittest.TestCase):
 @unittest.skipUnless(sys.platform=='win32','native Windows required')
 class NativeReviewTests(unittest.TestCase):
     def test_actual_process_and_signed_event_cooccurrence(self):
-        monitor=ProcessMonitor(interval=.05)
+        selected={os.getpid()}
+        # Narrow the real native inventory to controlled fixture PIDs.
+        # No unrelated process can satisfy this integration assertion.
+        def source():
+            pids=frozenset(selected)
+            return tuple(p for p in inventory() if p.pid in pids)
+        monitor=ProcessMonitor(interval=.05,source=source)
         session=review_for(monitor,wall_clock=lambda:100)
         self.addCleanup(session.close)
         session.start()
@@ -103,6 +124,7 @@ class NativeReviewTests(unittest.TestCase):
                               stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL) as child:
             try:
+                selected.add(child.pid)
                 e=message()
                 self.assertEqual(session.ingest(e,sign(e,KEY)).status,'observed')
                 result=wait_review(session,lambda r:'cross_source_cooccurrence' in r.signals)
