@@ -1,0 +1,67 @@
+name: One-off V83 full portable regression
+on:
+  push:
+    branches: [candidate-v83-active-runtime]
+    paths:
+      - '.github/workflows/qualification-v83-portable.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Retrieve exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C source rev-parse HEAD:bastion/active_gate.py)" = '3c0c466cfc7b7cddc9034586b8fa4a1b08f708eb' || { echo 'Blob mismatch: bastion/active_gate.py'; exit 1; }
+          echo 'Verified: bastion/active_gate.py'
+          test "$(git -C source rev-parse HEAD:bastion/active_monitor.py)" = '8ca60d9c90b3bcc5ab790bf2fd18c3e5baff41cf' || { echo 'Blob mismatch: bastion/active_monitor.py'; exit 1; }
+          echo 'Verified: bastion/active_monitor.py'
+          test "$(git -C source rev-parse HEAD:bastion/durable.py)" = 'e78151e04aa0aa576e99ceaf6e0e93c986f7726f' || { echo 'Blob mismatch: bastion/durable.py'; exit 1; }
+          echo 'Verified: bastion/durable.py'
+          test "$(git -C source rev-parse HEAD:bastion/local_service.py)" = '80a42e911bf0f442c19f263ff0c399165ba1d8f8' || { echo 'Blob mismatch: bastion/local_service.py'; exit 1; }
+          echo 'Verified: bastion/local_service.py'
+          test "$(git -C source rev-parse HEAD:bastion/service_core.py)" = '9c80fd2789f70e0ae5c9a176beb874784b03bc76' || { echo 'Blob mismatch: bastion/service_core.py'; exit 1; }
+          echo 'Verified: bastion/service_core.py'
+          test "$(git -C source rev-parse HEAD:bastion/windows_remote_host.py)" = '0a75420b6d0faaacbe4665743e174c30dd650c6c' || { echo 'Blob mismatch: bastion/windows_remote_host.py'; exit 1; }
+          echo 'Verified: bastion/windows_remote_host.py'
+          test "$(git -C source rev-parse HEAD:bastion/windows_scm.py)" = '9a0fda98d0f648b47df05b5612c8f7bef9034755' || { echo 'Blob mismatch: bastion/windows_scm.py'; exit 1; }
+          echo 'Verified: bastion/windows_scm.py'
+          test "$(git -C source rev-parse HEAD:tests/scm_monitored_host.py)" = 'cd94f2b79cb073743aa78643e8ef3793a4893622' || { echo 'Blob mismatch: tests/scm_monitored_host.py'; exit 1; }
+          echo 'Verified: tests/scm_monitored_host.py'
+          test "$(git -C source rev-parse HEAD:tests/test_active_gate.py)" = '2cbf55a45ec3d5be3ab92197c3939bdd60c5124b' || { echo 'Blob mismatch: tests/test_active_gate.py'; exit 1; }
+          echo 'Verified: tests/test_active_gate.py'
+          test "$(git -C source rev-parse HEAD:tests/test_active_local.py)" = '2d23dc8817de63d882f304faf4b9932302d985c4' || { echo 'Blob mismatch: tests/test_active_local.py'; exit 1; }
+          echo 'Verified: tests/test_active_local.py'
+          test "$(git -C source rev-parse HEAD:tests/test_active_monitor.py)" = 'fd05d0f131a903b9f3146f42d4e44a22d9c12e18' || { echo 'Blob mismatch: tests/test_active_monitor.py'; exit 1; }
+          echo 'Verified: tests/test_active_monitor.py'
+          test "$(git -C source rev-parse HEAD:tests/test_durable.py)" = '675d3ccb10b07f5a583e886fa4b4ce8b545d23c2' || { echo 'Blob mismatch: tests/test_durable.py'; exit 1; }
+          echo 'Verified: tests/test_durable.py'
+          test "$(git -C source rev-parse HEAD:tests/test_monitored_core.py)" = 'f06416300588dabd08526a784ee019b22eff90e7' || { echo 'Blob mismatch: tests/test_monitored_core.py'; exit 1; }
+          echo 'Verified: tests/test_monitored_core.py'
+          test "$(git -C source rev-parse HEAD:tests/test_native_scm_monitored.py)" = 'fc5a897fb0a5830bb9c10e1ca4df9b1fe1796e95' || { echo 'Blob mismatch: tests/test_native_scm_monitored.py'; exit 1; }
+          echo 'Verified: tests/test_native_scm_monitored.py'
+      - name: Prepare native Tk and virtual display
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk xvfb xauth
+          /usr/bin/python3 -c "import tkinter; print('TK_VERSION', tkinter.TkVersion)"
+          xvfb-run -a /usr/bin/python3 -c "import tkinter as tk; root=tk.Tk(); root.update(); root.destroy(); print('TK_DISPLAY=OK')"
+      - name: Full unittest discovery on Linux
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/bastion-regression"
+          source "$RUNNER_TEMP/bastion-regression/bin/activate"
+          python -m pip install --disable-pip-version-check .
+          python -c "import platform,sys; assert sys.platform=='linux'; print('V83_PORTABLE_PLATFORM',sys.version,platform.platform())"
+          xvfb-run -a python -W error -m unittest discover -s tests -v
