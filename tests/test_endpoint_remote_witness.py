@@ -142,3 +142,73 @@ class RemoteEndpointJournalTests(unittest.TestCase):
         self.start()
         with self.assertRaises(AuditError):
             self.journal(witness_key=Ed25519PrivateKey.generate().public_key())
+
+
+    def test_lost_https_ack_after_remote_commit(self):
+        import socket
+        from unittest.mock import patch
+        from bastion.remote_witness_server import _Handler
+        self.start()
+        journal=self.journal()
+        _,primary,witness=self.open_local()
+        before=(self.local/'primary.db').read_bytes(),(self.local/'witness.db').read_bytes()
+        original=self.store.handle
+        original_reply=_Handler._reply
+        advances=[]
+        pending=threading.Event()
+
+        def handle(request,signature):
+            result=original(request,signature)
+            if request.old is not None:
+                advances.append(request.new)
+                pending.set()
+            return result
+
+        def disconnect(handler,status,body=b''):
+            if status==200 and pending.is_set():
+                pending.clear()
+                handler.close_connection=True
+                handler.connection.shutdown(socket.SHUT_RDWR)
+                return
+            return original_reply(handler,status,body)
+
+        with patch.object(self.store,'handle',side_effect=handle),patch.object(_Handler,'_reply',disconnect):
+            with self.assertRaises(AuditError):
+                journal.record(EndpointReport('degraded','urgent_review',triage='urgent_review'))
+            self.assertEqual(len(advances),1)
+            with self.assertRaises(AuditError):
+                journal.record(EndpointReport('degraded'))
+            self.assertEqual(len(advances),1)
+        self.assertEqual(self.peer().read(),advances[0])
+        self.assertEqual((primary.read(),witness.read()),(ZERO,ZERO))
+        self.assertEqual(((self.local/'primary.db').read_bytes(),
+                          (self.local/'witness.db').read_bytes()),before)
+        self.assertEqual(self.open_local()[0].verify(ZERO),advances[0])
+        with self.assertRaises(AuditError):
+            self.journal()
+        print('ENDPOINT_HTTPS_LOST_ACK=OK',flush=True)
+
+    def test_https_rejection_before_remote_commit(self):
+        from unittest.mock import patch
+        self.start()
+        journal=self.journal()
+        original=self.store.handle
+        _,primary,witness=self.open_local()
+        attempts=[]
+        def handle(request,signature):
+            if request.old is not None:
+                attempts.append(request.new)
+                raise OSError('fixture storage unavailable before advance')
+            return original(request,signature)
+        with patch.object(self.store,'handle',side_effect=handle):
+            with self.assertRaises(AuditError):
+                journal.record(EndpointReport('degraded'))
+            with self.assertRaises(AuditError):
+                journal.latest()
+        self.assertEqual(len(attempts),1)
+        self.assertEqual(self.peer().read(),ZERO)
+        self.assertEqual((primary.read(),witness.read()),(ZERO,ZERO))
+        self.assertEqual(self.open_local()[0].verify(ZERO),attempts[0])
+        with self.assertRaises(AuditError):
+            self.journal()
+        print('ENDPOINT_HTTPS_PRECOMMIT_REJECTION=OK',flush=True)
