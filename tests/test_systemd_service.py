@@ -60,7 +60,7 @@ class CredentialTests(unittest.TestCase):
         with self.assertRaises(ValueError): read_credential('relative')
         with self.assertRaises(OSError): read_credential(str(self.creds))
 
-    @unittest.skipIf(os.getuid()==0,'requires non-root runner')
+    @unittest.skipIf(sys.platform!='linux' or os.getuid()==0,'requires non-root runner')
     def test_real_adapter_process(self):
         self.write(PASSWORD)
         state=self.root/'state'
@@ -87,7 +87,7 @@ class CredentialTests(unittest.TestCase):
             try: p.communicate(timeout=20)
             except subprocess.TimeoutExpired: p.kill(); p.communicate(timeout=5)
 
-    @unittest.skipIf(os.getuid()==0,'requires non-root runner')
+    @unittest.skipIf(sys.platform!='linux' or os.getuid()==0,'requires non-root runner')
     def test_wrong_secret_no_child(self):
         self.write(b'synthetic-wrong-passphrase')
         state=self.root/'state'
