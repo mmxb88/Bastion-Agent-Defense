@@ -9,7 +9,7 @@ def main():
     if sys.platform!='win32' or len(sys.argv)!=4:
         return 2
     name,sid,expected=sys.argv[1:]
-    if not re.fullmatch(r'BastionScmLab[0-9a-f]{32}',name) or expected not in ('running','not_installed'):
+    if not re.fullmatch(r'BastionScmLab[0-9a-f]{32}',name) or expected not in ('running','not_installed','stopped_fault','not_installed_fault'):
         return 2
     here=Path(__file__).resolve().parent
     if not here.name.startswith('BastionScmLab-') or here.parent!=Path(os.environ['ProgramData']).resolve(strict=True):
@@ -27,9 +27,12 @@ def main():
         _require_service_identity(sid)
         status=root/'data'/'status'
         result=read_status(status)
-        if result.observed is None or result.visibility not in ('limited','healthy'):
+        fault=expected.endswith('_fault')
+        if result.observed is None or result.visibility not in (('degraded',) if fault else ('limited','healthy')):
             return False
-        if query_service().state!=expected:
+        if fault and (result.priority!='urgent_review' or result.evidence not in ('retained','unchanged') or not result.history or result.history[-1].priority!='urgent_review'):
+            return False
+        if query_service().state!=expected.removesuffix('_fault'):
             return False
         fields=presentation(observe(status))
         if fields['visibility']=='Unavailable':
@@ -44,7 +47,7 @@ def main():
         if not denied(status,0x40,flags=0x02000000):
             return False
         return all(denied(p,0x80000000) for p in (
-            root/'installation.json',root/'data'/'keys'/'endpoint.dpapi',
+            root/'installation.json',root/'code.manifest.json',root/'data'/'keys'/'endpoint.dpapi',
             root/'data'/'state'/'audit.db',root/'data'/'state'/'primary.db',
             root/'data'/'state'/'witness.db',root/'data'/'state'/'lock'))
     return run_scm(name,admit,lambda:True)
