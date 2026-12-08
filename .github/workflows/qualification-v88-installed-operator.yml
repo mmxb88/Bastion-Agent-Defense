@@ -1,0 +1,98 @@
+name: V88 offline preview package qualification
+on:
+  push:
+    branches: [candidate-v88-protected-applications]
+    paths:
+      - '.github/workflows/qualification-v88-installed-operator.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_install_plan.py) -ne '748fac3b4b4ad5cec348df01542c20c5ba7bdc6f') { throw 'blob mismatch bastion/windows_install_plan.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne 'de7e732d907c81b448bdd534dbc20dfe4d2509e5') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_status_access.py) -ne '54b6af1ff656885911b957df440304147e054d33') { throw 'blob mismatch bastion/windows_status_access.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '71fb6779ef9a29b88a1589440771fd7b4a01d3bd') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne 'c5d3de97b1a21047a21841e405118bc7dffbc810') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/endpoint_dashboard.py) -ne '07800412c3a09d8639e848e68c49672f4eb64f3a') { throw 'blob mismatch deploy/windows/endpoint_dashboard.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/build_preview.py) -ne 'dac44d8fa85ddd229083d3e3d9f15b056c0e7e2a') { throw 'blob mismatch deploy/windows/build_preview.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_installed_operator.py) -ne 'ee3243e54cd7cd42d637781fa4247cb3dea271d5') { throw 'blob mismatch tests/scm_installed_operator.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_status_operator_host.py) -ne '6d4188891553f8359186ba7656cf7807184a171f') { throw 'blob mismatch tests/scm_status_operator_host.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py) -ne 'cced3dce670c68281789fedcc2d1f389b4894b1b') { throw 'blob mismatch tests/test_native_endpoint_installer.py' }
+          if ((git -C source rev-parse HEAD:bastion/distribution_manifest.py) -ne 'd30bb56e1c0c0fb59fb942531e66ba10dc84c5a2') { throw 'blob mismatch bastion/distribution_manifest.py' }
+          if ((git -C source rev-parse HEAD:bastion/file_integrity_review.py) -ne '6f6ffb14ab5be0411711472a09f386b73b5626d1') { throw 'blob mismatch bastion/file_integrity_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne '60ccbe4ce0f48288155bc7ddc9f451f67d6ebdad') { throw 'blob mismatch bastion/endpoint_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '45dfff4de78ab0da645d1d9201bf7e9e28ac2034') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py) -ne '5b5bc96f050e67dde89a1189cf8bf634c353631a') { throw 'blob mismatch bastion/windows_endpoint_profile.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_host_tcp_review.py) -ne '442986ff22f7fa7d6f9ec2ccd50d1a07fb22b34c') { throw 'blob mismatch bastion/windows_host_tcp_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py) -ne 'e859d3d8d8f31dca27b0a87a518f1e98da24cd81') { throw 'blob mismatch bastion/windows_endpoint_observer.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_gui.py) -ne 'ea4fc1a1a26a65879282fc8b7d491d9e50ef8fde') { throw 'blob mismatch bastion/windows_endpoint_gui.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_journal.py) -ne 'a367def146614371e998887d918c163143329820') { throw 'blob mismatch bastion/endpoint_journal.py' }
+          if ((git -C source rev-parse HEAD:bastion/audit.py) -ne '2481a9672dcdd0a54a81cff814a4d9ea25ad95db') { throw 'blob mismatch bastion/audit.py' }
+          if ((git -C source rev-parse HEAD:bastion/durable.py) -ne 'd0f088c0dd807bcf81c581d8e8ff2381f2f2cebe') { throw 'blob mismatch bastion/durable.py' }
+          if ((git -C source rev-parse HEAD:bastion/persistence_review.py) -ne '13e29474f96091f708a788244a204ec9f4350d04') { throw 'blob mismatch bastion/persistence_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_persistence_review.py) -ne '040f61c9746ac6d9755fddbe30a65416d4491f65') { throw 'blob mismatch bastion/windows_persistence_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_review.py) -ne 'd824e8e7d542d1e1518eba41a462b3cb6ac1f008') { throw 'blob mismatch bastion/windows_service_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_task_review.py) -ne '06083394a193219ea971681864ea677aa113fff8') { throw 'blob mismatch bastion/windows_task_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_state.py) -ne 'e8128541ec1b9aead90564b3943153991bdd5f27') { throw 'blob mismatch bastion/windows_endpoint_state.py' }
+          if ((git -C source rev-parse HEAD:bastion/persistence_baseline.py) -ne '5d45310705e2745625151772e1995ab26ba7dc6d') { throw 'blob mismatch bastion/persistence_baseline.py' }
+          if ((git -C source rev-parse HEAD:bastion/anchored_persistence.py) -ne '904aa8aae41d49a2c549f303f57b0202c4d52632') { throw 'blob mismatch bastion/anchored_persistence.py' }
+          if ((git -C source rev-parse HEAD:bastion/alert_categories.py) -ne '35a9abd5e3d339b597168a532f1add0ec4efa1a4') { throw 'blob mismatch bastion/alert_categories.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_install_plan.py) -ne 'e30f3f3d0a953fe504b811015839b5c1324df1cd') { throw 'blob mismatch tests/test_windows_install_plan.py' }
+          if ((git -C source rev-parse HEAD:bastion/protected_file_policy.py) -ne 'cb84681a2cda1b90ff678c28bb3b4b63e68a3cfc') { throw 'blob mismatch bastion/protected_file_policy.py' }
+          if ((git -C source rev-parse HEAD:bastion/protected_file_review.py) -ne '5e7aaef8fc5f544ccfe091a4f1133d28176f0cc7') { throw 'blob mismatch bastion/protected_file_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_protected_file_policy.py) -ne '49b7a5afd57a97cb1d58d4100b52d63c50123d00') { throw 'blob mismatch tests/test_protected_file_policy.py' }
+      - name: Build two identical archives from same staged bytes
+        working-directory: source
+        run: |
+          $stage = "$env:RUNNER_TEMP\bastion-v88-packages"
+          python -B -m pip install --disable-pip-version-check --no-compile --target "$stage" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $out = "$env:RUNNER_TEMP\bastion-preview"
+          New-Item -ItemType Directory -Path $out | Out-Null
+          $zip = "$out\Bastion-V88-Windows-preview.zip"
+          $other = "$env:RUNNER_TEMP\Bastion-repeat.zip"
+          python -B deploy/windows/build_preview.py --stage "$stage" --output "$zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B deploy/windows/build_preview.py --stage "$stage" --output "$other"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          if ($hash -ne (Get-FileHash -Algorithm SHA256 $other).Hash.ToLowerInvariant()) { throw 'archive reproducibility mismatch' }
+          "$hash  Bastion-V88-Windows-preview.zip" | Set-Content -Encoding ascii "$out\SHA256SUMS.txt"
+          Write-Host "ENDPOINT_PREVIEW_IDENTICAL_INPUT_ZIP=OK $hash"
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\bastion-extracted"
+      - name: Qualify the extracted candidate on native SCM
+        working-directory: source
+        env:
+          BASTION_ENDPOINT_INSTALL_LAB: '1'
+          BASTION_INSTALL_OPERATOR_LAB: '1'
+          BASTION_INSTALL_INTEGRITY_LAB: '1'
+          BASTION_INSTALL_PROTECTED_LAB: '1'
+        run: |
+          $env:BASTION_INSTALL_PREVIEW = "$env:RUNNER_TEMP\bastion-extracted"
+          $env:BASTION_SCM_STAGE = "$env:RUNNER_TEMP\bastion-v88-packages"
+          $env:PYTHONPATH = "$PWD\tests;$env:BASTION_SCM_STAGE"
+          Set-Location $env:RUNNER_TEMP
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_native_endpoint_installer.NativeEndpointInstallerTests'); assert not loader.errors and s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain qualified preview archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Bastion-V88-Windows-preview
+          path: ${{ runner.temp }}/bastion-preview/
+          if-no-files-found: error
+          retention-days: 7
