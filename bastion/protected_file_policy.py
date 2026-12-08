@@ -30,8 +30,10 @@ def decode_policy(raw,pin,*,policy_check=None):
             or sha256(raw).hexdigest()!=pin):
         raise ValueError('protected policy pin refused')
     data=json.loads(raw.decode('utf-8'),object_pairs_hook=_unique)
-    if (type(data) is not dict or set(data)!={'schema','root','files'}
-            or type(data['schema']) is not int or data['schema']!=1
+    if (type(data) is not dict or type(data.get('schema')) is not int
+            or data['schema'] not in (1,2)
+            or set(data)!=({'schema','root','files'} if data['schema']==1 else
+                           {'schema','root','files','critical_files'})
             or type(data['root']) is not str or not 1<=len(data['root'])<=1024
             or any(ord(c)<32 for c in data['root'])
             or type(data['files']) is not dict or not 1<=len(data['files'])<=_MAX_FILES):
@@ -44,7 +46,11 @@ def decode_policy(raw,pin,*,policy_check=None):
         if not re.fullmatch(r'[A-Za-z]:',win.drive):
             raise ValueError('local drive required')
     # Monitor validates path grammar, digest format, collisions and root shape.
-    return ProtectedFileMonitor(root,data['files'],policy_check=policy_check)
+    critical=data.get('critical_files',[])
+    if type(critical) is not list or (data['schema']==2 and not critical):
+        raise ValueError('explicit critical files required in schema 2')
+    return ProtectedFileMonitor(root,data['files'],policy_check=policy_check,
+                                critical_files=critical)
 
 
 def _read_pinned_bytes(path,pin):
