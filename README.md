@@ -2,9 +2,9 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## V0.87 — Windows endpoint defense preview (candidate)
+## V0.87 — Windows endpoint defense source preview
 
-Bastion combines local defensive enforcement, behavior observation and tamper-evident security evidence. The V0.87 candidate extends the qualified V0.85 source milestone with an installable Windows service, a dedicated low-privilege identity, persistent configuration references and an operator dashboard.
+Bastion combines local defensive enforcement, behavior observation and tamper-evident security evidence. V0.87 extends the qualified V0.85 source milestone with an installable Windows service, a dedicated low-privilege identity, persistent configuration references and an operator dashboard.
 
 | Capability | Scope |
 | --- | --- |
@@ -15,11 +15,11 @@ Bastion combines local defensive enforcement, behavior observation and tamper-ev
 | Operator interface | Read-only status, individual sensor states and recent alert categories |
 | Scoped enforcement | Existing admitted application, owned worker and managed connector only |
 
-**Qualification status:** Linux regression passed (1,094 of 1,189 discovered; 95 conditional skips). Native Windows installation and restart qualification passed separately. Full Windows regression is pending; V0.87 is not yet published. The standalone selected-file integrity module is not yet a permanent endpoint sensor.
+**Qualification status:** Linux regression passed (1,094 of 1,189 discovered; 95 conditional skips). Native Windows installation and restart qualification passed separately. Windows regression passed (1,080 of 1,189 discovered; 109 conditional skips). The final package version 0.87.0a1 passed native installation separately. The standalone selected-file integrity module is not yet a permanent endpoint sensor.
 
 [Qualification and limitations](docs/v87-release-gate.md) · [V0.85 baseline](docs/v85-release-gate.md) · [Security reporting](SECURITY.md)
 
-**Evaluation only:** Bastion is not a replacement for EDR, antivirus, patching or MFA. It does not establish attacker identity, guarantee host-wide protection, or claim validated effectiveness against real malware or ARTEX. The current Windows artifact is unsigned.
+**Evaluation only:** Bastion is not a replacement for EDR, antivirus, patching or MFA. It does not establish attacker identity, guarantee host-wide protection, or claim validated effectiveness against real malware or ARTEX. The current Windows artifact is unsigned. [Qualified Windows ZIP (temporary CI artifact)](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48149968288/artifacts/16209918848).
 
 ## v0.2.0-alpha
 
