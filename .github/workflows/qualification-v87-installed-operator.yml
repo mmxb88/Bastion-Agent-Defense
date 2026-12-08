@@ -24,30 +24,34 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_install_plan.py) -ne '72d02ab0bb44bc16028dd82207372ba4f40980ad') { throw 'blob mismatch bastion/windows_install_plan.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne '439350e60b1d94581bd71b91a901aae262cc10ee') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne '478638faf9627b048c99c82b14eb53770a3c03d1') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_status_access.py) -ne '54b6af1ff656885911b957df440304147e054d33') { throw 'blob mismatch bastion/windows_status_access.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '5a7f04162b8fa39a578ad971822b9d207297f048') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '71fb6779ef9a29b88a1589440771fd7b4a01d3bd') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
           if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne '05ed4463f14287bbb252c8df67b56e297f58fbb3') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
           if ((git -C source rev-parse HEAD:deploy/windows/endpoint_dashboard.py) -ne '07800412c3a09d8639e848e68c49672f4eb64f3a') { throw 'blob mismatch deploy/windows/endpoint_dashboard.py' }
           if ((git -C source rev-parse HEAD:deploy/windows/build_preview.py) -ne '26a28f0c6d155ed791190ce1188b30110bbaecf2') { throw 'blob mismatch deploy/windows/build_preview.py' }
-          if ((git -C source rev-parse HEAD:tests/scm_installed_operator.py) -ne '588b5ab1935ae135f72d94c3aa8b298fdfd2032a') { throw 'blob mismatch tests/scm_installed_operator.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_installed_operator.py) -ne 'd54d1f2c0618eddd70cc49f1f2ba41165f72ee04') { throw 'blob mismatch tests/scm_installed_operator.py' }
           if ((git -C source rev-parse HEAD:tests/scm_status_operator_host.py) -ne '6d4188891553f8359186ba7656cf7807184a171f') { throw 'blob mismatch tests/scm_status_operator_host.py' }
           if ((git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py) -ne '2644a1ba645999d49be3a86d77c8fe61e9b65337') { throw 'blob mismatch tests/test_native_endpoint_installer.py' }
           if ((git -C source rev-parse HEAD:bastion/distribution_manifest.py) -ne 'd30bb56e1c0c0fb59fb942531e66ba10dc84c5a2') { throw 'blob mismatch bastion/distribution_manifest.py' }
           if ((git -C source rev-parse HEAD:bastion/file_integrity_review.py) -ne '6f6ffb14ab5be0411711472a09f386b73b5626d1') { throw 'blob mismatch bastion/file_integrity_review.py' }
-          if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne 'ba3ca5460e77f4e50fdbdbb9ced7b54e9d1e8228') { throw 'blob mismatch bastion/endpoint_review.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '2761bc5efe9f352b53499339e65ef0566adb2091') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py) -ne '49221758fd784b9249d1b8c6871f4134d36bc4df') { throw 'blob mismatch bastion/windows_endpoint_profile.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne '023437dc616169abedaa33d0c8cfd2a72768e592') { throw 'blob mismatch bastion/endpoint_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '4dc486b8084c09bf3fb0e1e15f236e4f8a98ebd1') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py) -ne 'f33eb0e546cca4a1d31fe4d6851561d4c1ab9091') { throw 'blob mismatch bastion/windows_endpoint_profile.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_host_tcp_review.py) -ne '442986ff22f7fa7d6f9ec2ccd50d1a07fb22b34c') { throw 'blob mismatch bastion/windows_host_tcp_review.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py) -ne 'e612fdaa66cc9e9485bf69397de6793e6707309f') { throw 'blob mismatch bastion/windows_endpoint_observer.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_gui.py) -ne 'e8bb9d2e80949c15d85ad6b51063bf1dbf5ddff8') { throw 'blob mismatch bastion/windows_endpoint_gui.py' }
-          if ((git -C source rev-parse HEAD:bastion/endpoint_journal.py) -ne '584fdb441ca0213f937195b88087874014dfb777') { throw 'blob mismatch bastion/endpoint_journal.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py) -ne 'e859d3d8d8f31dca27b0a87a518f1e98da24cd81') { throw 'blob mismatch bastion/windows_endpoint_observer.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_gui.py) -ne 'ea4fc1a1a26a65879282fc8b7d491d9e50ef8fde') { throw 'blob mismatch bastion/windows_endpoint_gui.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_journal.py) -ne 'a367def146614371e998887d918c163143329820') { throw 'blob mismatch bastion/endpoint_journal.py' }
           if ((git -C source rev-parse HEAD:bastion/audit.py) -ne '2481a9672dcdd0a54a81cff814a4d9ea25ad95db') { throw 'blob mismatch bastion/audit.py' }
           if ((git -C source rev-parse HEAD:bastion/durable.py) -ne 'd0f088c0dd807bcf81c581d8e8ff2381f2f2cebe') { throw 'blob mismatch bastion/durable.py' }
-          if ((git -C source rev-parse HEAD:bastion/persistence_review.py) -ne '855247b9d123e21eeaf9c1844467e43842c16811') { throw 'blob mismatch bastion/persistence_review.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_persistence_review.py) -ne '70b361ad00093b0d8e564de117eeeb302c6c7b29') { throw 'blob mismatch bastion/windows_persistence_review.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_service_review.py) -ne 'f76a4722931aef0892543f2155c601ad6b4c4ce1') { throw 'blob mismatch bastion/windows_service_review.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_task_review.py) -ne '46e5edad29e542dc6f8f405daa85460166165780') { throw 'blob mismatch bastion/windows_task_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/persistence_review.py) -ne '13e29474f96091f708a788244a204ec9f4350d04') { throw 'blob mismatch bastion/persistence_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_persistence_review.py) -ne '040f61c9746ac6d9755fddbe30a65416d4491f65') { throw 'blob mismatch bastion/windows_persistence_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_review.py) -ne '240a5840e51cbe699abac03a27749a0b60dfdc11') { throw 'blob mismatch bastion/windows_service_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_task_review.py) -ne '06083394a193219ea971681864ea677aa113fff8') { throw 'blob mismatch bastion/windows_task_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_state.py) -ne 'e56eab754f3c293ab45d2ec1624cdd11bb9264c8') { throw 'blob mismatch bastion/windows_endpoint_state.py' }
+          if ((git -C source rev-parse HEAD:bastion/persistence_baseline.py) -ne '5d45310705e2745625151772e1995ab26ba7dc6d') { throw 'blob mismatch bastion/persistence_baseline.py' }
+          if ((git -C source rev-parse HEAD:bastion/anchored_persistence.py) -ne '904aa8aae41d49a2c549f303f57b0202c4d52632') { throw 'blob mismatch bastion/anchored_persistence.py' }
+          if ((git -C source rev-parse HEAD:bastion/alert_categories.py) -ne '049f9a3e7cec1419e14824ead0a2020bd02e71ca') { throw 'blob mismatch bastion/alert_categories.py' }
       - name: Build two identical archives from same staged bytes
         working-directory: source
         run: |
