@@ -70,6 +70,20 @@ class ManagedTcp:
                 self._fault=True
                 return Result('unavailable')
 
+    def poll(self):
+        """Reconcile admission state without opening a socket."""
+        with self._lock:
+            if self._closed or self._fault:
+                return Result('unavailable')
+            try:
+                decision=self._backend.check(self._scope)
+                if decision.status in ('contained','clear'):
+                    return decision
+            except Exception:
+                pass
+            self._fault=True
+            return Result('unavailable')
+
     def connect(self):
         with self._lock:
             if self._closed or self._fault:
