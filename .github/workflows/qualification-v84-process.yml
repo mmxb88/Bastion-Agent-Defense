@@ -44,7 +44,7 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/process_tcp_association.py) -ne 'd8834b71277ce78eb7772b5cab016eda3c4d5bd1') { throw 'association source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_process_tcp_association.py) -ne '43fdf7e384e98da6a199042ff03679a9e23d8cdd') { throw 'association test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/tcp_behavior.py) -ne 'ff1494cd8e3c2e0a372ac5c6c3aba57cf6aaf14e') { throw 'TCP behavior source mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_tcp_behavior.py) -ne '1c0ab026e2f48d9d933a99b8d6cb9a0c5fde56fb') { throw 'TCP behavior test mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_tcp_behavior.py) -ne 'da307a58f0e5b0f222589f90301865f0f19c6aca') { throw 'TCP behavior test mismatch' }
       - name: Native TCP behavior and process review qualification
         working-directory: source
         run: |
