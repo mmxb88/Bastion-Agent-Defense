@@ -29,8 +29,8 @@ class ProcessApproval:
             raise ValueError('invalid process approval policy')
         if identity.pid in {0,4,os.getpid(),os.getppid(),*protected_pids}:
             raise ValueError('protected process')
-        self.scope=Scope(asset,f'process:{identity.pid}:{identity.created_100ns}')
-        self.audience='bastion-v85-'+secrets.token_hex(24)
+        self._scope=Scope(asset,f'process:{identity.pid}:{identity.created_100ns}')
+        self._audience='bastion-v85-'+secrets.token_hex(24)
         self._identity,self._source=identity,identity_source
         self._fault=False
         self._closed=False
@@ -53,6 +53,14 @@ class ProcessApproval:
                 return owner._backend.revoke(scope,revision=revision)
         self._admin=Admin(Backend(),credentials,audience=self.audience,
                           capacity=256,max_validity=30,clock=wall_clock)
+
+    @property
+    def scope(self):
+        return self._scope
+
+    @property
+    def audience(self):
+        return self._audience
 
     def _matches(self):
         if self._fault or self._closed:
