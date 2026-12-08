@@ -2,6 +2,8 @@
 import os
 import hashlib
 import tempfile
+import shutil
+import uuid
 from pathlib import Path
 import re
 import subprocess
@@ -66,7 +68,49 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                     self.fail('service admission refused')
                 time.sleep(.25)
             self.fail('service state deadline exceeded')
+        operator=None
+        operator_sid=None
+        operator_root=None
+        def operator_probe(expected):
+            image=subprocess.list2cmdline([sys._base_executable,'-I','-B',
+                str(operator_root/'scm_installed_operator.py'),operator,operator_sid,expected])
+            command(str(sc),'config',operator,'binPath=',image)
+            command(str(sc),'start',operator)
+            deadline=time.monotonic()+90
+            while time.monotonic()<deadline:
+                result=command(str(sc),'query',operator).stdout
+                state=int(re.search(r'(?m)^\s*STATE\s*:\s*(\d+)',result).group(1))
+                if state==4:
+                    break
+                if state==1:
+                    self.fail('installed operator admission refused')
+                time.sleep(.25)
+            else:
+                self.fail('installed operator admission deadline')
+            command(str(sc),'stop',operator)
+            deadline=time.monotonic()+90
+            while time.monotonic()<deadline:
+                result=command(str(sc),'query',operator).stdout
+                if re.search(r'(?m)^\s*STATE\s*:\s*1\b',result):
+                    self.assertRegex(result,r'(?m)^\s*WIN32_EXIT_CODE\s*:\s*0\b')
+                    return
+                time.sleep(.25)
+            self.fail('installed operator stop deadline')
         try:
+            if os.environ.get('BASTION_INSTALL_OPERATOR_LAB')=='1':
+                operator='BastionScmLab'+uuid.uuid4().hex
+                operator_sid=re.search(r'S-1-5-80-(?:\d+-){4}\d+',command(str(sc),'showsid',operator).stdout).group(0)
+                operator_root=Path(tempfile.mkdtemp(prefix='BastionScmLab-',dir=os.environ['ProgramData'])).resolve()
+                acl=str(system/'icacls.exe')
+                command(acl,str(operator_root),'/inheritance:r','/grant:r',
+                    '*S-1-5-32-544:(OI)(CI)F','*S-1-5-18:(OI)(CI)F')
+                for filename in ('scm_installed_operator.py','scm_status_operator_host.py'):
+                    shutil.copyfile(Path(__file__).with_name(filename),operator_root/filename)
+                image=subprocess.list2cmdline([sys._base_executable,'-I','-B',
+                    str(operator_root/'scm_installed_operator.py'),operator,operator_sid,'running'])
+                command(str(sc),'create',operator,'binPath=',image,'start=','demand',
+                    'type=','own','obj=','NT SERVICE\\'+operator)
+                command(acl,str(operator_root),'/grant:r','*'+operator_sid+':(OI)(CI)RX','/T')
             args=('install','--staged-packages',str(stage),'--manifest',str(manifest),
                   '--confirm-trusted-staging','--auto-start')
             invoke(*args,'--manifest-sha256','0'*64,expected=2)
@@ -85,17 +129,25 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             finally:
                 extra.unlink()
             print('ENDPOINT_INSTALL_TAMPER_REFUSED=OK',flush=True)
+            if operator is not None:
+                args+=('--status-reader-sid',operator_sid)
             invoke(*args,'--manifest-sha256',pin)
             wait_for(4)
             config=command(str(sc),'qc',name).stdout
             self.assertRegex(config,r'(?m)^\s*START_TYPE\s*:\s*2\b')
             self.assertIn('NT SERVICE\\'+name,config)
             print('ENDPOINT_INSTALL_NATIVE=OK',flush=True)
+            if operator is not None:
+                operator_probe('running')
+                print('ENDPOINT_INSTALLED_OPERATOR_READ_AND_DENIAL=OK',flush=True)
             command(str(sc),'stop',name)
             wait_for(1)
             command(str(sc),'start',name)
             wait_for(4)
             print('ENDPOINT_INSTALL_RESTART=OK',flush=True)
+            if operator is not None:
+                operator_probe('running')
+                print('ENDPOINT_INSTALLED_OPERATOR_RESTART=OK',flush=True)
             invoke('unregister')
             self.assertEqual(command(str(sc),'query',name,check=False).returncode,1060)
             self.assertEqual(descriptor(),original)
@@ -103,9 +155,15 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             self.assertTrue((root/'data').is_dir())
             self.assertTrue((root/'installation.json').is_file())
             print('ENDPOINT_UNREGISTER_ROOT_RETAINED=OK',flush=True)
+            if operator is not None:
+                operator_probe('not_installed')
+                print('ENDPOINT_INSTALLED_OPERATOR_HISTORICAL=OK',flush=True)
             if preview:
                 print('ENDPOINT_EXTRACTED_PREVIEW_QUALIFIED=OK',flush=True)
         finally:
+            if operator is not None:
+                command(str(sc),'stop',operator,check=False)
+                command(str(sc),'delete',operator,check=False)
             # Fixture cleanup only; preserve protected data and let the VM expire.
             if command(str(sc),'query',name,check=False).returncode==0:
                 command(str(sc),'config',name,'start=','disabled',check=False)
