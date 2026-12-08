@@ -1,4 +1,4 @@
-name: One-off V85 HTTPS transaction interruption qualification
+name: One-off V85 coordinated defensive integrity qualification
 on:
   push:
     branches: [candidate-v85-controlled-containment]
@@ -29,14 +29,14 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/containment.py) -ne 'a7beea3728a2d5611c520072905c8ef2f8a61711') { throw 'containment mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_process_identity.py) -ne '54d1218be8268cd6dc2b35b98848c51b9e9dd987') { throw 'identity mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_admin.py) -ne '6e89d2db081c9e6d7d9e2ccfee929061349b84c3') { throw 'admin test mismatch' }
-          if ((git -C source rev-parse HEAD:bastion/managed_tcp.py) -ne '92fb464819fec77746cf1ccf5b93b045c1722910') { throw 'managed TCP source mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_managed_tcp.py) -ne 'd3de7ae1385e3098e5c51d5c7b07c0e4475f98ec') { throw 'managed TCP fixture mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/managed_tcp.py) -ne '75ddc33aca8d0b4dccbc8abc78cb8dc0be0e14d2') { throw 'managed TCP source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_managed_tcp.py) -ne '11b18b0087f1fa39cd5d33486b8421ce0696a60c') { throw 'managed TCP fixture mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_owned_job.py) -ne '84996605b2f547a43699202f546b76cda280fc70') { throw 'owned job source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_windows_owned_job.py) -ne 'e670aec855ca3432c45f209bb9151a0b478b97c2') { throw 'owned job test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/controlled_job.py) -ne 'a551018e0c7400bb302190d25a4f677ff61fe49a') { throw 'controlled job source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_controlled_job.py) -ne '4e4440d8139e3dd8ce9606d9977934eb6ae18555') { throw 'controlled job test mismatch' }
-          if ((git -C source rev-parse HEAD:bastion/controlled_endpoint.py) -ne '1040a334fae0621d33baabd283a73d9292694b09') { throw 'endpoint source mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_controlled_endpoint.py) -ne 'd08f0358d203c388f1ffe0da3c97e534581584fb') { throw 'endpoint tests mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/controlled_endpoint.py) -ne '7e4c6e56e9dd3a995e126d53958771cea5100e3a') { throw 'endpoint source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_controlled_endpoint.py) -ne '426f222a158be1d0f356c55b7f9b009e553ad2c4') { throw 'endpoint tests mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_security_log.py) -ne '604002c3367c0347fc4938768abd130df837bb17') { throw 'security log source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_windows_security_log.py) -ne 'eafe5b85928c2bad1538173189c7f357620e0df8') { throw 'security log tests mismatch' }
           if ((git -C source rev-parse HEAD:bastion/authentication_review.py) -ne 'e58f525df2758c5d85ca85ce3ecad5ffee58ada9') { throw 'authentication review source mismatch' }
@@ -60,7 +60,7 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/remote_witness_server.py) -ne '4324bc69498a88a648d7940879d93f73d3f07c6a') { throw 'HTTPS dependency mismatch' }
           if ((git -C source rev-parse HEAD:bastion/remote_witness_protocol.py) -ne '667edda002ad38f5551ee56839fcc8743f0c2081') { throw 'HTTPS dependency mismatch' }
           if ((git -C source rev-parse HEAD:bastion/remote_witness_store.py) -ne '234d8c4d7266bcd71066092f08b668b3e28558a2') { throw 'HTTPS dependency mismatch' }
-      - name: HTTPS transaction interruption and native regression qualification
+      - name: Coordinated integrity and native regression qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V85_APPROVAL_PLATFORM',sys.version,platform.platform(),platform.machine())"
@@ -68,5 +68,5 @@ jobs:
           python -m pip install --disable-pip-version-check -r requirements-context-crypto.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint','test_windows_security_log','test_authentication_review','test_endpoint_review','test_process_review','test_defensive_lab','test_endpoint_journal','test_endpoint_journal_crash','test_endpoint_remote_witness']); assert s.countTestCases()==131; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==131 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint','test_windows_security_log','test_authentication_review','test_endpoint_review','test_process_review','test_defensive_lab','test_endpoint_journal','test_endpoint_journal_crash','test_endpoint_remote_witness']); assert s.countTestCases()==136; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==136 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
