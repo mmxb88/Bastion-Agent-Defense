@@ -19,6 +19,7 @@ from bastion.distribution_manifest import inventory,verify
 
 _INSTALLER_FILES=(
     'deploy/windows/install_endpoint.py','deploy/windows/endpoint_bootstrap.py',
+    'deploy/windows/endpoint_dashboard.py','bastion/windows_status_access.py',
     'bastion/__init__.py','bastion/windows_install_plan.py',
     'bastion/windows_acl.py','bastion/windows_storage.py',
     'bastion/distribution_manifest.py',
@@ -46,13 +47,16 @@ def build(stage,output):
         (tree/'packages.manifest.json').write_bytes(raw)
         (tree/'packages.manifest.sha256').write_text(pin+'\n',encoding='ascii')
         (tree/'INSTALL.txt').write_text(
-            'Bastion V0.86 experimental Windows source preview. Not a signed commercial installer.\n'
+            'Bastion V0.87 experimental Windows source preview. Not a signed commercial installer.\n'
             'Use only in an authorized isolated Windows lab. Verify the outer ZIP SHA-256\n'
             'against a trusted release channel before extracting. Use a trusted machine-wide\n'
             'Python 3.11+ compatible with the staged native dependencies.\n'
             'Run deploy/windows/install_endpoint.py install using the absolute packages path,\n'
             'the packages.manifest.json path, its independently pinned SHA-256 and explicit\n'
             '--confirm-trusted-staging. Use unregister to remove the service while retaining data.\n'
+            'Optional --status-reader-sid grants an explicitly selected account read-only status.\n'
+            'The reader can launch installed code/endpoint_dashboard.py using Python -I -B.\n'
+            'Unregister retains data, including the last report and its reader permissions.\n'
             'No system-wide network blocking or real-attack efficacy qualification.\n',
             encoding='ascii')
         # Fixed ordering, timestamps, mode and compression for identical inputs.
