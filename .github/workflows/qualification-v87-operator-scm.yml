@@ -1,0 +1,42 @@
+name: V87 native independent status operator
+on:
+  push:
+    branches: [candidate-v87-endpoint-dashboard]
+    paths:
+      - '.github/workflows/qualification-v87-operator-scm.yml'
+permissions:
+  contents: read
+jobs:
+  operator:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_status_access.py) -ne '54b6af1ff656885911b957df440304147e054d33') { throw 'blob mismatch bastion/windows_status_access.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '5362a81e1bc6e4b5589ca7bb5283fd966441ec74') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py) -ne '3114796efe46de8ae8309bcb565294130593ec0a') { throw 'blob mismatch bastion/windows_endpoint_observer.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_status_operator_host.py) -ne '6d4188891553f8359186ba7656cf7807184a171f') { throw 'blob mismatch tests/scm_status_operator_host.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_status_operator.py) -ne 'a0217320570e4e1336491cd93f67ee578ff46ed9') { throw 'blob mismatch tests/test_native_scm_status_operator.py' }
+      - name: Native two-identity status projection
+        working-directory: source
+        env:
+          BASTION_STATUS_OPERATOR_LAB: '1'
+        run: |
+          $env:BASTION_SCM_STAGE = "$env:RUNNER_TEMP\bastion-v87-packages"
+          python -B -m pip install --disable-pip-version-check --no-compile --target "$env:BASTION_SCM_STAGE" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests;$env:BASTION_SCM_STAGE"
+          Set-Location $env:RUNNER_TEMP
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_native_scm_status_operator.NativeStatusOperatorTests'); assert not loader.errors and s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
