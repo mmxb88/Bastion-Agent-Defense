@@ -2,16 +2,16 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## V0.90 — Resilient endpoint observation (candidate)
+## V0.90 — Resilient endpoint observation (qualified alpha preview)
 
 Bastion strengthens the reliability of local endpoint observation when sensors stop responding or return incomplete results. An independent process watchdog detects prolonged sampling gaps even without consumer polling. The operator dashboard rejects stale observations, file review stops admitting additional files after timing uncertainty, and confirmed integrity drift retains its alert priority.
 
 - Independent process watchdog, bounded shutdown and explicit startup failures.
 - Preserved accepted process observations and authenticated urgent alerts on visibility loss.
 - Intermediate protected-file timing checks and retained confirmed code-integrity findings.
-- 193 successful targeted test executions across Windows and Linux; Linux full regression passed (1,137 tests, 95 conditional skips). All three native Windows lifecycle scenarios passed on the identical archive. Full Windows regression is pending.
+- 193 successful targeted test executions across Windows and Linux; Linux full regression passed (1,137 tests, 95 conditional skips). All three native Windows lifecycle scenarios passed on the identical archive. Full Windows regression passed (1,123 tests, 109 conditional skips), zero failures or errors on both platforms.
 
-[Qualification evidence and limitations](docs/v90-release-gate.md). This candidate is not yet released. The watchdog cannot forcibly cancel blocked native I/O; no additional host-wide containment or demonstrated real-attack efficacy is claimed.
+[Qualification evidence and limitations](docs/v90-release-gate.md). [V0.90 distribution and checksums](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.90.0-alpha.1) are the designated permanent release location. The watchdog cannot forcibly cancel blocked native I/O; no additional host-wide containment or demonstrated real-attack efficacy is claimed.
 
 ## V0.89 — Critical configuration integrity (qualified alpha preview)
 
