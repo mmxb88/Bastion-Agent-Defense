@@ -1,0 +1,5 @@
+Integrated V86 initial regression: 09548301d53f09b7d6e42d53cda583b22a1ed411
+Run 48103839304
+Linux job 147610061212: 1072 discovered, 989 passed, 83 skipped, zero failures, 162.852s.
+Windows job 147610060372: 1072 discovered, 963 passed, 108 skipped, one failure, 1143.283s.
+Failure test_split_budget.SplitBudgetTests.test_global_ceiling_remains: 127 HTTP 403 and one HTTP 503 instead of 128 HTTP 403. No root cause established. Release blocked; original assertion retained. Targeted diagnostic records aggregate decision outcomes without relaxing security checks.
