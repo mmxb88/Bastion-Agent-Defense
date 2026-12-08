@@ -49,7 +49,9 @@ def main():
         return all(denied(p,0x80000000) for p in (
             root/'installation.json',root/'code.manifest.json',root/'data'/'keys'/'endpoint.dpapi',
             root/'data'/'state'/'audit.db',root/'data'/'state'/'primary.db',
-            root/'data'/'state'/'witness.db',root/'data'/'state'/'lock'))
+            root/'data'/'state'/'witness.db',root/'data'/'state'/'lock',
+            root/'data'/'state'/'persistence.json',root/'data'/'state'/'persistence-primary.db',
+            root/'data'/'state'/'persistence-witness.db'))
     return run_scm(name,admit,lambda:True)
 
 
