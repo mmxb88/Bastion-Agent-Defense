@@ -1,0 +1,134 @@
+"""Read-only integrity review of explicitly selected local application files.
+
+Expected digests must be supplied by a trusted administrator or release
+channel. No enrollment from current host contents, system-wide scan,
+remediation, or automatic reference update. Trusted parent directories
+are required; linked files are unsupported. Missing or changed files are
+review findings, not evidence of malicious intent.
+"""
+from dataclasses import dataclass
+from hashlib import sha256
+from math import isfinite
+from pathlib import Path,PurePosixPath
+import os
+import re
+import stat
+from threading import Lock
+from time import perf_counter
+from .distribution_manifest import _regular,_open_read,_signature
+
+_MAX_FILES=64
+_MAX_FILE=32*1024*1024
+_MAX_TOTAL=128*1024*1024
+
+
+@dataclass(frozen=True)
+class ProtectedFileReview:
+    status:str
+    matched:int=0
+    changed:int=0
+    missing:int=0
+    unavailable:int=0
+
+
+def _path(root,name):
+    if (type(name) is not str or not 1<=len(name)<=512
+            or any(not re.fullmatch(r'[A-Za-z0-9_.+ -]+',p)
+                   or p in ('.','..') or p.endswith((' ','.'))
+                   for p in name.split('/'))):
+        raise ValueError('invalid protected relative path')
+    parts=PurePosixPath(name).parts
+    target=root.joinpath(*parts)
+    return target
+
+
+def _digest(path):
+    st=_regular(path)
+    if st.st_size>_MAX_FILE:
+        raise ValueError('protected file exceeds size policy')
+    digest=sha256()
+    count=0
+    with _open_read(path) as (f,native):
+        if native is None:
+            opened=os.fstat(f.fileno())
+            if not stat.S_ISREG(opened.st_mode) or opened.st_nlink!=1 or _signature(opened)!=_signature(st):
+                raise ValueError('protected file identity uncertain')
+        elif native[3]!=st.st_size:
+            raise ValueError('protected file size uncertain')
+        while chunk:=f.read(65536):
+            count+=len(chunk)
+            if count>st.st_size:
+                raise ValueError('protected file grew during observation')
+            digest.update(chunk)
+        if native is None and _signature(os.fstat(f.fileno()))!=_signature(st):
+            raise ValueError('protected file changed during observation')
+        if count!=st.st_size or _signature(_regular(path))!=_signature(st):
+            raise ValueError('protected file changed during observation')
+    return digest.hexdigest(),count
+
+
+class ProtectedFileMonitor:
+    def __init__(self,root,expected,*,clock=perf_counter,max_duration=10):
+        root=Path(root)
+        if not root.is_absolute() or root.resolve(strict=True)!=root:
+            raise ValueError('absolute unaliased trusted root required')
+        _regular(root,True)
+        if (type(expected) is not dict or not 1<=len(expected)<=_MAX_FILES
+                or not callable(clock) or type(max_duration) not in (int,float)
+                or not isfinite(max_duration) or not .01<=max_duration<=60):
+            raise ValueError('invalid protected-file policy')
+        paths={}
+        seen=set()
+        for name,digest in expected.items():
+            path=_path(root,name)
+            if name.casefold() in seen or type(digest) is not str or not re.fullmatch(r'[0-9a-f]{64}',digest):
+                raise ValueError('invalid or duplicate protected-file pin')
+            seen.add(name.casefold())
+            paths[path]=digest
+        self._root,self._paths=root,paths
+        self._clock,self._duration=clock,max_duration
+        self._lock=Lock()
+        self._last=None
+
+    def poll(self):
+        with self._lock:
+            matched=changed=missing=unavailable=total=0
+            try:
+                start=self._clock()
+                if (type(start) not in (float,int) or not isfinite(start) or start<0
+                        or (self._last is not None and start<self._last)):
+                    raise ValueError('invalid observation clock')
+                _regular(self._root,True)
+                if self._root.resolve(strict=True)!=self._root:
+                    raise ValueError('root alias')
+                for path,expected in self._paths.items():
+                    try:
+                        for parent in reversed(path.relative_to(self._root).parts[:-1]):
+                            pass
+                        for parent in reversed(path.parents):
+                            if self._root in parent.parents:
+                                _regular(parent,True)
+                        try:
+                            st=_regular(path)
+                        except FileNotFoundError:
+                            missing+=1
+                            continue
+                        if total+st.st_size>_MAX_TOTAL:
+                            raise ValueError('total protected-file budget exceeded')
+                        actual,size=_digest(path)
+                        total+=size
+                        if actual==expected:
+                            matched+=1
+                        else:
+                            changed+=1
+                    except Exception:
+                        unavailable+=1
+                end=self._clock()
+                if (type(end) not in (int,float) or not isfinite(end)
+                        or not 0<=end-start<=self._duration):
+                    raise ValueError('observation timing uncertain')
+                self._last=end
+            except Exception:
+                return ProtectedFileReview('unavailable',unavailable=len(self._paths))
+            status='unavailable' if unavailable else 'review' if changed or missing else 'matched'
+            return ProtectedFileReview(status,matched,changed,missing,unavailable)
