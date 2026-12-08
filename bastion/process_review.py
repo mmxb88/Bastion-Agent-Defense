@@ -101,9 +101,24 @@ class ProcessReview:
             self._recent.append((now,envelope.event.kind,result.tier))
             return result
 
+    def _degraded_process(self,process=None):
+        # Preserve admitted alerts only while their observation clock is valid.
+        try:
+            self._now()
+        except Exception:
+            self._fault='clock_invalid'
+            return Review(self._fault,process)
+        kinds=tuple(sorted({kind for _,kind,_ in self._recent}))
+        tiers={tier for _,_,tier in self._recent}
+        tier=('urgent_review' if 'urgent_review' in tiers else
+              'review' if 'review' in tiers else 'routine')
+        return Review(self._fault,process,kinds,len(self._recent),(),tier)
+
     def poll(self):
         with self._lock:
             if self._fault:
+                if self._fault=='process_visibility_uncertain':
+                    return self._degraded_process()
                 return Review(self._fault)
             if self._closed:
                 return Review('stopped')
@@ -117,7 +132,7 @@ class ProcessReview:
                 return Review(self._fault)
             if process.status not in ('starting','routine','review'):
                 self._fault = 'process_visibility_uncertain'
-                return Review(self._fault,process)
+                return self._degraded_process(process)
             kinds = tuple(sorted({kind for _,kind,_ in self._recent}))
             tiers = {tier for _,_,tier in self._recent}
             security_tier = ('urgent_review' if 'urgent_review' in tiers else

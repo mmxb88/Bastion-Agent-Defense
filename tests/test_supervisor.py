@@ -1,4 +1,4 @@
-import select
+from pipe_fixture import readiness_line
 import socket
 import subprocess
 import sys
@@ -28,8 +28,7 @@ class SupervisorTests(unittest.TestCase):
             process.wait(timeout=5)
             process.stdout.close()
         self.addCleanup(cleanup)
-        self.assertTrue(select.select([process.stdout], [], [], 5)[0], 'child not ready')
-        return process, int(process.stdout.readline())
+        return process, int(readiness_line(process))
 
     def test_healthy_child(self):
         process, port = self.child()

@@ -1,0 +1,6 @@
+V85 automatic endpoint evidence qualification
+Commit c8403edda7b5474d0536d11e2c7862a8111fd8a4
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48000141961
+Job 147252992843
+114 passed, zero skips, 6.663s.
+Automatic retention, consecutive summary coalescing, fault transition, tamper latching, failed anchor advance and asset binding passed. Poll-driven retention only; no per-event durability or coordinated rollback resistance qualified.

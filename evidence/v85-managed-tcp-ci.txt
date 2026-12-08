@@ -1,0 +1,9 @@
+V85 managed TCP and process approval qualification
+Commit 40af1b5fe7656c99c304a8b15afabfe5a5b75f62
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47989876644
+Job 147219273037
+Windows Server 2025 AMD64 CPython 3.12.10; 8 pinned blobs verified.
+39 passed, zero skips, 1.386s.
+MANAGED_TCP_BLOCK_EXPIRY=OK
+MANAGED_TCP_SIGNED_RELEASE=OK
+Actual loopback sockets; expiration simulated with controlled clock. Direct sockets and existing connections unaffected. Connector admission only, not OS firewall enforcement.

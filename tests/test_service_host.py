@@ -9,7 +9,7 @@ from bastion.windows_scm import PendingStatus, START_PENDING, RUNNING, STOP_PEND
 class HostTests(unittest.TestCase):
     def test_separate_roots_and_provider_binding(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             state, secrets = root / 'state', root / 'secret'
             state.mkdir()
             secrets.mkdir()
@@ -20,7 +20,7 @@ class HostTests(unittest.TestCase):
 
     def test_invalid_roots_never_call_scm(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             nested = root / 'nested'
             nested.mkdir()
             with patch.object(host, 'run_core_scm') as scm:

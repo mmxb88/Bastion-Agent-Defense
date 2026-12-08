@@ -1,0 +1,6 @@
+V85 witnessed endpoint evidence qualification
+Commit 5a951c191b1a656442cd22ae7ad63be1e2d886e9
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48000391527
+Job 147253817691
+119 passed, zero skips, 6.387s.
+Coordinated audit and primary rollback rejected while witness retained newer head; all-three local rollback negative control reproduced; partial anchor commit rejected. Local witness only; independent remote administration not qualified.

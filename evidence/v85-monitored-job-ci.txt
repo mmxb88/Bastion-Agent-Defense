@@ -1,0 +1,11 @@
+V85 monitored native owned Job Object qualification
+Commit c4f8a35cf4bfc47a57a65feb7dc3c72defb5323e
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47992013527
+Job 147226268515
+Windows Server 2025 AMD64 CPython 3.12.10; exact candidate and 12 pinned blobs verified.
+50 passed, zero skips, 2.514s.
+NATIVE_JOB_MONITOR_JOIN=OK
+NATIVE_IDLE_JOB_EXPIRY=OK
+NATIVE_IDLE_JOB_ROLLBACK=OK
+Injected native release failure latches unavailable without retry.
+Scope: optional periodic reconciliation of fixed owned benign worker; no external process attachment, system-wide containment or real attack efficacy. Polling is not a hard real-time guarantee.

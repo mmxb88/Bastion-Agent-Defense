@@ -1,0 +1,6 @@
+V85 HTTPS endpoint evidence qualification
+Commit 509f9c4f8a2384884758cb5deed0881cbd82f9d2
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48001175382
+Job 147256382610
+129 passed, zero skips.
+Actual loopback TLS signed retention and reopen, all-local rollback refusal, outage latch, wrong hostname and wrong signing key tests passed. Independent physical host and production deployment not qualified.
