@@ -28,7 +28,7 @@ class CrashTests(unittest.TestCase):
                 deadline=time.monotonic()+5
                 while time.monotonic()<deadline:
                     data=(self.root/'child.log').read_bytes()
-                    if ('READY '+phase+'\n').encode() in data:
+                    if ('READY '+phase).encode() in data.splitlines():
                         self.assertIsNone(p.poll())
                         p.kill()
                         self.assertNotEqual(p.wait(timeout=5),0)
