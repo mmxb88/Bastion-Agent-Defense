@@ -71,6 +71,19 @@ class ActiveGate:
         """Permanently refuse subsequent requests; not a worker-drain barrier."""
         self._stopped.set()
 
+    def stopped_without_observed_fault(self):
+        """Check the latched admission state after the caller drains the listener.
+
+        Not a fresh probe or a guarantee that no unobserved fault occurred.
+        A still-running probe makes the stop uncertain.
+        """
+        if not self._stopped.is_set() or not self._lock.acquire(blocking=False):
+            return False
+        try:
+            return self._ready and self._fault is None
+        finally:
+            self._lock.release()
+
     def __call__(self, environ, start_response):
         # The health check is the admission linearization point. Work already
         # admitted may continue, even if a concurrent check later fails.
