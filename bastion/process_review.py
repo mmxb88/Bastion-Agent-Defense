@@ -30,12 +30,15 @@ class ProcessReview:
     """One trusted owner, one monitor, no automatic enforcement or network."""
     def __init__(self, asset, collectors, *, audience, monitor, window=30,
                  capacity=256, burst=20, parent_burst=10, churn=20,
-                 clock=monotonic, wall_clock=time):
+                 clock=None, wall_clock=time):
+        if type(monitor) is ProcessMonitor and clock is None:
+            clock = monitor.observation_clock
         if (not _identifier(asset) or not _identifier(audience)
                 or type(monitor) is not ProcessMonitor
                 or type(window) is not int or not 1 <= window <= 300
                 or type(capacity) is not int or not 1 <= capacity <= 4096
                 or not callable(clock) or not callable(wall_clock)
+                or clock is not monitor.observation_clock
                 or type(collectors) is not dict or not collectors
                 or any(type(c) is not Collector or c.assets != frozenset({asset})
                        for c in collectors.values())):
