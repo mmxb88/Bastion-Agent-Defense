@@ -100,3 +100,20 @@ class PersistentLocalTests(unittest.TestCase):
     def test_no_implicit_creation(self):
         self.assertEqual(self.command('serve',False).returncode,2)
         self.assertFalse(self.root.exists())
+
+    def test_cooperative_signal_during_request(self):
+        # Interrupt a partially received request, not a request handler or
+        # database transaction. The listener must finish and drain normally.
+        import socket
+        self.command('init')
+        p, info = self.start()
+        port = urlsplit(info['url']).port
+        with socket.create_connection(('127.0.0.1',port),timeout=3) as conn:
+            conn.sendall(b'GET / HTTP/1.0\r\n')
+            # Readiness is published only after the cooperative handler is installed.
+            p.send_signal(signal.SIGINT)
+            conn.sendall(b'\r\n')
+        out, err = p.communicate(timeout=15)
+        self.assertEqual(p.returncode,0,err)
+        self.assertTrue(json.loads(out)['clean_shutdown'])
+        self.assertTrue(self.command('verify')['verified'])
