@@ -34,6 +34,13 @@ class EndpointJournal:
         self._lock=Lock()
         self.latest()
 
+    @classmethod
+    def witnessed(cls,audit,primary,witness,*,asset):
+        """Require strict agreement of distinct, separately keyed local anchors."""
+        from .witness import WitnessedCheckpoint
+        coordinator=WitnessedCheckpoint(primary,witness)
+        return cls(audit,coordinator.read,coordinator.advance,asset=asset)
+
     @property
     def asset(self):
         return self._asset
