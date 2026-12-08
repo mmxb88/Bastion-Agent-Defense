@@ -1,0 +1,36 @@
+name: V87 endpoint dashboard native qualification
+on:
+  push:
+    branches: [candidate-v87-endpoint-dashboard]
+    paths:
+      - '.github/workflows/qualification-v87-dashboard.yml'
+permissions:
+  contents: read
+jobs:
+  dashboard:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py) -ne '3114796efe46de8ae8309bcb565294130593ec0a') { throw 'blob mismatch bastion/windows_endpoint_observer.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_gui.py) -ne 'cde295b4c2aae05ca431cb658fc1d0a204f610ee') { throw 'blob mismatch bastion/windows_endpoint_gui.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_observer.py) -ne 'f34eda317f1ac24ca3e6e33345044295ad775fe4') { throw 'blob mismatch tests/test_windows_endpoint_observer.py' }
+      - name: Native read-only SCM and Tk dashboard qualification
+        working-directory: source
+        run: |
+          python -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests;$PWD"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_windows_endpoint_observer'); assert not loader.errors and s.countTestCases()==9; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==9 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
