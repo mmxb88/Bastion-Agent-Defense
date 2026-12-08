@@ -9,6 +9,7 @@ journal integrity is checked by each observation. No telemetry listener.
 import os
 import sys
 from math import isfinite
+from dataclasses import replace
 from .endpoint_service import EndpointService
 from .telemetry import Collector
 from .windows_endpoint_profile import build_review
@@ -86,21 +87,36 @@ class PersistentEndpointService:
 
 
 def persistent_service(name,state,secret_root,sid,asset,report,*,
-                       process_interval=1,startup_timeout=30):
+                       process_interval=1,startup_timeout=30,history=False):
     """Run the pre-provisioned local-witness profile under SCM.
 
     Native TCP observation is scoped to this service process, not the host.
     The collector credential is reserved for a trusted future ingestion adapter.
     No key or event input is exposed by this entry point.
     """
+    if type(history) is not bool:
+        raise ValueError('invalid history policy')
+    journal_ref=[]
     def builder(journal,keys):
+        journal_ref.append(journal)
         collectors={'endpoint-local':Collector(keys.telemetry,frozenset({asset}),
                                                 frozenset({'decoy_access'}))}
         return build_review(asset,collectors,audience=name,expected_sid=sid,
                             pid=os.getpid(),journal=journal,
                             process_interval=process_interval)
+    def deliver(result):
+        if result.evidence=='unavailable':
+            return report(result)
+        try:
+            entries=journal_ref[0].recent()
+        except Exception:
+            # Never retain an apparently valid history when verification fails.
+            degraded=replace(result,visibility='degraded',evidence='unavailable')
+            report(degraded)
+            return False
+        return report(result,history=entries)
     return PersistentEndpointService(
-        lambda:open_state(state,secret_root,sid,name,asset),builder,report,
+        lambda:open_state(state,secret_root,sid,name,asset),builder,deliver if history else report,
         startup_timeout=startup_timeout)
 
 
