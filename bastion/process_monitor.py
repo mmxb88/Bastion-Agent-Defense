@@ -21,7 +21,7 @@ class MonitorReport:
 
 class ProcessMonitor:
     def __init__(self, *, interval=1, max_gap=10, capacity=MAX_PROCESSES,
-                 max_batches=32, max_pending=16384, source=None):
+                 max_batches=32, max_pending=16384, source=None, observation_clock=monotonic):
         if (type(interval) not in (int, float) or not isfinite(interval)
                 or not .01 <= interval <= 60
                 or type(max_gap) not in (int, float) or not isfinite(max_gap)
@@ -30,7 +30,8 @@ class ProcessMonitor:
                 or type(max_pending) is not int or not 1 <= max_pending <= 16384
                 or (source is not None and not callable(source))):
             raise ValueError('invalid monitoring policy')
-        self._tracker = ProcessChanges(capacity=capacity, max_gap=max_gap)
+        self._tracker = ProcessChanges(capacity=capacity, max_gap=max_gap, clock=observation_clock)
+        self._observation_clock = observation_clock
         self._source = source if source is not None else lambda: inventory(capacity=capacity)
         self._interval, self._gap = interval, max_gap
         self._max_batches, self._max_pending = max_batches, max_pending
@@ -38,6 +39,10 @@ class ProcessMonitor:
         self._lock, self._stop = Lock(), Event()
         self._thread = None
         self._status, self._last, self._samples = 'new', None, 0
+
+    @property
+    def observation_clock(self):
+        return self._observation_clock
 
     def _fail(self, reason):
         # Caller holds lock. Keep accepted batches but never imply completeness.
