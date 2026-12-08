@@ -35,6 +35,7 @@ def _path(root,name):
     if (type(name) is not str or not 1<=len(name)<=512
             or any(not re.fullmatch(r'[A-Za-z0-9_.+ -]+',p)
                    or p in ('.','..') or p.endswith((' ','.'))
+                   or re.fullmatch(r'(?i:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])',p.split('.')[0])
                    for p in name.split('/'))):
         raise ValueError('invalid protected relative path')
     parts=PurePosixPath(name).parts
@@ -42,9 +43,9 @@ def _path(root,name):
     return target
 
 
-def _digest(path):
+def _digest(path,remaining):
     st=_regular(path)
-    if st.st_size>_MAX_FILE:
+    if st.st_size>min(_MAX_FILE,remaining):
         raise ValueError('protected file exceeds size policy')
     digest=sha256()
     count=0
@@ -103,8 +104,6 @@ class ProtectedFileMonitor:
                     raise ValueError('root alias')
                 for path,expected in self._paths.items():
                     try:
-                        for parent in reversed(path.relative_to(self._root).parts[:-1]):
-                            pass
                         for parent in reversed(path.parents):
                             if self._root in parent.parents:
                                 _regular(parent,True)
@@ -115,7 +114,7 @@ class ProtectedFileMonitor:
                             continue
                         if total+st.st_size>_MAX_TOTAL:
                             raise ValueError('total protected-file budget exceeded')
-                        actual,size=_digest(path)
+                        actual,size=_digest(path,_MAX_TOTAL-total)
                         total+=size
                         if actual==expected:
                             matched+=1
