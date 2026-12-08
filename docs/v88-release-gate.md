@@ -1,6 +1,6 @@
 # V0.88 — candidate release gate
 
-Status: **Unreleased alpha candidate. Full regression and exact-archive native gate pending.**
+Status: **Unreleased alpha candidate. Linux and exact-archive native gates passed; Windows full regression pending.**
 
 ## Inputs and evidence
 
@@ -12,7 +12,7 @@ Status: **Unreleased alpha candidate. Full regression and exact-archive native g
 - [Exact package artifact](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48164021015/artifacts/16219621346): temporary artifact; inner ZIP `Bastion-V88-Windows-preview.zip`, 4,465,443 bytes, SHA-256 `a5276ee8100369b6a57ff75ecd71c4c3eb3875d306b26482f100cdc5f8fcaae5`; package manifest SHA-256 `23205b7a9e9f8f2853689c3274b75626bfcf622180d6b5e2c9413d2a6b7e51fa`. Two archives built from the same staged bytes matched. Outer GitHub artifact SHA-256 `eafe1239f3336fb1803aa9060bab939d8f540cb0b01d590702c1770bd839ce62` is distinct from the inner distribution digest. Independent dependency-resolution reproducibility is not established.
 - Distribution compatibility: the package build log records Windows Server 2025 and native `cffi-2.1.1-cp312-cp312-win_amd64`, `cryptography-46.0.4-cp311-abi3-win_amd64`, and `pycparser-3.12`. Treat the exact ZIP as a Windows x64 CPython 3.12 evaluation package; the project source's Python >=3.11 requirement is not a claim that this pre-staged native ZIP works on other Python versions.
 
-- [Linux recovery qualification](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48164757326): test-only cleanup change `a4c0d3af182c7cac702276faea7b192b6f46f12f`, workflow commit `22bf4199d3d20e585008bdb8eeef8819593d0c34`. Targeted 27-test GUI/runtime step passed; full Linux discovery is still in progress. No runtime or distribution source was changed.
+- [Linux recovery qualification](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48164757326): test-only cleanup change `a4c0d3af182c7cac702276faea7b192b6f46f12f`, workflow commit `22bf4199d3d20e585008bdb8eeef8819593d0c34`. Targeted 27/27 GUI/runtime tests passed in 11.093 s, followed by full Linux discovery: 1,209 tests, 1,114 passed, 95 conditional skips, zero failures/errors/expected failures, 167.109 s. The exact qualified test-only fixture blob `d0d952bf11a549ddefc322ff35c2686a0cc81575` was integrated into the clean branch. No runtime or distribution source was changed.
 
 ## Implemented scope
 
@@ -24,7 +24,7 @@ No automatic policy enrollment from current contents, reference normalization, r
 
 ## Publication tree check
 
-The original gate logged 538 tracked entries, including 118 under `bastion/`, 171 under `tests/`, and four under `deploy/windows/`. GitHub comparison of the exact gate commit against the preliminary clean branch before this update returned only three removed temporary workflows, the README change and this documentation addition; no runtime or packaging path changed. This is a GitHub comparison, not an independent per-file rehash of a downloaded checkout. The Linux test-only fix and final results still need incorporation before the final tree check.
+The original gate logged 538 tracked entries, including 118 under `bastion/`, 171 under `tests/`, and four under `deploy/windows/`. GitHub comparison of the exact gate commit against the preliminary clean branch before this update returned only three removed temporary workflows, the README change and this documentation addition; no runtime or packaging path changed. This is a GitHub comparison, not an independent per-file rehash of a downloaded checkout. The Linux test-only fix has been incorporated; final Windows results and tree verification remain pending.
 
 ## Remaining release gates
 
