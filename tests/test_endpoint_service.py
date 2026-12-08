@@ -1,5 +1,6 @@
 """Portable service lifecycle fixtures; not native SCM qualification."""
 import tempfile
+from time import perf_counter
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -19,7 +20,7 @@ KEY=b'a'*32
 
 def review_fixture(**kw):
     identity=ProcessIdentity(42,100)
-    monitor=ProcessMonitor(interval=.01,
+    monitor=ProcessMonitor(interval=.01,observation_clock=perf_counter,
         source=lambda:(ProcessSample(42,1,'fixture.exe'),))
     return EndpointReview('lab',{'sensor':Collector(KEY,frozenset({'lab'}),
         frozenset({'decoy_access'}))},audience='lab',monitor=monitor,
@@ -131,7 +132,11 @@ class EndpointServiceIntegrationTests(unittest.TestCase):
                 self.assertTrue(service.admit())
                 event=Envelope('sensor','lab','one',100,Event('lab','fixture','decoy_access'))
                 self.assertEqual(review.ingest(event,sign(event,KEY)).tier,'urgent_review')
-                self.assertTrue(service.inspect())
+                try:
+                    self.assertTrue(service.inspect())
+                except RuntimeError:
+                    last=reports[-1]
+                    self.fail(f'visibility={last.visibility}, evidence={last.evidence}, process={last.process.status}, tcp={last.tcp.status}')
                 self.assertEqual(reports[-1].evidence,'retained')
                 self.assertEqual(journal.latest().priority,'urgent_review')
                 self.assertTrue(service.shutdown())
@@ -155,7 +160,7 @@ class NativeEndpointServiceTests(unittest.TestCase):
                                    stream='endpoint',initialize=True)
             journal=EndpointJournal(audit,anchor.read,anchor.advance,asset='lab')
             identity=inspect_identity(os.getpid())
-            monitor=ProcessMonitor(interval=.1,source=lambda:tuple(
+            monitor=ProcessMonitor(interval=.1,observation_clock=perf_counter,source=lambda:tuple(
                 row for row in inventory() if row.pid==identity.pid))
             review=EndpointReview('lab',{'sensor':Collector(KEY,frozenset({'lab'}),
                 frozenset({'decoy_access'}))},audience='lab',monitor=monitor,
