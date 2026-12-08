@@ -2,7 +2,7 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## V0.88 — Protected application integrity (release candidate)
+## V0.88 — Protected application integrity (qualified alpha preview)
 
 Bastion extends its Windows endpoint observation service to monitor explicitly selected files belonging to external applications. An administrator supplies the approved policy and trusted SHA-256 reference digests independently of the current endpoint. The service compares observations against those references without automatically accepting changes.
 
@@ -14,7 +14,7 @@ Bastion extends its Windows endpoint observation service to monitor explicitly s
 | Operator visibility | Nine sensor states, recent alert categories and separate service status |
 | Bounded observation | Up to 64 files per policy, 32 MiB per file and 128 MiB reserved reads per cycle |
 
-**Candidate status:** the same Windows preview archive passed both native code-integrity and policy-integrity scenarios. Linux full regression passed after a test-fixture cleanup (1,114 passed, 95 conditional skips, zero failures or errors); Windows full regression also passed (1,100 passed, 109 conditional skips, zero failures or errors). Final release tree verification remains pending. V0.88 is not yet released. Use [V0.87](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.87.0-alpha.1) for the previous published preview.
+**Qualification status:** the same Windows preview archive passed both native code-integrity and policy-integrity scenarios. Linux full regression passed after a test-fixture cleanup (1,114 passed, 95 conditional skips, zero failures or errors); Windows full regression also passed (1,100 passed, 109 conditional skips, zero failures or errors). The clean release tree verification passed (536 entries). [V0.88 distribution and checksums](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.88.0-alpha.1) are available once permanent publication completes; [V0.87](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.87.0-alpha.1) remains the previous published preview.
 
 [Qualification record and limitations](docs/v88-release-gate.md)
 
