@@ -26,18 +26,20 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/audit.py) -ne '2481a9672dcdd0a54a81cff814a4d9ea25ad95db') { throw 'blob mismatch bastion/audit.py' }
           if ((git -C source rev-parse HEAD:bastion/endpoint_journal.py) -ne '584fdb441ca0213f937195b88087874014dfb777') { throw 'blob mismatch bastion/endpoint_journal.py' }
           if ((git -C source rev-parse HEAD:tests/test_endpoint_history.py) -ne 'e1bde2f7c2fc585a3d1abee67fc427f4bb1c113c') { throw 'blob mismatch tests/test_endpoint_history.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '5a7f04162b8fa39a578ad971822b9d207297f048') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py) -ne 'e612fdaa66cc9e9485bf69397de6793e6707309f') { throw 'blob mismatch bastion/windows_endpoint_observer.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_gui.py) -ne 'e8bb9d2e80949c15d85ad6b51063bf1dbf5ddff8') { throw 'blob mismatch bastion/windows_endpoint_gui.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '6e64fb88d27e356fe434ef69ca7dbafaaafe34e4') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne 'ef467b134938e4e484f0ea2b4361857ef714c15d') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '62c1748b004e4de07f43df1eab591c91664ffacf') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py) -ne 'c9fd0c06d5fdcb525aafc4ecc6bbfea9f0308abb') { throw 'blob mismatch bastion/windows_endpoint_observer.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_gui.py) -ne '1bd9c7a24b5cbd593ccc26d49b7d938c22861a02') { throw 'blob mismatch bastion/windows_endpoint_gui.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '2761bc5efe9f352b53499339e65ef0566adb2091') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne '439350e60b1d94581bd71b91a901aae262cc10ee') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_cli.py) -ne '96df289005a03e68bb1ce861d353a79117aaf10b') { throw 'blob mismatch tests/test_windows_endpoint_cli.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_history_projection.py) -ne '7ddce1bcc429f56e7475300c005a07fb5f0e1b73') { throw 'blob mismatch tests/test_windows_history_projection.py' }
+          if ((git -C source rev-parse HEAD:tests/test_sensor_projection.py) -ne 'e0fe29e689e530002408546794bf5e3a971db6ba') { throw 'blob mismatch tests/test_sensor_projection.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne 'ba3ca5460e77f4e50fdbdbb9ced7b54e9d1e8228') { throw 'blob mismatch bastion/endpoint_review.py' }
       - name: Verify history, native publication and graphical rendering
         working-directory: source
         run: |
           python -m pip install --disable-pip-version-check .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD;$PWD\tests"
-          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_audit','test_endpoint_journal','test_endpoint_history','test_windows_history_projection','test_windows_endpoint_observer','test_windows_status_access','test_windows_endpoint_cli','test_windows_endpoint_host']); assert not loader.errors and s.countTestCases()==71; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==71 and not r.skipped"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_audit','test_endpoint_journal','test_endpoint_history','test_windows_history_projection','test_windows_endpoint_observer','test_windows_status_access','test_windows_endpoint_cli','test_windows_endpoint_host','test_sensor_projection']); assert not loader.errors and s.countTestCases()==76; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==76 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
