@@ -25,7 +25,7 @@ jobs:
           if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_combined_fixture.py) -ne 'db35dac3f1aa253928c40c36ad7f5ebb2646ace1') { throw 'tests/scm_combined_fixture.py blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/scm_remote_host.py) -ne '7d87ac1db0904a76f2c94ba05b010dcb1588040c') { throw 'tests/scm_remote_host.py blob mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_native_scm_remote.py) -ne '1119dffc5860afa79db2a45ae004c3ddc90380f4') { throw 'tests/test_native_scm_remote.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_remote.py) -ne '75f4557ca65d6c99f6d700c49d7e6909f17a0b6c') { throw 'tests/test_native_scm_remote.py blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_native_scm_smoke.py) -ne '39d30196b545b7d6a8ebd760c05b1ab7ac9aa7a0') { throw 'tests/test_native_scm_smoke.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne 'a1f210814bfef3c4d6a6f6066f62334a54f29f73') { throw 'bastion/windows_scm.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/service_core.py) -ne '3244ceceb4679ea78b5118a0f2aaa2fffd6c3d84') { throw 'bastion/service_core.py blob mismatch' }
