@@ -1,0 +1,6 @@
+Local synthetic workload characterization
+20 unittest cases passed in 0.006s, zero skips, Python 3.13 Linux.
+Command: python -W error -m unittest discover -s tests -p 'test_process*.py' -v
+Local checkout subset: process_behavior, process_changes, process_monitor, windows_process_sensor; test_process_behavior, test_process_changes, test_process_calibration. Six preexisting blobs verified identical to repository; new calibration test blob 587028def825dc3d6771d63773a967798cef889d verified after publishing.
+SYNTHETIC_REVIEW_MATRIX routine=0/19 unusual=20/20 benign_busy=20/20
+Defaults: 20 appearances, 10 appearances per observed parent PID, 20 churn, 30-second receipt-time window. Matrix constructed to characterize threshold behavior, not estimate field performance. Legitimate high-volume activity also triggers review. No malicious process executions, no real-world precision/recall claim, no containment. Native integrated qualification remains 49/49 at 8581df2.
