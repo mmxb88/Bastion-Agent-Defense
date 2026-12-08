@@ -24,7 +24,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
           if ((git -C source rev-parse HEAD:bastion/endpoint_service.py) -ne '60c3fbeba28410af41211c51732261937425f442') { throw 'service source mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_endpoint_service.py) -ne '269d3de80de39d787159782d44c1803be3aebea3') { throw 'service tests mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_endpoint_service.py) -ne 'c44f3ba9ce5d8a8db14eb5feea2b735366c2b717') { throw 'service tests mismatch' }
       - name: Endpoint service lifecycle including native Windows sensors
         working-directory: source
         run: |
