@@ -33,7 +33,9 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/audit.py) -ne '79e8019e3f9b70fb3fe2f864627b332c37069646') { throw 'persistent state blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_state.py) -ne '6e5d2663c35e5228502cf9000efed188aef71ad9') { throw 'persistent state blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_state.py) -ne 'a185efeeb7b5077703642ad123a5a3c83c1ec7c7') { throw 'persistent state blob mismatch' }
-      - name: Endpoint lifecycle, DPAPI and persistent state qualification
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '5f7b9755cfcc0a7f516691614599508a541b040a') { throw 'persistent host blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_host.py) -ne 'c607bd77d850bcea83468ef1a3a9aa5b258c56c0') { throw 'persistent host blob mismatch' }
+      - name: Endpoint lifecycle, DPAPI, persistent state and host qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V86_PLATFORM',sys.version,platform.platform())"
@@ -41,5 +43,5 @@ jobs:
           python -m pip install --disable-pip-version-check -r requirements-context-crypto.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_endpoint_service','test_windows_endpoint_profile','test_windows_endpoint_keys','test_windows_endpoint_state']); print('DISCOVERED',s.countTestCases(),'LOADER_ERRORS',loader.errors); assert not loader.errors and s.countTestCases()==27; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==27 and not r.skipped"
+          python -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_endpoint_service','test_windows_endpoint_profile','test_windows_endpoint_keys','test_windows_endpoint_state','test_windows_endpoint_host']); print('DISCOVERED',s.countTestCases(),'LOADER_ERRORS',loader.errors); assert not loader.errors and s.countTestCases()==34; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==34 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
