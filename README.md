@@ -2,13 +2,15 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## Current milestone — V0.81 offline Windows service preview
+## Current milestone: V0.82 source preview
 
-Experimental defensive infrastructure for authenticated event collection, scoped containment, evidence retention and integrity verification. The Windows preview adds a dedicated-account Service Control Manager host for the persistent synthetic core, user-scoped DPAPI credentials, exclusive cooperative locking and verified shutdown/restart. It is an offline laboratory component, not an endpoint agent or a production installer.
+Bastion is a defensive laboratory for authenticated event collection, scoped containment and evidence integrity. V0.82 adds an optional configuration that requires a separate witness for the administrative audit checkpoint. The reference witness was exercised over loopback TLS; this is not a deployment across independent machines.
 
-**Qualification:** 720 Linux tests passed (37 native Windows tests skipped); the combined Windows Server 2025 SCM qualification passed with no skips. See [the qualification matrix](docs/v81-release-gate.md), [native evidence](evidence/v81-final-offline-ci.txt) and [Linux evidence](evidence/v81-portable-ci.txt).
+**Verified scope:** the Linux regression run completed 778 tests with 40 Windows-only skips. A dedicated-account Windows Server service was tested with authenticated TLS reads, a clean start/stop cycle and refusal when the witness was unreachable. These are laboratory results, not evidence of endpoint protection.
 
-**Limits:** no active application worker in the SCM host, continuous live product-sidecar monitoring, remote witness, Windows desktop qualification or demonstrated protection against ARTEX. The service assumes a trusted parent directory and cooperative writers; it is not a defense against privileged compromise. Do not deploy to production. V0.81 denotes a source milestone; package metadata remains `0.77.0a1`, with no new registry distribution.
+**Not qualified:** independent physical hosts, an internet-facing witness, Windows desktop installation and effectiveness against real attacks. There is no production installer. The source milestone does not change the package version or open commercial sales.
+
+[Scope and qualification evidence](docs/v82-release-gate.md) · [Previous V0.81 milestone](docs/v81-release-gate.md) · [Security reporting](SECURITY.md)
 
 ## v0.2.0-alpha
 
