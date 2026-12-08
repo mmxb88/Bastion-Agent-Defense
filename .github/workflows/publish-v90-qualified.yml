@@ -1,0 +1,85 @@
+name: Publish qualified V90 alpha archive
+on:
+  push:
+    branches: [candidate-v90-sensor-resilience]
+    paths:
+      - '.github/workflows/publish-v90-qualified.yml'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: bastion-v90-qualified-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: mmxb88/Bastion-Agent-Defense
+      TARGET: 96b01584bbdcb1a681b08c2f63648082f9ebb83a
+      TAG: v0.90.0-alpha.1
+      EXPECTED: 253fe67b9353e67c973d51ad36361179e4e9850bc284689c8831cedbe018f0b5
+      ZIP: Bastion-V90-Windows-preview.zip
+    steps:
+      - name: Verify all qualification receipts and exact main target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)" = "$TARGET"
+          for run in 48181401607 48181566382 48182044686 48173965156 48179545467 48179143614 48179383334 48179751540; do
+            test "$(gh api "repos/$REPO/actions/runs/$run" --jq .conclusion)" = success
+          done
+          test "$(gh api "repos/$REPO/actions/runs/48181401607" --jq .head_sha)" = 9e02315ebcfad2618a783e91aafa93e4dc496179
+          git init source
+          git -C source fetch --depth=1 "https://github.com/$REPO.git" efdf12e8f042dbb7fc4692516a8416907f147f5b "$TARGET"
+          git -C source diff --name-only efdf12e8f042dbb7fc4692516a8416907f147f5b "$TARGET" | sort > actual.txt
+          printf '%s\n' README.md docs/v90-release-gate.md | sort > expected.txt
+          cmp actual.txt expected.txt
+          test "$(gh api "repos/$REPO/actions/runs/48182044686" --jq .head_sha)" = cf878298591678314a91b461b7fe7633ca33ced9
+          test "$(gh api "repos/$REPO/actions/runs/48181566382" --jq .head_sha)" = cac668ec2404042891f05c6434baecf670917273
+          gh api "repos/$REPO/actions/artifacts/16227131171" | jq -e '.expired==false and .workflow_run.id==48181566382 and .digest=="sha256:4674a8e0d35da3e2a9abd8a78bd9d2d4dc1a2b4871fc4a4b5acdb2c6b22da25f"'
+          echo QUALIFICATION_RECEIPTS_VERIFIED=OK
+      - name: Retrieve exact qualified archive without rebuilding
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download 48181566382 --repo "$REPO" --name Bastion-V90-exact-release-candidate --dir package
+          test "$(stat -c %s "package/$ZIP")" = 4466894
+          test "$(sha256sum "package/$ZIP" | cut -d ' ' -f 1)" = "$EXPECTED"
+          cd package
+          test "$(tr -d '\r' < SHA256SUMS.txt)" = "$EXPECTED  $ZIP"
+          sha256sum -c SHA256SUMS.txt
+      - name: Stage draft and verify uploaded bytes before public release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          Qualified experimental Windows x64 CPython 3.12 alpha preview. Unsigned; authorized isolated evaluation only.
+
+          V0.90 improves endpoint observation resilience with an independent process watchdog, dashboard stale-result rejection, bounded protected-file admission, and preservation of confirmed code-integrity findings. No forcible cancellation of blocked native I/O, automatic remediation, kernel protection or ARTEX-specific efficacy claim.
+
+          Windows regression: 1,123 passed, 109 conditional skips. Linux: 1,137 passed, 95 conditional skips. Both final suites reported zero failures and errors. Three native Windows installation and integrity scenarios passed on the exact archive.
+
+          SHA-256: 253fe67b9353e67c973d51ad36361179e4e9850bc284689c8831cedbe018f0b5.
+
+          Native archive qualification: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181566382
+          Full regression: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181401607
+          Final source verification: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48182044686
+          EOF
+          gh release create "$TAG" "package/$ZIP" package/SHA256SUMS.txt --repo "$REPO" --target "$TARGET" --draft --prerelease --title "Bastion V0.90 — qualified alpha preview" --notes-file notes.md
+          gh release download "$TAG" --repo "$REPO" --dir downloaded --pattern "$ZIP" --pattern SHA256SUMS.txt
+          cmp "package/$ZIP" "downloaded/$ZIP"
+          cmp package/SHA256SUMS.txt downloaded/SHA256SUMS.txt
+          test "$(sha256sum "downloaded/$ZIP" | cut -d ' ' -f 1)" = "$EXPECTED"
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease
+          gh release view "$TAG" --repo "$REPO" --json url,isDraft,isPrerelease,tagName | jq -e '.isDraft==false and .isPrerelease==true'
+      - name: Verify unauthenticated public asset and tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --output public.zip "https://github.com/$REPO/releases/download/$TAG/$ZIP"
+          test "$(stat -c %s public.zip)" = 4466894
+          test "$(sha256sum public.zip | cut -d ' ' -f 1)" = "$EXPECTED"
+          test "$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$TARGET"
+          echo "PUBLIC_RELEASE_SHA256_VERIFIED=$EXPECTED"
