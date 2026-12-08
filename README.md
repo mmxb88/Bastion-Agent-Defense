@@ -9,7 +9,7 @@ Bastion strengthens the reliability of local endpoint observation when sensors s
 - Independent process watchdog, bounded shutdown and explicit startup failures.
 - Preserved accepted process observations and authenticated urgent alerts on visibility loss.
 - Intermediate protected-file timing checks and retained confirmed code-integrity findings.
-- 193 successful targeted test executions across Windows and Linux; complete regressions and native package qualification are in progress.
+- 193 successful targeted test executions across Windows and Linux; Linux full regression passed (1,137 tests, 95 conditional skips). All three native Windows lifecycle scenarios passed on the identical archive. Full Windows regression is pending.
 
 [Qualification evidence and limitations](docs/v90-release-gate.md). This candidate is not yet released. The watchdog cannot forcibly cancel blocked native I/O; no additional host-wide containment or demonstrated real-attack efficacy is claimed.
 
