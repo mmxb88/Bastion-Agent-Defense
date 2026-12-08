@@ -1,0 +1,127 @@
+import tempfile
+import unittest
+from pathlib import Path
+from time import perf_counter,sleep
+from bastion.audit import Audit
+from bastion.checkpoint_store import CheckpointStore
+from bastion.endpoint_journal import EndpointJournal
+from bastion.endpoint_review import EndpointReview
+from bastion.process_monitor import ProcessMonitor
+from bastion.windows_process_identity import ProcessIdentity
+from bastion.windows_process_sensor import ProcessSample
+from bastion.windows_host_tcp_review import HostTcpReview
+from bastion.windows_persistence_review import PersistenceMonitor
+from bastion.windows_service_review import ServiceMonitor
+from bastion.windows_task_review import TaskMonitor
+from bastion.persistence_review import PersistenceSensors
+from bastion.telemetry import Collector,Envelope,sign
+from bastion.correlation import Event
+
+
+class PersistenceIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root=Path(tmp.name)
+        audit=Audit(root/'audit.db',b'a'*32,stream='endpoint')
+        anchor=CheckpointStore(root/'anchor.db',b'b'*32,instance='lab',stream='endpoint',initialize=True)
+        self.journal=EndpointJournal(audit,anchor.read,anchor.advance,asset='lab')
+        self.startup={}
+        self.services={}
+        self.tasks={}
+        self.tick=0
+        self.task_calls=0
+        def task_source():
+            self.task_calls+=1
+            return self.tasks
+        self.sensors=PersistenceSensors(startup=PersistenceMonitor(source=lambda:self.startup),
+            services=ServiceMonitor(source=lambda:self.services),tasks=TaskMonitor(source=task_source),
+            clock=lambda:self.tick)
+        identity=ProcessIdentity(42,100)
+        monitor=ProcessMonitor(interval=.02,observation_clock=perf_counter,
+                               source=lambda:(ProcessSample(42,1,'fixture.exe'),))
+        self.key=b'k'*32
+        self.host=HostTcpReview('observed')
+        self.session=EndpointReview('lab',{'sensor':Collector(self.key,frozenset({'lab'}),frozenset({'decoy_access'}))},
+            audience='lab',monitor=monitor,identity=identity,identity_source=lambda pid:identity,
+            tcp_source=lambda **kw:(),wall_clock=lambda:100,journal=self.journal,
+            host_tcp_source=lambda:self.host,persistence_sensors=self.sensors)
+        self.addCleanup(self.session.close)
+        self.session.start()
+        deadline=perf_counter()+5
+        while perf_counter()<deadline:
+            if self.session.poll().visibility=='limited':
+                break
+            sleep(.03)
+        else:
+            self.fail('baseline unavailable')
+
+    def test_startup_and_services_changes_are_retained(self):
+        self.startup[(256,'Run','fixture')]=b'a'*32
+        self.services['fixture']=b'b'*32
+        report=self.session.poll()
+        self.assertEqual((report.priority,report.triage,report.evidence),('review','review','retained'))
+        self.assertIn('startup_configuration_changed',report.signals)
+        self.assertIn('service_configuration_changed',report.signals)
+        self.assertEqual(self.journal.latest().priority,'review')
+
+    def test_task_sampling_and_cached_state(self):
+        calls=self.task_calls
+        self.tasks['a'*64]=b'a'*32
+        self.tick=29
+        self.assertEqual(self.session.poll().persistence.tasks.status,'cached')
+        self.assertEqual(self.task_calls,calls)
+        self.tick=30
+        report=self.session.poll()
+        self.assertIn('task_configuration_changed',report.signals)
+        self.assertEqual(report.priority,'review')
+        self.assertEqual(self.task_calls,calls+1)
+        self.assertNotIn('task_configuration_changed',self.session.poll().signals)
+
+    def test_change_preserved_when_other_source_fails(self):
+        self.startup[(256,'Run','fixture')]=b'a'*32
+        self.services['fixture']=b'bad'
+        report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority),('degraded','review'))
+        self.assertIn('persistence_visibility_degraded',report.signals)
+        self.assertIn('startup_configuration_changed',report.signals)
+        self.assertEqual(self.session.poll().visibility,'degraded')
+
+    def test_urgent_event_survives_visibility_loss(self):
+        event=Envelope('sensor','lab','one',100,Event('lab','fixture','decoy_access'))
+        self.assertEqual(self.session.ingest(event,sign(event,self.key)).tier,'urgent_review')
+        self.services['fixture']=b'bad'
+        report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority,report.triage),
+                         ('degraded','urgent_review','urgent_review'))
+
+    def test_network_cooccurrence_not_attribution(self):
+        self.services['fixture']=b'b'*32
+        self.host=HostTcpReview('review',40,0,0,1)
+        report=self.session.poll()
+        self.assertIn('persistence_network_cooccurrence',report.signals)
+        self.assertEqual(report.priority,'review')
+
+    def test_reference_drift_retained_on_first_post_restart_observation(self):
+        from bastion.persistence_baseline import PersistenceBaseline
+        from bastion.anchored_persistence import open_anchors,pin_once,AnchoredPersistenceBaseline
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root=Path(tmp.name)
+        baseline=PersistenceBaseline(b'a'*32,'lab')
+        anchors=open_anchors(root/'p.db',root/'w.db',b'b'*32,b'c'*32,
+                            installation='lab',initialize=True)
+        raw=pin_once(baseline,anchors,{'startup':{},'services':{},'tasks':{}})
+        self.services['fixture']=b'x'*32
+        self.session._persistence=PersistenceSensors(
+            startup=PersistenceMonitor(source=lambda:self.startup),
+            services=ServiceMonitor(source=lambda:self.services),
+            tasks=TaskMonitor(source=lambda:self.tasks),
+            reference=AnchoredPersistenceBaseline(baseline,anchors,raw))
+        report=self.session.poll()
+        self.assertEqual(report.persistence.services.status,'baseline')
+        self.assertEqual(report.persistence.reference_changed,('services',))
+        self.assertIn('services_reference_changed',report.signals)
+        self.assertEqual((report.priority,report.evidence),('review','retained'))
+        self.assertEqual(self.journal.latest().categories,32)
+        self.assertEqual(self.session.poll().evidence,'unchanged')

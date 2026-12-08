@@ -1,0 +1,7 @@
+V86 endpoint persistent state qualification
+Commit 00560140aee7c23b9627b67f5037b2c29cdfeb98
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48097898897
+Job 147588922960
+27 passed, zero skips, 41.532s.
+ENDPOINT_DPAPI_STATE_REOPEN=OK
+Actual Windows DPAPI, protected ACLs, SQLite witness agreement and exclusive lock verified under runner identity; dedicated service identity predicate substituted for this fixture. Missing audit or protected keys refused without recreation. Separate SCM service restart qualification required.

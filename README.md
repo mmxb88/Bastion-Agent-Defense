@@ -2,15 +2,24 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## Current milestone: V0.85 source preview
+## V0.87 — Windows endpoint defense source preview
 
-Bastion is a defensive laboratory for authenticated event collection, scoped containment and evidence integrity. V0.85 adds operator-approved temporary restrictions for an owned Windows worker and a managed loopback TCP connector, read-only Windows authentication metadata, combined behavioral review and authenticated alert-summary retention with local or HTTPS-witnessed integrity checks.
+Bastion combines local defensive enforcement, behavior observation and tamper-evident security evidence. V0.87 extends the qualified V0.85 source milestone with an installable Windows service, a dedicated low-privilege identity, persistent configuration references and an operator dashboard.
 
-**Verified scope:** 1,018 tests discovered on each platform; 943 passed on Linux (75 skipped), 914 passed on Windows Server 2025 (104 skipped), zero failures or errors. Four opt-in native SCM tests passed separately, and the targeted V0.85 Windows suite passed 136/136. See the release gate for platform exclusions and the preserved initial Windows fixture failures.
+| Capability | Scope |
+| --- | --- |
+| Endpoint observation | Process behavior, TCP connections, authentication metadata |
+| Persistence review | Machine startup registry, service configuration, accessible scheduled tasks |
+| Integrity | Installed Bastion code and anchored configuration references across restarts |
+| Evidence | Authenticated alert summaries, DPAPI-protected keys, separate local checkpoints |
+| Operator interface | Read-only status, individual sensor states and recent alert categories |
+| Scoped enforcement | Existing admitted application, owned worker and managed connector only |
 
-**Not qualified:** host-wide endpoint protection, arbitrary process or network enforcement, automatic attack attribution, UDP observation, a separate physical HTTPS witness, permanent endpoint service integration, Windows desktop installation, and effectiveness against real attacks including ARTEX. No production installer. The source milestone does not change package version or commercial availability.
+**Qualification status:** Linux regression passed (1,094 of 1,189 discovered; 95 conditional skips). Native Windows installation and restart qualification passed separately. Windows regression passed (1,080 of 1,189 discovered; 109 conditional skips). The final package version 0.87.0a1 passed native installation separately. The standalone selected-file integrity module is not yet a permanent endpoint sensor.
 
-[Scope and qualification evidence](docs/v85-release-gate.md) · [Previous V0.84 milestone](docs/v84-release-gate.md) · [Security reporting](SECURITY.md)
+[Qualification and limitations](docs/v87-release-gate.md) · [V0.85 baseline](docs/v85-release-gate.md) · [Security reporting](SECURITY.md)
+
+**Evaluation only:** Bastion is not a replacement for EDR, antivirus, patching or MFA. It does not establish attacker identity, guarantee host-wide protection, or claim validated effectiveness against real malware or ARTEX. The current Windows artifact is unsigned. [Qualified Windows ZIP (temporary CI artifact)](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48149968288/artifacts/16209918848).
 
 ## v0.2.0-alpha
 
@@ -23,7 +32,7 @@ Run locally: `python -m unittest discover -s tests -v`.
 
 ## Security boundaries
 
-No attack attribution, offensive automation, external network activity, automated correlation-based enforcement, persistence or multi-node coordination. Client forwarding headers are not trusted. Behind a proxy, configure a trusted transport boundary; REMOTE_ADDR may be the proxy. Collectors must authenticate sources and deduplicate events upstream. Thresholds are provisional. Global throttling and peer capacity can deny legitimate service. Process-local state resets on restart. A decoy event is a signal, not proof of hostile intent.
+No attack attribution, offensive automation or automatic correlation-based host enforcement. Persistent evidence and configuration references are supported in the qualified profiles; physical independence of local witnesses and multi-node endpoint coordination are not established. Client forwarding headers are not trusted. Behind a proxy, configure a trusted transport boundary; REMOTE_ADDR may be the proxy. Collectors must authenticate sources and deduplicate events upstream. Thresholds are provisional. Global throttling and peer capacity can deny legitimate service. Process-local state resets on restart. A decoy event is a signal, not proof of hostile intent.
 
 Synthetic tests are not evidence of efficacy against ARTEX or future AI agents. Not production-ready; use only in isolated authorized labs. Does not replace patching, MFA, least privilege, WAF, EDR or backups.
 

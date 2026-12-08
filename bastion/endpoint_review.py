@@ -16,7 +16,11 @@ from .process_review import ProcessReview, Review
 from .process_tcp_association import observe_tcp
 from .tcp_behavior import TcpBehavior, TcpReview
 from .windows_process_identity import ProcessIdentity, inspect_identity
-from .windows_tcp_sensor import tcp_inventory
+from .windows_tcp_sensor import tcp_inventory,MAX_ENDPOINTS
+from .windows_host_tcp_review import HostTcpReview
+from .file_integrity_review import FileIntegrityReview,FileIntegrityMonitor
+from .persistence_review import PersistenceSensors,PersistenceSummary
+from .alert_categories import categories
 
 
 @dataclass(frozen=True)
@@ -30,6 +34,9 @@ class EndpointReport:
     triage: str = 'undetermined'
     evidence: str = 'disabled'
     evidence_sequence: int = 0
+    host_tcp: HostTcpReview | None = None
+    integrity: FileIntegrityReview | None = None
+    persistence: PersistenceSummary | None = None
 
 
 class EndpointReview:
@@ -38,10 +45,13 @@ class EndpointReview:
                  family=4, window=30, peer_threshold=20, burst=20,
                  parent_burst=10, churn=20, wall_clock=time,
                  identity_source=inspect_identity, tcp_source=tcp_inventory,
-                 authentication_monitor=None, journal=None):
+                 authentication_monitor=None, journal=None, host_tcp_source=None, integrity_monitor=None, persistence_sensors=None):
         if (type(monitor) is not ProcessMonitor
                 or type(identity) is not ProcessIdentity
                 or not callable(identity_source) or not callable(tcp_source)
+                or (persistence_sensors is not None and type(persistence_sensors) is not PersistenceSensors)
+                or (integrity_monitor is not None and type(integrity_monitor) is not FileIntegrityMonitor)
+                or (host_tcp_source is not None and not callable(host_tcp_source))
                 or (authentication_monitor is not None and
                     type(authentication_monitor) is not AuthenticationMonitor)):
             raise ValueError('invalid endpoint review policy')
@@ -62,7 +72,11 @@ class EndpointReview:
         self._identity,self._family,self._clock=identity,family,clock
         self._identity_source,self._tcp_source=identity_source,tcp_source
         self._network_fault=None
+        self._host_tcp_source=host_tcp_source
+        self._host_tcp_fault=False
         self._authentication=authentication_monitor
+        self._integrity=integrity_monitor
+        self._persistence=persistence_sensors
         self._started,self._closed=False,False
         self._close_failed=False
         self._lock=Lock()
@@ -94,10 +108,10 @@ class EndpointReview:
             if not relevant:
                 self._last_archived=None
                 return replace(report,evidence='verified')
-            summary=(report.visibility,report.priority,report.triage)
+            summary=(report.visibility,report.priority,report.triage,categories(report))
             if summary==self._last_archived:
                 if (latest is None or latest.sequence!=self._last_sequence or
-                    (latest.visibility,latest.priority,latest.triage)!=summary):
+                    (latest.visibility,latest.priority,latest.triage,latest.categories)!=summary):
                     raise RuntimeError('unexpected evidence head')
                 return replace(report,evidence='unchanged',evidence_sequence=latest.sequence)
             retained=self._journal.record(report)
@@ -112,6 +126,26 @@ class EndpointReview:
             return replace(report,visibility='degraded',priority=priority,triage=triage,
                            signals=report.signals+('endpoint_evidence_unavailable',),
                            evidence='unavailable')
+
+    def _host_network(self):
+        if self._host_tcp_source is None:
+            return None
+        if self._host_tcp_fault:
+            return HostTcpReview('inventory_unavailable')
+        try:
+            report=self._host_tcp_source()
+            if (type(report) is not HostTcpReview or report.status not in ('observed','review')
+                    or any(type(n) is not int or not 0<=n<=bound for n,bound in (
+                        (report.ipv4_established,MAX_ENDPOINTS),(report.ipv6_established,MAX_ENDPOINTS),
+                        (report.listeners,2*MAX_ENDPOINTS),(report.peer_groups_review,2*MAX_ENDPOINTS)))
+                    or report.ipv4_established+report.ipv6_established+report.listeners>2*MAX_ENDPOINTS
+                    or report.peer_groups_review*2>report.ipv4_established+report.ipv6_established
+                    or (report.status=='review')!=(report.peer_groups_review>0)):
+                raise ValueError('invalid host network observation')
+            return report
+        except Exception:
+            self._host_tcp_fault=True
+            return HostTcpReview('inventory_unavailable')
 
     def poll(self):
         with self._lock:
@@ -131,6 +165,7 @@ class EndpointReview:
                     self._network_fault=network.status
             else:
                 network=TcpReview(self._network_fault)
+            host_tcp=self._host_network()
             process=self._process.poll()
             process_ok=process.status in ('routine','review','urgent_review')
             network_ok=network.status in ('baseline','routine','review')
@@ -178,6 +213,67 @@ class EndpointReview:
                     visibility='limited'
                     if priority=='routine':
                         priority='undetermined'
+            if host_tcp is not None:
+                if host_tcp.status not in ('observed','review'):
+                    visibility='degraded'
+                    signals.append('host_tcp_visibility_degraded')
+                    if priority=='routine':
+                        priority='undetermined'
+                else:
+                    # Host TCP tables are incomplete observations, never attribution.
+                    if visibility=='healthy':
+                        visibility='limited'
+                        if priority=='routine':
+                            priority='undetermined'
+                    if host_tcp.status=='review':
+                        if priority!='urgent_review':
+                            priority='review'
+                        signals.append('host_tcp_peer_diversity_review')
+                        if visibility!='degraded' and process_ok and network_ok:
+                            if process.process is not None and process.process.status=='review':
+                                signals.append('host_tcp_process_cooccurrence')
+                            if authentication is not None and authentication.priority=='review':
+                                signals.append('host_tcp_authentication_cooccurrence')
+            integrity=None
+            if self._integrity is not None:
+                integrity=self._integrity.poll()
+                if integrity.status!='matched':
+                    visibility='degraded'
+                    signals.append('installed_file_integrity_'+integrity.status)
+                    if integrity.status=='changed':
+                        priority='urgent_review'
+                    elif priority=='routine':
+                        priority='undetermined'
+            persistence=None
+            persistence_changed=False
+            if self._persistence is not None:
+                persistence=self._persistence.poll()
+                if persistence.status=='unavailable':
+                    visibility='degraded'
+                    signals.append('persistence_visibility_degraded')
+                    if priority=='routine':
+                        priority='undetermined'
+                elif visibility=='healthy':
+                    visibility='limited'
+                    if priority=='routine':
+                        priority='undetermined'
+                for label,observation in (('startup',persistence.startup),
+                                          ('service',persistence.services),
+                                          ('task',persistence.tasks)):
+                    if observation.status=='review':
+                        persistence_changed=True
+                        signals.append(label+'_configuration_changed')
+                for source in persistence.reference_changed:
+                    persistence_changed=True
+                    signals.append(source+'_reference_changed')
+                if persistence_changed:
+                    if priority!='urgent_review':
+                        priority='review'
+                    if visibility!='degraded' and process_ok and network_ok:
+                        if host_tcp is not None and host_tcp.status=='review':
+                            signals.append('persistence_network_cooccurrence')
+                        if authentication is not None and authentication.priority=='review':
+                            signals.append('persistence_authentication_cooccurrence')
             # Triage is an additional presentation tier, not a change to
             # detection priority or the evidence. Never downgrade urgent,
             # degraded, authentication, or authenticated security reviews.
@@ -187,6 +283,8 @@ class EndpointReview:
                     and process.process is not None and process.process.status=='review'
                     and process.security_events==0 and process.security_tier=='routine'
                     and network.status in ('baseline','routine')
+                    and (host_tcp is None or host_tcp.status=='observed')
+                    and not persistence_changed
                     and (authentication is None or
                          (authentication.visibility=='limited' and
                           authentication.priority=='undetermined'))
@@ -195,7 +293,7 @@ class EndpointReview:
                         {'appearance_burst','parent_pid_activity'}):
                 triage='observe'
             return self._archive(EndpointReport(visibility,priority,process,network,
-                                                tuple(signals),authentication,triage))
+                                                tuple(signals),authentication,triage,host_tcp=host_tcp,integrity=integrity,persistence=persistence))
 
     def close(self,timeout=1):
         if type(timeout) not in (int,float) or not isfinite(timeout) or not 0<=timeout<=10:

@@ -1,0 +1,8 @@
+V86 endpoint profile contracts and native observation lifecycle
+Commit b910b98e164e2448bed1c3e0ba0440551cfe6756
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48093732208
+Job 147574059648
+13 passed, zero skips, 0.642s.
+DISCOVERED 13 LOADER_ERRORS []
+NATIVE_ENDPOINT_SERVICE_LIFECYCLE=OK
+Mandatory journal, SID validation, identity refusal, unavailable authentication snapshot refusal and degraded report retention verified. Dedicated SCM Security channel read qualification separate.
