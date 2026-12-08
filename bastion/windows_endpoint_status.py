@@ -34,7 +34,7 @@ def _encode(report,*,history=None):
         if type(history) is not tuple or len(history)>20 or any(type(a) is not RetainedAlert for a in history):
             raise ValueError('invalid history projection')
         payload.update(schema=2,history=[{k:v for k,v in asdict(a).items() if k!='categories'} for a in history])
-    if any(x is not None for x in (report.host_tcp,report.integrity,report.persistence)):
+    if any(x is not None for x in (report.host_tcp,report.integrity,report.persistence,report.protected_files)):
         from .windows_endpoint_observer import _SENSOR_STATES
         def state(value):
             if value is None:
@@ -59,6 +59,10 @@ def _encode(report,*,history=None):
     if history is not None and any(a.categories for a in history):
         payload.update(schema=4,history=[asdict(a) for a in history])
         payload.setdefault('sensors',None)
+    if report.protected_files is not None:
+        payload['schema']=5
+        payload['sensors']['protected_files']=state(report.protected_files)
+        payload['history']=None if history is None else [asdict(a) for a in history]
     raw=(json.dumps(payload,sort_keys=True,separators=(',',':'))+'\n').encode('ascii')
     # Same strict contract as the reader, before publishing any bytes.
     from .windows_endpoint_observer import decode
