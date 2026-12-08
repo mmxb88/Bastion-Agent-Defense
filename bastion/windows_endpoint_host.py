@@ -1,0 +1,110 @@
+"""Explicit persistent endpoint service entry; never provisions on startup.
+
+A trusted installer must provision separate protected roots under the dedicated
+identity. No automatic recovery, credential export, or remote witness fallback.
+The service retains its cooperative writer lease until sensor shutdown and
+final evidence verification. Keys/ACLs are rechecked at normal shutdown;
+journal integrity is checked by each observation. No telemetry listener.
+"""
+import os
+import sys
+from math import isfinite
+from .endpoint_service import EndpointService
+from .telemetry import Collector
+from .windows_endpoint_profile import build_review
+from .windows_endpoint_state import open_state
+
+
+class PersistentEndpointService:
+    def __init__(self,opener,builder,report,*,startup_timeout=30):
+        if (not all(callable(x) for x in (opener,builder,report))
+                or type(startup_timeout) not in (int,float)
+                or not isfinite(startup_timeout) or not .1<=startup_timeout<=60):
+            raise ValueError('invalid persistent endpoint configuration')
+        self._opener,self._builder,self._report=opener,builder,report
+        self._timeout=startup_timeout
+        self._context,self._service=None,None
+        self._state='new'
+
+    @property
+    def state(self):
+        return self._state
+
+    def _release(self,exc):
+        context,self._context=self._context,None
+        self._service=None
+        if context is not None:
+            context.__exit__(*exc)
+
+    def admit(self):
+        if self._state!='new':
+            raise RuntimeError('persistent endpoint cannot restart')
+        self._state='starting'
+        try:
+            context=self._opener()
+            journal,keys=context.__enter__()
+            self._context=context
+            review=self._builder(journal,keys)
+            self._service=EndpointService(review,self._report,startup_timeout=self._timeout)
+            if self._service.admit() is not True:
+                raise RuntimeError('endpoint admission refused')
+            self._state='running'
+            return True
+        except BaseException:
+            self._state='fault'
+            self._release(sys.exc_info())
+            raise
+
+    def inspect(self):
+        if self._state!='running':
+            raise RuntimeError('persistent endpoint not running')
+        try:
+            if self._service.inspect() is not True:
+                raise RuntimeError('endpoint inspection refused')
+            return True
+        except BaseException:
+            self._state='fault'
+            raise
+
+    def shutdown(self):
+        if self._context is None or self._service is None:
+            raise RuntimeError('no admitted endpoint lease')
+        try:
+            if self._service.shutdown() is not True or self._state!='running':
+                raise RuntimeError('endpoint shutdown uncertain')
+        except BaseException:
+            self._state='fault'
+            self._release(sys.exc_info())
+            raise
+        try:
+            self._release((None,None,None))
+        except BaseException:
+            self._state='fault'
+            raise
+        self._state='stopped'
+        return True
+
+
+def run_persistent_scm(name,state,secret_root,sid,asset,report,*,
+                       review_interval=5,process_interval=1,startup_timeout=30):
+    """Run the pre-provisioned local-witness profile under SCM.
+
+    Native TCP observation is scoped to this service process, not the host.
+    The collector credential is reserved for a trusted future ingestion adapter.
+    No key or event input is exposed by this entry point.
+    """
+    from .windows_scm import run_scm
+    if (type(review_interval) not in (int,float) or not isfinite(review_interval)
+            or not .5<=review_interval<=10):
+        raise ValueError('invalid persistent service interval')
+    def builder(journal,keys):
+        collectors={'endpoint-local':Collector(keys.telemetry,frozenset({asset}),
+                                                frozenset({'decoy_access'}))}
+        return build_review(asset,collectors,audience=name,expected_sid=sid,
+                            pid=os.getpid(),journal=journal,
+                            process_interval=process_interval)
+    service=PersistentEndpointService(
+        lambda:open_state(state,secret_root,sid,name,asset),builder,report,
+        startup_timeout=startup_timeout)
+    return run_scm(name,service.admit,service.shutdown,idle=service.inspect,
+                   interval=review_interval)
