@@ -80,3 +80,93 @@ class EndpointJournalTests(unittest.TestCase):
         self.journal.record(ALERT)
         with self.assertRaises(AuditError):
             EndpointJournal(self.audit,self.store.read,self.store.advance,asset='other')
+
+
+class AutomaticEndpointJournalTests(unittest.TestCase):
+    def setUp(self):
+        from bastion.endpoint_review import EndpointReview
+        from bastion.process_monitor import ProcessMonitor
+        from bastion.telemetry import Collector
+        from bastion.windows_process_identity import ProcessIdentity
+        from bastion.windows_process_sensor import ProcessSample
+        from time import perf_counter,sleep
+        self.clock,self.sleep=perf_counter,sleep
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.db=Path(tmp.name)/'audit.db'
+        self.anchor=Path(tmp.name)/'anchor.db'
+        self.store=CheckpointStore(self.anchor,ANCHOR,instance='lab',stream='endpoint',initialize=True)
+        self.audit=Audit(self.db,KEY,stream='endpoint',capacity=8)
+        self.journal=EndpointJournal(self.audit,self.store.read,self.store.advance,asset='lab')
+        self.identity=ProcessIdentity(42,100)
+        self.monitor=ProcessMonitor(interval=.01,observation_clock=perf_counter,
+            source=lambda:(ProcessSample(42,1,'lab.exe'),))
+        self.collectors={'sensor':Collector(KEY,frozenset({'lab'}),frozenset({'decoy_access'}))}
+        self.session=EndpointReview('lab',self.collectors,audience='lab',monitor=self.monitor,
+            identity=self.identity,identity_source=lambda pid:self.identity,tcp_source=lambda **kw:(),
+            wall_clock=lambda:100,journal=self.journal)
+        self.addCleanup(self.session.close)
+        self.session.start()
+        deadline=perf_counter()+3
+        while perf_counter()<deadline:
+            report=self.session.poll()
+            if report.visibility=='healthy':
+                self.assertEqual(report.evidence,'verified')
+                break
+            sleep(.02)
+        else:
+            self.fail('endpoint baseline unavailable')
+
+    def admit_alert(self):
+        from bastion.correlation import Event
+        from bastion.telemetry import Envelope,sign
+        e=Envelope('sensor','lab','one',100,Event('lab','fixture','decoy_access'))
+        self.assertEqual(self.session.ingest(e,sign(e,KEY)).tier,'urgent_review')
+
+    def test_automatic_retention_and_summary_coalescing(self):
+        self.admit_alert()
+        first=self.session.poll()
+        self.assertEqual((first.priority,first.evidence,first.evidence_sequence),
+                         ('urgent_review','retained',1))
+        again=self.session.poll()
+        self.assertEqual((again.evidence,again.evidence_sequence),('unchanged',1))
+        store=CheckpointStore(self.anchor,ANCHOR,instance='lab',stream='endpoint')
+        reopened=EndpointJournal(Audit(self.db,KEY,stream='endpoint',capacity=8),
+                                 store.read,store.advance,asset='lab')
+        self.assertEqual(reopened.latest().priority,'urgent_review')
+        self.assertEqual(reopened.latest().sequence,1)
+
+    def test_fault_transition_retained(self):
+        self.admit_alert()
+        self.session.poll()
+        self.assertTrue(self.monitor.close())
+        report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority,report.evidence_sequence),
+                         ('degraded','urgent_review',2))
+        self.assertEqual(self.journal.latest().visibility,'degraded')
+
+    def test_tamper_detected_even_without_alert(self):
+        self.admit_alert()
+        self.session.poll()
+        with closing(sqlite3.connect(self.db)) as db,db:
+            db.execute("UPDATE audit SET payload='[]'")
+        report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority,report.evidence),
+                         ('degraded','urgent_review','unavailable'))
+        self.assertIn('endpoint_evidence_unavailable',report.signals)
+        self.assertEqual(self.session.poll().evidence,'unavailable')
+
+    def test_failed_advance_preserves_live_priority(self):
+        self.journal._advance=lambda old,new:False
+        self.admit_alert()
+        report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority,report.evidence),
+                         ('degraded','urgent_review','unavailable'))
+        self.assertEqual(self.session.poll().evidence,'unavailable')
+
+    def test_wrong_asset_binding_refused(self):
+        from bastion.endpoint_review import EndpointReview
+        wrong=EndpointJournal(self.audit,self.store.read,self.store.advance,asset='other')
+        with self.assertRaises(ValueError):
+            EndpointReview('lab',self.collectors,audience='lab',monitor=self.monitor,
+                           identity=self.identity,journal=wrong)
