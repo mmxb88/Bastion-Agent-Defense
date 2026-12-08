@@ -18,17 +18,27 @@ _PRI=('routine','undetermined','review','urgent_review')
 _EVIDENCE=('verified','retained','unchanged','unavailable')
 
 
-def _encode(report):
+def _encode(report,*,history=None):
     if (type(report) is not EndpointReport or report.visibility not in _VIS
             or report.priority not in _PRI or report.triage not in _PRI+('observe',)
             or report.evidence not in _EVIDENCE
             or type(report.evidence_sequence) is not int
             or not 0<=report.evidence_sequence<2**63):
         raise ValueError('invalid status projection')
-    return (json.dumps(dict(schema=1,visibility=report.visibility,
+    payload=dict(schema=1,visibility=report.visibility,
         priority=report.priority,triage=report.triage,evidence=report.evidence,
-        evidence_sequence=report.evidence_sequence,observed_unix=int(time())),
-        sort_keys=True,separators=(',',':'))+'\n').encode('ascii')
+        evidence_sequence=report.evidence_sequence,observed_unix=int(time()))
+    if history is not None:
+        from dataclasses import asdict
+        from .endpoint_journal import RetainedAlert
+        if type(history) is not tuple or len(history)>20 or any(type(a) is not RetainedAlert for a in history):
+            raise ValueError('invalid history projection')
+        payload.update(schema=2,history=[asdict(a) for a in history])
+    raw=(json.dumps(payload,sort_keys=True,separators=(',',':'))+'\n').encode('ascii')
+    # Same strict contract as the reader, before publishing any bytes.
+    from .windows_endpoint_observer import decode
+    decode(raw)
+    return raw
 
 
 def provision(root,*,reader=None):
@@ -68,12 +78,12 @@ class StatusSink:
         self._root=root
         self._fault=False
 
-    def __call__(self,report):
+    def __call__(self,report,*,history=None):
         from .windows_acl import _shape
         if self._fault:
             return False
         try:
-            data=_encode(report)
+            data=_encode(report,history=history)
             if self._reader is not None:
                 from .windows_status_access import check
                 check(self._root,self._reader)
