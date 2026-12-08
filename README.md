@@ -2,6 +2,17 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
+## V0.90 — Resilient endpoint observation (candidate)
+
+Bastion strengthens the reliability of local endpoint observation when sensors stop responding or return incomplete results. An independent process watchdog detects prolonged sampling gaps even without consumer polling. The operator dashboard rejects stale observations, file review stops admitting additional files after timing uncertainty, and confirmed integrity drift retains its alert priority.
+
+- Independent process watchdog, bounded shutdown and explicit startup failures.
+- Preserved accepted process observations and authenticated urgent alerts on visibility loss.
+- Intermediate protected-file timing checks and retained confirmed code-integrity findings.
+- 193 successful targeted test executions across Windows and Linux; complete regressions and native package qualification are in progress.
+
+[Qualification evidence and limitations](docs/v90-release-gate.md). This candidate is not yet released. The watchdog cannot forcibly cancel blocked native I/O; no additional host-wide containment or demonstrated real-attack efficacy is claimed.
+
 ## V0.89 — Critical configuration integrity (qualified alpha preview)
 
 Bastion now distinguishes ordinary monitored files from administrator-designated critical configurations using an independently pinned policy. Confirmed changes or deletion of critical files generate urgent review and retained evidence, including changes that persist across a service restart. Schema 1 policies remain compatible.
