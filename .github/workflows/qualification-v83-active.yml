@@ -20,7 +20,7 @@ jobs:
           git -C source checkout --detach FETCH_HEAD
           test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
           actual=$(git -C source rev-parse HEAD:bastion/active_gate.py)
-          if [ "$actual" != 'b5e728eb205cc36598a1d31397d3e19e5ee94242' ]; then echo 'Blob mismatch: bastion/active_gate.py'; exit 1; fi
+          if [ "$actual" != '3c0c466cfc7b7cddc9034586b8fa4a1b08f708eb' ]; then echo 'Blob mismatch: bastion/active_gate.py'; exit 1; fi
           echo 'Verified: bastion/active_gate.py'
           actual=$(git -C source rev-parse HEAD:tests/test_active_gate.py)
           if [ "$actual" != '2cbf55a45ec3d5be3ab92197c3939bdd60c5124b' ]; then echo 'Blob mismatch: tests/test_active_gate.py'; exit 1; fi
@@ -46,6 +46,15 @@ jobs:
           actual=$(git -C source rev-parse HEAD:tests/test_active_monitor.py)
           if [ "$actual" != 'fd05d0f131a903b9f3146f42d4e44a22d9c12e18' ]; then echo 'Blob mismatch: tests/test_active_monitor.py'; exit 1; fi
           echo 'Verified: tests/test_active_monitor.py'
+          actual=$(git -C source rev-parse HEAD:bastion/local_service.py)
+          if [ "$actual" != '80a42e911bf0f442c19f263ff0c399165ba1d8f8' ]; then echo 'Blob mismatch: bastion/local_service.py'; exit 1; fi
+          echo 'Verified: bastion/local_service.py'
+          actual=$(git -C source rev-parse HEAD:tests/test_active_local.py)
+          if [ "$actual" != '2d23dc8817de63d882f304faf4b9932302d985c4' ]; then echo 'Blob mismatch: tests/test_active_local.py'; exit 1; fi
+          echo 'Verified: tests/test_active_local.py'
+          actual=$(git -C source rev-parse HEAD:tests/test_local_service.py)
+          if [ "$actual" != 'a3750e131d032b1431f1db1e7d474121dba24c63' ]; then echo 'Blob mismatch: tests/test_local_service.py'; exit 1; fi
+          echo 'Verified: tests/test_local_service.py'
       - name: Qualify actual HTTP admission and runtime regressions
         working-directory: source
         shell: bash
@@ -57,8 +66,8 @@ jobs:
           PYTHONPATH=tests python -W error - <<'PY'
           import unittest, platform, sys
           print("V83_PLATFORM",sys.version,platform.platform())
-          suite=unittest.defaultTestLoader.loadTestsFromNames(['test_active_gate.ActiveRuntimeTests','test_runtime.RuntimeTests','test_active_monitor.MonitorTests'])
-          assert suite.countTestCases()==21
+          suite=unittest.defaultTestLoader.loadTestsFromNames(['test_active_gate.ActiveRuntimeTests','test_runtime.RuntimeTests','test_active_monitor.MonitorTests','test_active_local.ActiveLocalTests','test_local_service.PersistentLocalTests'])
+          assert suite.countTestCases()==33
           result=unittest.TextTestRunner(verbosity=2).run(suite)
-          assert result.wasSuccessful() and result.testsRun==21 and not result.skipped
+          assert result.wasSuccessful() and result.testsRun==33 and not result.skipped
           PY
