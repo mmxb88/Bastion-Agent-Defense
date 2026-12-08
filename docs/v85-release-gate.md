@@ -1,7 +1,6 @@
 # V85 — controlled endpoint defense source candidate
 
-Status: targeted Windows qualification and full Linux regression passed;
-full Windows regression must be inspected before publication. This document is not a release approval.
+Status: targeted Windows, corrected full Linux/Windows regressions and explicit native SCM regression passed. Eligible for source preview publication only.
 
 ## Qualified targeted scope
 
@@ -9,7 +8,7 @@ full Windows regression must be inspected before publication. This document is n
   136 passed, zero skips, 79.976s, Windows Server 2025 AMD64.
   Final code qualified at e982e8e9684656709c441e0be91bbb23354ec68e.
 - Eight new production modules and two modified production modules;
-  eleven new test modules and two modified test modules relative to V84.
+  eleven new test modules and two modified test modules before portable fixture repairs.
 - Signed, exact-scope operator approvals; temporary admission restrictions
   in a fixed loopback TCP connector and a disposable owned Windows Job Object.
   Native process membership and restriction readback; optional idle monitor.
@@ -29,9 +28,8 @@ full Windows regression must be inspected before publication. This document is n
 commit c5485a04db2d37ffbda71c3ff9496b672ed134cd. Both jobs pin all 23
 changed source/test blobs. Linux: 1018 discovered, 943 passed, 75 native
 Windows/SCM skips, zero failures/errors, 126.620s; Tk display verified.
-Windows: pending. Inspect remaining failures, errors and skip reasons. No publication until relevant failures are resolved on the final
-source tree. Preserve failure evidence and do not weaken assertions merely
-to pass. Do not merge temporary qualification workflows into main.
+Initial Windows run: 857 passed, 5 failures, 53 errors, 96 skips; portable fixture defects preserved in evidence.
+[Corrected full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48091628835), commit 254d946ed46222b28109e38302508722c40ffd3b: 1018 discovered on each platform; Linux 943 passed, 75 skips; Windows 914 passed, 104 skips; zero failures/errors on both. All 30 changed production/test blobs checked. Four explicitly opted-in SCM tests separately passed in [run 48003582018](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48003582018). Temporary qualification workflows excluded from release.
 
 ## Limits
 
@@ -56,6 +54,9 @@ No permanent endpoint observation SCM integration or production installer.
 
 ## Evidence
 
+- [Corrected full Linux/Windows regression](../evidence/v85-full-corrected-ci.txt)
+- [Initial Windows failure](../evidence/v85-full-windows-first-ci.txt)
+- [Native SCM regression](../evidence/v85-scm-ci.txt)
 - [Full Linux regression](../evidence/v85-full-linux-ci.txt)
 - [Coordinated integrity](../evidence/v85-coordinated-integrity-ci.txt)
 - [Authentication integration](../evidence/v85-integrated-authentication-ci.txt)
