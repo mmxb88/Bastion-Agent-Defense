@@ -1,0 +1,206 @@
+"""Read-only endpoint dashboard observation; never open audit/key directories.
+
+SCM state and last published status are separate sources. The status is not
+authenticated evidence, and its timestamp cannot prove a running service
+produced it. Existing ACLs remain authoritative. Access denial is unavailable,
+never an indication that the host is protected.
+"""
+import ctypes
+from ctypes import wintypes
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import sys
+from time import time
+from .windows_install_plan import SERVICE
+
+_MAX=4096
+_STATES={1:'stopped',2:'start_pending',3:'stop_pending',4:'running',
+         5:'continue_pending',6:'pause_pending',7:'paused'}
+_VIS=('starting','healthy','limited','degraded')
+_PRI=('routine','undetermined','review','urgent_review')
+_EVIDENCE=('verified','retained','unchanged','unavailable')
+
+
+@dataclass(frozen=True)
+class ServiceState:
+    state:str
+    pid:int=0
+    win32_exit:int=0
+    specific_exit:int=0
+
+
+@dataclass(frozen=True)
+class Status:
+    visibility:str
+    priority:str='undetermined'
+    triage:str='undetermined'
+    evidence:str='unavailable'
+    sequence:int=0
+    observed:int|None=None
+
+
+@dataclass(frozen=True)
+class Observation:
+    service:ServiceState
+    status:Status|None
+    freshness:str
+
+
+def _native():
+    if sys.platform!='win32' or os.name!='nt':
+        raise RuntimeError('native Windows required')
+
+
+def _unique(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError('duplicate status field')
+        result[key]=value
+    return result
+
+
+def decode(raw):
+    if type(raw) is not bytes or not 1<=len(raw)<=_MAX:
+        raise ValueError('invalid status length')
+    data=json.loads(raw.decode('ascii'),object_pairs_hook=_unique)
+    if type(data) is not dict or type(data.get('schema')) is not int or data['schema']!=1:
+        raise ValueError('unsupported status schema')
+    if data=={'schema':1,'visibility':'not_started'}:
+        return Status('not_started')
+    if (set(data)!={'schema','visibility','priority','triage','evidence',
+                    'evidence_sequence','observed_unix'}
+            or data['visibility'] not in _VIS or data['priority'] not in _PRI
+            or data['triage'] not in _PRI+('observe',)
+            or data['evidence'] not in _EVIDENCE
+            or type(data['evidence_sequence']) is not int
+            or not 0<=data['evidence_sequence']<2**63
+            or type(data['observed_unix']) is not int
+            or not 0<=data['observed_unix']<2**53):
+        raise ValueError('invalid status projection')
+    return Status(data['visibility'],data['priority'],data['triage'],data['evidence'],
+                  data['evidence_sequence'],data['observed_unix'])
+
+
+def _query(name):
+    _native()
+    api=ctypes.WinDLL('advapi32',use_last_error=True)
+    op=api.OpenSCManagerW
+    op.argtypes=[wintypes.LPCWSTR,wintypes.LPCWSTR,wintypes.DWORD]
+    op.restype=wintypes.HANDLE
+    service=api.OpenServiceW
+    service.argtypes=[wintypes.HANDLE,wintypes.LPCWSTR,wintypes.DWORD]
+    service.restype=wintypes.HANDLE
+    close=api.CloseServiceHandle
+    close.argtypes=[wintypes.HANDLE]
+    close.restype=wintypes.BOOL
+    query=api.QueryServiceStatusEx
+    query.argtypes=[wintypes.HANDLE,wintypes.DWORD,ctypes.c_void_p,wintypes.DWORD,
+                    ctypes.POINTER(wintypes.DWORD)]
+    query.restype=wintypes.BOOL
+    manager=op(None,None,1)  # SC_MANAGER_CONNECT only
+    if not manager:
+        return ServiceState('unavailable')
+    try:
+        handle=service(manager,name,4)  # SERVICE_QUERY_STATUS only
+        if not handle:
+            return ServiceState('not_installed' if ctypes.get_last_error()==1060 else 'unavailable')
+        try:
+            values=(wintypes.DWORD*9)()
+            needed=wintypes.DWORD()
+            if not query(handle,0,ctypes.byref(values),ctypes.sizeof(values),ctypes.byref(needed)):
+                return ServiceState('unavailable')
+            state=_STATES.get(values[1],'unavailable')
+            return ServiceState(state,values[7],values[3],values[4])
+        finally:
+            close(handle)
+    finally:
+        close(manager)
+
+
+def query_service():
+    return _query(SERVICE)
+
+
+def read_status(root):
+    """Use a shared-delete read handle so publication is not blocked by the GUI."""
+    _native()
+    from .windows_acl import _shape
+    root=Path(root)
+    if not root.is_absolute() or root.resolve(strict=True)!=root:
+        raise ValueError('absolute unaliased status root required')
+    _shape(root,True)
+    path=root/'status.json'
+    api=ctypes.WinDLL('kernel32',use_last_error=True)
+    create=api.CreateFileW
+    create.argtypes=[wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,ctypes.c_void_p,
+                     wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE]
+    create.restype=wintypes.HANDLE
+    read=api.ReadFile
+    read.argtypes=[wintypes.HANDLE,ctypes.c_void_p,wintypes.DWORD,
+                   ctypes.POINTER(wintypes.DWORD),ctypes.c_void_p]
+    read.restype=wintypes.BOOL
+    close=api.CloseHandle
+    close.argtypes=[wintypes.HANDLE]
+    close.restype=wintypes.BOOL
+    class Info(ctypes.Structure):
+        _fields_=[('attrs',wintypes.DWORD),('creation',wintypes.FILETIME),
+                  ('access',wintypes.FILETIME),('write',wintypes.FILETIME),
+                  ('volume',wintypes.DWORD),('high',wintypes.DWORD),
+                  ('low',wintypes.DWORD),('links',wintypes.DWORD),
+                  ('index_high',wintypes.DWORD),('index_low',wintypes.DWORD)]
+    inspect=api.GetFileInformationByHandle
+    inspect.argtypes=[wintypes.HANDLE,ctypes.POINTER(Info)]
+    inspect.restype=wintypes.BOOL
+    handle=create(str(path),0x80000000,7,None,3,0x00200000,None)
+    if handle==ctypes.c_void_p(-1).value or not handle:
+        raise OSError('status access unavailable')
+    try:
+        info=Info()
+        if (not inspect(handle,ctypes.byref(info))
+                or info.attrs&(0x400|0x10) or info.links!=1 or info.high
+                or not 1<=info.low<=_MAX):
+            raise ValueError('unsupported status file')
+        buf=ctypes.create_string_buffer(_MAX+1)
+        count=wintypes.DWORD()
+        if not read(handle,buf,len(buf),ctypes.byref(count),None) or count.value!=info.low:
+            raise OSError('status read uncertain')
+        return decode(buf.raw[:count.value])
+    finally:
+        close(handle)
+
+
+def observe(root,*,query=query_service,reader=read_status,clock=time):
+    try:
+        before=query()
+    except Exception:
+        before=ServiceState('unavailable')
+    try:
+        report=reader(root)
+    except Exception:
+        report=None
+    try:
+        after=query()
+    except Exception:
+        after=ServiceState('unavailable')
+    if type(before) is not ServiceState or type(after) is not ServiceState:
+        return Observation(ServiceState('unavailable'),None,'unavailable')
+    if before!=after:
+        return Observation(ServiceState('changing'),report,'uncertain')
+    if type(report) is not Status:
+        return Observation(after,None,'unavailable')
+    if report.observed is None:
+        return Observation(after,report,'not_observed')
+    try:
+        age=clock()-report.observed
+        if not 0<=age<=20:
+            freshness='stale_or_clock_uncertain'
+        elif after.state!='running':
+            freshness='historical'
+        else:
+            freshness='recent_unverified'
+    except Exception:
+        freshness='uncertain'
+    return Observation(after,report,freshness)
