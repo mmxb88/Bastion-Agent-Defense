@@ -35,11 +35,15 @@ class PersistenceBaseline:
         self._key=hmac.digest(key,context,'sha256')
         self._binding=hashlib.sha256(context).hexdigest()
 
-    def _digests(self,snapshots):
-        if type(snapshots) is not dict or set(snapshots)!=set(_SOURCES):
+    def _digests(self,snapshots,*,partial=False):
+        if (type(snapshots) is not dict or not snapshots
+                or not set(snapshots)<=set(_SOURCES)
+                or (not partial and set(snapshots)!=set(_SOURCES))):
             raise ValueError('complete persistence snapshots required')
         result={}
         for source in _SOURCES:
+            if source not in snapshots:
+                continue
             rows=snapshots[source]
             if type(rows) is not dict or len(rows)>_LIMITS[source]:
                 raise ValueError('invalid source inventory')
@@ -100,3 +104,10 @@ class PersistenceBaseline:
         current=self._digests(snapshots)
         return BaselineComparison(tuple(source for source in _SOURCES
                                         if not hmac.compare_digest(previous[source],current[source])))
+
+    def compare_partial(self,raw,snapshots):
+        """Compare only explicitly supplied valid sources; omission is not absence."""
+        previous=self._read(raw)
+        current=self._digests(snapshots,partial=True)
+        return BaselineComparison(tuple(source for source in _SOURCES if source in current
+                                        and not hmac.compare_digest(previous[source],current[source])))
