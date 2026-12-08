@@ -79,11 +79,20 @@ class PersistenceSensors:
             else:
                 status='limited'
             changed=()
-            if self._reference is not None and status!='unavailable':
+            if self._reference is not None:
                 try:
-                    changed=self._reference.compare(self.snapshots()).changed
-                    if changed:
-                        status='review'
+                    if status=='unavailable':
+                        # Only fresh, individually validated sources. Never treat
+                        # an unavailable or cached source as empty or current.
+                        fresh={name:monitor.snapshot() for name,monitor,observation in (
+                            ('startup',self._startup,startup),('services',self._services,services),
+                            ('tasks',self._tasks,tasks)) if observation.status in ('baseline','observed','review')}
+                        if fresh:
+                            changed=self._reference.compare_partial(fresh).changed
+                    else:
+                        changed=self._reference.compare(self.snapshots()).changed
+                        if changed:
+                            status='review'
                 except Exception:
                     self._fault=True
                     status='unavailable'
