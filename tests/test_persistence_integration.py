@@ -186,3 +186,34 @@ class PersistenceIntegrationTests(unittest.TestCase):
         self.assertEqual(self.journal.latest().categories,768)
         policy.write_bytes(raw)
         self.assertTrue(self.session.poll().protected_files.policy_fault)
+
+    def test_partial_reference_drift_on_first_poll_with_other_sensor_failed(self):
+        from bastion.persistence_baseline import PersistenceBaseline
+        from bastion.anchored_persistence import open_anchors,pin_once,AnchoredPersistenceBaseline
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root=Path(tmp.name)
+        baseline=PersistenceBaseline(b'a'*32,'lab')
+        anchors=open_anchors(root/'p.db',root/'w.db',b'b'*32,b'c'*32,
+                            installation='lab',initialize=True)
+        raw=pin_once(baseline,anchors,{'startup':{},'services':{},'tasks':{}})
+        self.services['fixture']=b'x'*32
+        self.tasks['a'*64]=b'bad'
+        self.session._persistence=PersistenceSensors(
+            startup=PersistenceMonitor(source=lambda:self.startup),
+            services=ServiceMonitor(source=lambda:self.services),
+            tasks=TaskMonitor(source=lambda:self.tasks),
+            reference=AnchoredPersistenceBaseline(baseline,anchors,raw))
+        report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority,report.triage,report.evidence),
+                         ('degraded','review','review','retained'))
+        self.assertEqual(report.persistence.services.status,'baseline')
+        self.assertEqual(report.persistence.tasks.status,'unavailable')
+        self.assertEqual(report.persistence.reference_changed,('services',))
+        self.assertIn('services_reference_changed',report.signals)
+        self.assertNotIn('tasks_reference_changed',report.signals)
+        first=self.journal.latest()
+        self.assertEqual(first.categories,288)
+        self.assertEqual(self.session.poll().visibility,'degraded')
+        self.assertIn(first,self.journal.recent())
+        self.assertEqual(self.journal.latest().categories,256)
