@@ -1,0 +1,78 @@
+"""Deterministic inventory of an explicitly trusted package staging directory.
+
+The manifest detects file additions, removals and changes. Its SHA-256 must be
+pinned through a trusted release channel; a self-generated manifest is not
+publisher authentication. The source must remain stable throughout verification.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+
+_MAX_FILES=20000
+_MAX_BYTES=512*1024*1024
+_MAX_MANIFEST=8*1024*1024
+
+
+def _regular(path,directory=False):
+    st=path.lstat()
+    if (getattr(st,'st_file_attributes',0)&0x400
+            or not (stat.S_ISDIR(st.st_mode) if directory else stat.S_ISREG(st.st_mode))
+            or (not directory and st.st_nlink!=1)):
+        raise ValueError('linked or unsupported distribution path')
+    return st
+
+
+def inventory(root):
+    root=Path(root)
+    if not root.is_absolute() or root.resolve(strict=True)!=root:
+        raise ValueError('absolute unaliased distribution root required')
+    _regular(root,True)
+    entries=[]
+    seen=set()
+    total=0
+    for base,dirs,files in os.walk(root,followlinks=False):
+        for name in dirs:
+            _regular(Path(base)/name,True)
+        for name in files:
+            path=Path(base)/name
+            relative=path.relative_to(root).as_posix()
+            if (len(relative)>1024 or relative.casefold() in seen
+                    or any(not re.fullmatch(r'[A-Za-z0-9_.+ -]+',p)
+                           or p.endswith((' ','.')) or p in ('.','..')
+                           for p in relative.split('/'))):
+                raise ValueError('invalid or colliding distribution path')
+            seen.add(relative.casefold())
+            st=_regular(path)
+            total+=st.st_size
+            if len(entries)>=_MAX_FILES or total>_MAX_BYTES:
+                raise ValueError('distribution inventory exceeds limits')
+            digest=hashlib.sha256()
+            count=0
+            with path.open('rb') as f:
+                while chunk:=f.read(65536):
+                    count+=len(chunk)
+                    if count>st.st_size:
+                        raise ValueError('distribution file changed during read')
+                    digest.update(chunk)
+            if count!=st.st_size or _regular(path)!=st:
+                raise ValueError('distribution file changed during read')
+            entries.append(dict(path=relative,size=count,sha256=digest.hexdigest()))
+    if not entries:
+        raise ValueError('empty distribution')
+    return (json.dumps(dict(schema=1,files=sorted(entries,key=lambda e:e['path'])),
+                       sort_keys=True,separators=(',',':'))+'\n').encode('ascii')
+
+
+def verify(root,manifest,pinned_sha256):
+    if (type(manifest) is not bytes or not 1<=len(manifest)<=_MAX_MANIFEST
+            or type(pinned_sha256) is not str
+            or not re.fullmatch(r'[0-9a-f]{64}',pinned_sha256)):
+        raise ValueError('invalid distribution manifest or digest')
+    if hashlib.sha256(manifest).hexdigest()!=pinned_sha256:
+        raise ValueError('distribution manifest digest mismatch')
+    if inventory(root)!=manifest:
+        raise ValueError('distribution contents mismatch')
+    return True
