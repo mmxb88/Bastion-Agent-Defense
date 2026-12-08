@@ -21,6 +21,8 @@ _STATES={1:'stopped',2:'start_pending',3:'stop_pending',4:'running',
 _VIS=('starting','healthy','limited','degraded')
 _PRI=('routine','undetermined','review','urgent_review')
 _EVIDENCE=('verified','retained','unchanged','unavailable')
+_SENSOR_KEYS=('process','selected_tcp','host_tcp','authentication','integrity','startup','services','tasks')
+_SENSOR_STATES=('not_reported','baseline','observed','limited','review','urgent_review','cached','changed','matched','unavailable','starting')
 
 
 @dataclass(frozen=True)
@@ -40,6 +42,7 @@ class Status:
     sequence:int=0
     observed:int|None=None
     history:tuple|None=None
+    sensors:tuple|None=None
 
 
 @dataclass(frozen=True)
@@ -67,13 +70,15 @@ def decode(raw):
     if type(raw) is not bytes or not 1<=len(raw)<=_MAX:
         raise ValueError('invalid status length')
     data=json.loads(raw.decode('ascii'),object_pairs_hook=_unique)
-    if type(data) is not dict or type(data.get('schema')) is not int or data['schema'] not in (1,2):
+    if type(data) is not dict or type(data.get('schema')) is not int or data['schema'] not in (1,2,3):
         raise ValueError('unsupported status schema')
     if data=={'schema':1,'visibility':'not_started'}:
         return Status('not_started')
     fields={'schema','visibility','priority','triage','evidence','evidence_sequence','observed_unix'}
-    if data['schema']==2:
+    if data['schema'] in (2,3):
         fields.add('history')
+    if data['schema']==3:
+        fields.add('sensors')
     if (set(data)!=fields
             or data['visibility'] not in _VIS or data['priority'] not in _PRI
             or data['triage'] not in _PRI+('observe',)
@@ -84,7 +89,7 @@ def decode(raw):
             or not 0<=data['observed_unix']<2**53):
         raise ValueError('invalid status projection')
     history=None
-    if data['schema']==2:
+    if data['schema']==2 or (data['schema']==3 and data['history'] is not None):
         from .endpoint_journal import RetainedAlert
         rows=data['history']
         if type(rows) is not list or len(rows)>20 or data['evidence']=='unavailable':
@@ -107,8 +112,15 @@ def decode(raw):
                     !=(data['visibility'],data['priority'],data['triage'])):
                 raise ValueError('current alert and projected history disagree')
         history=tuple(entries)
+    sensors=None
+    if data['schema']==3:
+        raw_sensors=data['sensors']
+        if (type(raw_sensors) is not dict or set(raw_sensors)!=set(_SENSOR_KEYS)
+                or any(type(v) is not str or v not in _SENSOR_STATES for v in raw_sensors.values())):
+            raise ValueError('invalid sensor projection')
+        sensors=tuple((key,raw_sensors[key]) for key in _SENSOR_KEYS)
     return Status(data['visibility'],data['priority'],data['triage'],data['evidence'],
-                  data['evidence_sequence'],data['observed_unix'],history)
+                  data['evidence_sequence'],data['observed_unix'],history,sensors)
 
 
 def _query(name):
