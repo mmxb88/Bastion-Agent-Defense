@@ -30,3 +30,28 @@ class WindowsInstallPlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.image('reset')
         self.assertEqual(p.remove(),('delete',SERVICE))
+
+    def test_planned_service_projection_only_changes_authorized_fields(self):
+        from bastion.windows_service_review import _planned_values
+        for auto in (False,True):
+            p=InstallPlan(r'C:\ProgramData\BastionEndpoint',r'C:\Python\python.exe',SID,
+                          code_pin='a'*64,auto_start=auto)
+            before=[(4,3),(4,16),(2,p.image('provision')),(1,'NT SERVICE\\'+SERVICE),None]
+            expected=[(4,2 if auto else 3),(4,16),(2,p.image('run')),before[3],None]
+            self.assertEqual(_planned_values(before,p),expected)
+            self.assertEqual(p.activate()[-1],'auto' if auto else 'demand')
+            self.assertEqual('--installed-auto-start' in p.image('provision'),auto)
+            self.assertEqual('--installed-auto-start' in p.image('run'),auto)
+            self.assertEqual(before[0],(4,3))
+
+    def test_planned_projection_rejects_unexpected_provisioning(self):
+        from bastion.windows_service_review import _planned_values
+        p=InstallPlan(r'C:\ProgramData\BastionEndpoint',r'C:\Python\python.exe',SID,
+                      code_pin='a'*64,auto_start=True)
+        before=[(4,3),(4,16),(2,p.image('provision')),(1,'NT SERVICE\\'+SERVICE),None]
+        for index,value in ((0,(4,4)),(1,(4,32)),(2,(2,'unexpected')),
+                            (3,(1,'LocalSystem')),(4,(4,1))):
+            changed=list(before)
+            changed[index]=value
+            with self.assertRaises(ValueError):
+                _planned_values(changed,p)
