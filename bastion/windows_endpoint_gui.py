@@ -74,7 +74,7 @@ class Dashboard:
         self.started_at=None
         self.expired=False
         window.title('Bastion | Endpoint observation')
-        window.minsize(820,760)
+        window.minsize(820,790)
         frame=ttk.Frame(window,padding=24)
         frame.pack(fill='both',expand=True)
         ttk.Label(frame,text='BASTION / ENDPOINT',font=('TkDefaultFont',17,'bold')).pack(anchor='w')
@@ -92,13 +92,13 @@ class Dashboard:
         fields.columnconfigure(1,weight=1)
         sensor_frame=ttk.LabelFrame(frame,text='Individual sensor states — last reported snapshot',padding=8)
         sensor_frame.pack(fill='x',pady=(8,0))
-        labels=('Processes','Selected TCP','Host TCP','Authentication','Code integrity','Startup registry','Services','Scheduled tasks')
+        labels=('Processes','Selected TCP','Host TCP','Authentication','Code integrity','Startup registry','Services','Scheduled tasks','Protected application files')
         for i,(key,label) in enumerate(zip(_SENSOR_KEYS,labels)):
             row,column=divmod(i,2)
             self.sensor_values[key]=tk.StringVar(value='Not reported')
             ttk.Label(sensor_frame,text=label).grid(row=row,column=column*2,sticky='w',padx=(0,8),pady=2)
             ttk.Label(sensor_frame,textvariable=self.sensor_values[key]).grid(row=row,column=column*2+1,sticky='w',padx=(0,18))
-        ttk.Label(sensor_frame,text='Limited or cached observations are not continuous coverage.').grid(row=4,column=0,columnspan=4,sticky='w')
+        ttk.Label(sensor_frame,text='Limited or cached observations are not continuous coverage.').grid(row=5,column=0,columnspan=4,sticky='w')
         history_frame=ttk.LabelFrame(frame,text='Recent retained alerts (maximum 20)',padding=8)
         history_frame.pack(fill='both',expand=True,pady=(12,0))
         self.history_state=tk.StringVar(value='History unavailable')
