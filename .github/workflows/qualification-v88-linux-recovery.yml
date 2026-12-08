@@ -1,0 +1,44 @@
+name: V88 Linux regression recovery
+on:
+  push:
+    branches: [candidate-v88-protected-applications]
+    paths:
+      - '.github/workflows/qualification-v88-linux-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Retrieve exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C source ls-tree -r HEAD
+      - name: Prepare native Tk and dependencies
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk xvfb xauth
+          xvfb-run -a /usr/bin/python3 -c "import tkinter as tk; root=tk.Tk(); root.update(); root.destroy(); print('TK_DISPLAY=OK')"
+          python -m pip install --disable-pip-version-check .
+      - name: Reproduce graphical fixture followed by threaded runtime
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD:$PWD/tests"
+          xvfb-run -a python -X faulthandler -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_local_gui','test_runtime','test_runtime_policy']); n=s.countTestCases(); assert not loader.errors and n==27; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==n and not r.skipped and not r.expectedFailures"
+      - name: Full regression with native Tk and fault diagnostics
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a python -X faulthandler -W error -c "import unittest; s=unittest.defaultTestLoader.discover('tests'); n=s.countTestCases(); assert n>=1189; r=unittest.TextTestRunner(verbosity=2).run(s); print('REGRESSION discovered=%d run=%d passed=%d skipped=%d failures=%d errors=%d expected_failures=%d' % (n,r.testsRun,r.testsRun-len(r.skipped)-len(r.failures)-len(r.errors)-len(r.expectedFailures)-len(r.unexpectedSuccesses),len(r.skipped),len(r.failures),len(r.errors),len(r.expectedFailures))); assert r.wasSuccessful() and r.testsRun==n and len(r.skipped)<=95 and not r.expectedFailures"
