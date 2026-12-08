@@ -125,6 +125,7 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
     code.mkdir()
     shutil.copytree(stage,code/'packages')
     shutil.copyfile(Path(__file__).with_name('endpoint_bootstrap.py'),code/'endpoint_bootstrap.py')
+    shutil.copyfile(Path(__file__).with_name('endpoint_dashboard.py'),code/'endpoint_dashboard.py')
     checked_tree(code)
     verify(code/'packages',manifest,pinned_sha256)
     data=root/'data'
@@ -149,6 +150,9 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
             # its private state/key roots and explicit status-only reader ACL.
             command(acl,str(root),'/grant:r','*'+reader+':RX')
             command(acl,str(data),'/grant:r','*'+reader+':RX')
+            # Immutable installed application code is not secret. Never grant
+            # recursive reader rights to the data directory.
+            command(acl,str(code),'/grant:r','*'+reader+':(OI)(CI)RX','/T')
         if descriptor()!=original:
             raise RuntimeError('Security descriptor drift')
         command(eventlog,'sl','Security','/ca:'+updated)
