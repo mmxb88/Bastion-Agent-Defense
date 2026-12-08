@@ -50,6 +50,10 @@ def _encode(report,*,history=None):
             startup=state(persistence.startup if persistence else None),
             services=state(persistence.services if persistence else None),
             tasks=state(persistence.tasks if persistence else None))
+        if persistence is not None:
+            for source in persistence.reference_changed:
+                if source in ('startup','services','tasks') and sensors[source]!='unavailable':
+                    sensors[source]='review'
         payload.update(schema=3,sensors=sensors)
         payload.setdefault('history',None)
     if history is not None and any(a.categories for a in history):
