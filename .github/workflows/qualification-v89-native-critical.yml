@@ -38,7 +38,7 @@ jobs:
           "$hash  Bastion-V89-Windows-preview.zip" | Set-Content -Encoding ascii "$env:RUNNER_TEMP\V89-SHA256SUMS.txt"
           Write-Host "V89_NATIVE_ARCHIVE_SHA256=$hash"
           Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\bastion-extracted"
-      - name: Qualify installed service and restricted operator on disposable Windows
+      - name: Qualify installed service with distinct critical sequence receipts on disposable Windows
         working-directory: source
         env:
           BASTION_ENDPOINT_INSTALL_LAB: '1'
