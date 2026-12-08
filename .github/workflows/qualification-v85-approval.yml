@@ -1,4 +1,4 @@
-name: One-off V85 native integrity qualification
+name: One-off V85 local Security log qualification
 on:
   push:
     branches: [candidate-v85-controlled-containment]
@@ -37,11 +37,13 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_controlled_job.py) -ne '4e4440d8139e3dd8ce9606d9977934eb6ae18555') { throw 'controlled job test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/controlled_endpoint.py) -ne '1040a334fae0621d33baabd283a73d9292694b09') { throw 'endpoint source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_controlled_endpoint.py) -ne 'd08f0358d203c388f1ffe0da3c97e534581584fb') { throw 'endpoint tests mismatch' }
-      - name: Native integrity and regression qualification
+          if ((git -C source rev-parse HEAD:bastion/windows_security_log.py) -ne '604002c3367c0347fc4938768abd130df837bb17') { throw 'security log source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_security_log.py) -ne 'eafe5b85928c2bad1538173189c7f357620e0df8') { throw 'security log tests mismatch' }
+      - name: Native Security log and regression qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V85_APPROVAL_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint']); assert s.countTestCases()==59; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==59 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint','test_windows_security_log']); assert s.countTestCases()==68; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==68 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
