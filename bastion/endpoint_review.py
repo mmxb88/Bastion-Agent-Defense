@@ -106,7 +106,7 @@ class EndpointReview:
                     signals.append('network_security_cooccurrence')
             if process.status=='urgent_review' or process.security_tier=='urgent_review':
                 priority='urgent_review'
-            elif process.status=='review' or network.status=='review':
+            elif process.status=='review' or process.security_tier=='review' or network.status=='review':
                 priority='review'
             else:
                 priority='routine' if visibility=='healthy' else 'undetermined'
