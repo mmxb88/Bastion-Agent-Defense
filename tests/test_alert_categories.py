@@ -43,7 +43,7 @@ class CategoryTests(unittest.TestCase):
     def test_invalid_authenticated_category_refused(self):
         cp=self.anchor.read()
         new=self.audit.append(operation='endpoint_review',asset='lab',actor='asset-summary',
-                              outcome='limited:review:review:200',checkpoint=cp)
+                              outcome='limited:review:review:400',checkpoint=cp)
         self.assertTrue(self.anchor.advance(cp,new))
         with self.assertRaises(AuditError):
             self.journal.latest()
@@ -63,7 +63,7 @@ class CategoryTests(unittest.TestCase):
     def test_invalid_projected_category_refused(self):
         report=EndpointReport('limited','review',triage='review',evidence='retained',evidence_sequence=1)
         raw=_encode(report,history=(RetainedAlert('limited','review','review',1,2),))
-        for value in (True,-1,512,'raw'):
+        for value in (True,-1,1024,'raw'):
             data=json.loads(raw)
             data['history'][0]['categories']=value
             with self.assertRaises(ValueError):
