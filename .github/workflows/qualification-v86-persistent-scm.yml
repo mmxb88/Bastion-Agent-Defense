@@ -1,0 +1,46 @@
+name: One-off V86 persistent endpoint SCM restart
+on:
+  push:
+    branches: [candidate-v86-endpoint-service]
+    paths:
+      - '.github/workflows/qualification-v86-persistent-scm.yml'
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '5f7b9755cfcc0a7f516691614599508a541b040a') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_state.py) -ne '6e5d2663c35e5228502cf9000efed188aef71ad9') { throw 'blob mismatch bastion/windows_endpoint_state.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_keys.py) -ne '7242f7deacdea54de2f32a9268ea3566e990ec67') { throw 'blob mismatch bastion/windows_endpoint_keys.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py) -ne 'ae5159514d26ee910943203df786d415c96dbb3f') { throw 'blob mismatch bastion/windows_endpoint_profile.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_security_log.py) -ne '604002c3367c0347fc4938768abd130df837bb17') { throw 'blob mismatch bastion/windows_security_log.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_service.py) -ne '60c3fbeba28410af41211c51732261937425f442') { throw 'blob mismatch bastion/endpoint_service.py' }
+          if ((git -C source rev-parse HEAD:bastion/audit.py) -ne '79e8019e3f9b70fb3fe2f864627b332c37069646') { throw 'blob mismatch bastion/audit.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_endpoint_persistent_host.py) -ne 'bb87f07ff016884feb7cd1694ace2479947a1321') { throw 'blob mismatch tests/scm_endpoint_persistent_host.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_endpoint_persistent.py) -ne 'aa0bcfd6737769c4fab536f635910d55c6a84012') { throw 'blob mismatch tests/test_native_scm_endpoint_persistent.py' }
+      - name: Persistent endpoint SCM native restart qualification
+        working-directory: source
+        env:
+          BASTION_SCM_ENDPOINT_PERSISTENT: '1'
+        run: |
+          $env:BASTION_SCM_STAGE = "$env:RUNNER_TEMP\bastion-v86-packages"
+          python -m pip install --disable-pip-version-check --target "$env:BASTION_SCM_STAGE" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests;$env:BASTION_SCM_STAGE"
+          Set-Location $env:RUNNER_TEMP
+          python -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_native_scm_endpoint_persistent.NativeEndpointPersistentScmTests'); print('DISCOVERED',s.countTestCases(),'LOADER_ERRORS',loader.errors,flush=True); assert not loader.errors and s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
