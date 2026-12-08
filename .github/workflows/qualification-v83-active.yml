@@ -1,0 +1,44 @@
+name: One-off V83 active runtime HTTP qualification
+on:
+  push:
+    branches: [candidate-v83-active-runtime]
+    paths:
+      - '.github/workflows/qualification-v83-active.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify candidate blobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C source rev-parse HEAD:bastion/active_gate.py)" = '46a890d199729af08adcbb1d2ef191a35aa358f8'
+          test "$(git -C source rev-parse HEAD:tests/test_active_gate.py)" = '2cbf55a45ec3d5be3ab92197c3939bdd60c5124b'
+          test "$(git -C source rev-parse HEAD:bastion/runtime.py)" = '0ba051544150bf192d69a4a4227debc9327369b6'
+          test "$(git -C source rev-parse HEAD:tests/test_runtime.py)" = '8987c0f4d26fb978717ba3f6c1d72a66862f5fe2'
+          test "$(git -C source rev-parse HEAD:bastion/watchdog.py)" = '3367ad2841b1168c4435d0668dcd3d2e43ac62fc'
+          test "$(git -C source rev-parse HEAD:bastion/backup_worker.py)" = '07dfcc5cf728884956d640db57e4eed292523e4d'
+          test "$(git -C source rev-parse HEAD:bastion/visibility.py)" = '1d25edec8e3e453b1bbedb5d6fc6175d3c4d5aee'
+      - name: Qualify actual HTTP admission and runtime regressions
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/bastion-v83"
+          source "$RUNNER_TEMP/bastion-v83/bin/activate"
+          python -m pip install --disable-pip-version-check .
+          PYTHONPATH=tests python -W error - <<'PY'
+          import unittest, platform, sys
+          print("V83_PLATFORM",sys.version,platform.platform())
+          suite=unittest.defaultTestLoader.loadTestsFromNames(['test_active_gate.ActiveRuntimeTests','test_runtime.RuntimeTests'])
+          assert suite.countTestCases()==16
+          result=unittest.TextTestRunner(verbosity=2).run(suite)
+          assert result.wasSuccessful() and result.testsRun==16 and not result.skipped
+          PY
