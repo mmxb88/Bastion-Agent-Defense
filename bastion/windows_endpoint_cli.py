@@ -58,7 +58,7 @@ def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None):
         roots=_locations((storage,secrets,reports),new=False)
         sink=(status.StatusSink(roots[2]) if reader is None else
               status.StatusSink(roots[2],reader=reader))
-        service=persistent_service(name,roots[0],roots[1],sid,asset,sink)
+        service=persistent_service(name,roots[0],roots[1],sid,asset,sink,history=True)
         if service.admit() is not True:
             raise RuntimeError('endpoint admission refused')
         active.append(service)
