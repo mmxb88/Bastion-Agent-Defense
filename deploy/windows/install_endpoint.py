@@ -306,13 +306,20 @@ def main(argv=None):
         return 0
     except Exception as exc:
         # Only fixed internally generated RuntimeError messages are safe to expose.
-        reason=str(exc) if type(exc) is RuntimeError and str(exc) in (
+        reason=str(exc) if type(exc) in (RuntimeError,ValueError) and str(exc) in (
             'service configuration drift; manual review required',
             'Security descriptor drift; manual review required',
             'service status unavailable','service did not stop',
             'Security descriptor drift; service remains disabled',
             'Security descriptor restoration uncertain','service removal uncertain',
-            'service removal not confirmed') else type(exc).__name__
+            'service removal not confirmed',
+            'unaliased policy path required','invalid policy size','policy identity changed',
+            'policy size changed','policy changed during read','protected policy pin refused',
+            'invalid protected policy','explicit non-root local directory required',
+            'local drive required','absolute unaliased trusted root required',
+            'linked or unsupported distribution path','protected application must be separate from Bastion',
+            'protected application reference refused','invalid protected file policy pin',
+            'protected policy and independent pin required together') else type(exc).__name__
         print('Installation operation refused or incomplete: '+reason,file=sys.stderr)
         return 2
 
