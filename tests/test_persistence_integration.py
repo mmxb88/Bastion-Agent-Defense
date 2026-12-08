@@ -166,3 +166,23 @@ class PersistenceIntegrationTests(unittest.TestCase):
         self.assertEqual(report.visibility,'degraded')
         self.assertEqual(report.protected_files.unavailable,1)
         self.assertEqual(self.journal.latest().categories,768)
+
+    def test_policy_integrity_fault_retained_urgent(self):
+        from bastion.protected_file_policy import load_policy
+        from hashlib import sha256
+        import json
+        fixture=self._protected_fixture()
+        policy=fixture.parent/'policy.json'
+        raw=json.dumps({'schema':1,'root':str(fixture.parent),
+                        'files':{'fixture.txt':sha256(b'approved').hexdigest()}}).encode()
+        policy.write_bytes(raw)
+        self.session._protected_files=load_policy(policy,sha256(raw).hexdigest())
+        self.assertEqual(self.session.poll().protected_files.status,'matched')
+        policy.write_bytes(raw+b' ')
+        result=self.session.poll()
+        self.assertEqual((result.visibility,result.priority,result.triage,result.evidence),
+                         ('degraded','urgent_review','urgent_review','retained'))
+        self.assertIn('protected_policy_integrity_unavailable',result.signals)
+        self.assertEqual(self.journal.latest().categories,768)
+        policy.write_bytes(raw)
+        self.assertTrue(self.session.poll().protected_files.policy_fault)
