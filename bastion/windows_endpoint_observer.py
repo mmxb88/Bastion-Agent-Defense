@@ -39,6 +39,7 @@ class Status:
     evidence:str='unavailable'
     sequence:int=0
     observed:int|None=None
+    history:tuple|None=None
 
 
 @dataclass(frozen=True)
@@ -66,12 +67,14 @@ def decode(raw):
     if type(raw) is not bytes or not 1<=len(raw)<=_MAX:
         raise ValueError('invalid status length')
     data=json.loads(raw.decode('ascii'),object_pairs_hook=_unique)
-    if type(data) is not dict or type(data.get('schema')) is not int or data['schema']!=1:
+    if type(data) is not dict or type(data.get('schema')) is not int or data['schema'] not in (1,2):
         raise ValueError('unsupported status schema')
     if data=={'schema':1,'visibility':'not_started'}:
         return Status('not_started')
-    if (set(data)!={'schema','visibility','priority','triage','evidence',
-                    'evidence_sequence','observed_unix'}
+    fields={'schema','visibility','priority','triage','evidence','evidence_sequence','observed_unix'}
+    if data['schema']==2:
+        fields.add('history')
+    if (set(data)!=fields
             or data['visibility'] not in _VIS or data['priority'] not in _PRI
             or data['triage'] not in _PRI+('observe',)
             or data['evidence'] not in _EVIDENCE
@@ -80,8 +83,32 @@ def decode(raw):
             or type(data['observed_unix']) is not int
             or not 0<=data['observed_unix']<2**53):
         raise ValueError('invalid status projection')
+    history=None
+    if data['schema']==2:
+        from .endpoint_journal import RetainedAlert
+        rows=data['history']
+        if type(rows) is not list or len(rows)>20 or data['evidence']=='unavailable':
+            raise ValueError('invalid projected history')
+        entries=[]
+        for row in rows:
+            if (type(row) is not dict or set(row)!={'visibility','priority','triage','sequence'}
+                    or row['visibility'] not in _VIS or row['priority'] not in _PRI
+                    or row['triage'] not in _PRI+('observe',)
+                    or (row['priority'] not in ('review','urgent_review') and row['visibility']!='degraded')
+                    or type(row['sequence']) is not int or not 1<=row['sequence']<2**63
+                    or (entries and row['sequence']!=entries[-1].sequence+1)):
+                raise ValueError('invalid projected alert')
+            entries.append(RetainedAlert(**row))
+        if entries and entries[0].sequence!=max(1,entries[-1].sequence-19):
+            raise ValueError('incomplete projected suffix')
+        if data['evidence'] in ('retained','unchanged'):
+            if (not entries or entries[-1].sequence!=data['evidence_sequence']
+                    or (entries[-1].visibility,entries[-1].priority,entries[-1].triage)
+                    !=(data['visibility'],data['priority'],data['triage'])):
+                raise ValueError('current alert and projected history disagree')
+        history=tuple(entries)
     return Status(data['visibility'],data['priority'],data['triage'],data['evidence'],
-                  data['evidence_sequence'],data['observed_unix'])
+                  data['evidence_sequence'],data['observed_unix'],history)
 
 
 def _query(name):
