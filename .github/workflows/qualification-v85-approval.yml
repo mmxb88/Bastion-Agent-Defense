@@ -1,4 +1,4 @@
-name: One-off V85 defensive characterization qualification
+name: One-off V85 triage and multi-sensor qualification
 on:
   push:
     branches: [candidate-v85-controlled-containment]
@@ -41,16 +41,16 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_windows_security_log.py) -ne 'eafe5b85928c2bad1538173189c7f357620e0df8') { throw 'security log tests mismatch' }
           if ((git -C source rev-parse HEAD:bastion/authentication_review.py) -ne 'e58f525df2758c5d85ca85ce3ecad5ffee58ada9') { throw 'authentication review source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_authentication_review.py) -ne 'a5f2f574d3e04ec471b3ad6c7ec0db0b1300bf82') { throw 'authentication review tests mismatch' }
-          if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne '9e9260f388d98217c0a8bfeed900657d3fed486e') { throw 'endpoint review source mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne '9d067097f4329fe9c8ba941e153653f69bd36f35') { throw 'endpoint review source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_endpoint_review.py) -ne 'b27829ee084ab8fc7d4b05a53971950bf2a0b750') { throw 'endpoint review tests mismatch' }
           if ((git -C source rev-parse HEAD:bastion/process_review.py) -ne '6c7a57ee635875a82f5506e49a0afe0663cefa8c') { throw 'process review source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_process_review.py) -ne 'bba9a2795a375d6b08a85f863a503a4849ab80de') { throw 'process review tests mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_defensive_lab.py) -ne '244edef75adb53c1bc5afadd75f63c2637bfa693') { throw 'defensive lab mismatch' }
-      - name: Defensive characterization and native regression qualification
+          if ((git -C source rev-parse HEAD:tests/test_defensive_lab.py) -ne '0fa21faad1519f157edf94d9cc2ad128a5236a56') { throw 'defensive lab mismatch' }
+      - name: Triage and multi-sensor native regression qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V85_APPROVAL_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint','test_windows_security_log','test_authentication_review','test_endpoint_review','test_process_review','test_defensive_lab']); assert s.countTestCases()==101; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==101 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint','test_windows_security_log','test_authentication_review','test_endpoint_review','test_process_review','test_defensive_lab']); assert s.countTestCases()==102; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==102 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
