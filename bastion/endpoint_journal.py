@@ -9,6 +9,7 @@ from threading import Lock
 from .audit import Audit,AuditError
 from .containment import _identifier
 from .endpoint_review import EndpointReport
+from .alert_categories import categories,valid_mask
 
 _VIS=('healthy','limited','degraded','starting')
 _PRI=('routine','undetermined','review','urgent_review')
@@ -21,6 +22,7 @@ class RetainedAlert:
     priority: str
     triage: str
     sequence: int
+    categories: int=0
 
 
 class EndpointJournal:
@@ -72,12 +74,24 @@ class EndpointJournal:
         return cp,self._summary(cp[0],raw)
 
     def _summary(self,sequence,raw):
-        op,asset,actor,outcome=json.loads(raw)
-        visibility,priority,triage=outcome.split(':')
+        payload=json.loads(raw)
+        if type(payload) is not list or len(payload)!=4 or any(type(v) is not str for v in payload):
+            raise AuditError('invalid endpoint payload')
+        op,asset,actor,outcome=payload
+        fields=outcome.split(':')
+        if len(fields) not in (3,4):
+            raise AuditError('invalid endpoint outcome')
+        visibility,priority,triage=fields[:3]
+        mask=0
+        if len(fields)==4:
+            mask=int(fields[3],16)
+            if not valid_mask(mask) or format(mask,'x')!=fields[3]:
+                raise AuditError('invalid category encoding')
         if (op!='endpoint_review' or asset!=self._asset or actor!='asset-summary'
-                or visibility not in _VIS or priority not in _PRI or triage not in _TRI):
+                or visibility not in _VIS or priority not in _PRI or triage not in _TRI
+                or (priority not in ('review','urgent_review') and visibility!='degraded')):
             raise AuditError('unexpected endpoint evidence')
-        return RetainedAlert(visibility,priority,triage,sequence)
+        return RetainedAlert(visibility,priority,triage,sequence,mask)
 
     def latest(self):
         with self._lock:
@@ -118,12 +132,13 @@ class EndpointJournal:
                 raise AuditError('endpoint journal recovery required')
             try:
                 cp,_=self._latest()
-                outcome=':'.join((report.visibility,report.priority,report.triage))
+                mask=categories(report)
+                outcome=':'.join((report.visibility,report.priority,report.triage,format(mask,'x')))
                 new=self._audit.append(operation='endpoint_review',asset=self._asset,
                     actor='asset-summary',outcome=outcome,checkpoint=cp)
                 if new[0]!=cp[0]+1 or self._advance(cp,new) is not True or self._read()!=new:
                     raise AuditError('checkpoint advance failed')
-                return RetainedAlert(report.visibility,report.priority,report.triage,new[0])
+                return RetainedAlert(report.visibility,report.priority,report.triage,new[0],mask)
             except Exception as exc:
                 self._fault=True
                 raise AuditError('endpoint evidence retention uncertain') from exc
