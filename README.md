@@ -2,15 +2,15 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## Current milestone: V0.83 source preview
+## Current milestone: V0.84 source preview
 
-Bastion is a defensive laboratory for authenticated event collection, scoped containment and evidence integrity. V0.83 adds opt-in active application admission, periodic health surveillance and encrypted Linux loopback service operation. A monitored Windows SCM profile periodically verifies the existing core and authenticated remote administrative witness; an observed fault causes failed stop without a clean checkpoint.
+Bastion is a defensive laboratory for authenticated event collection, scoped containment and evidence integrity. V0.84 adds native read-only Windows process and TCP observation, periodic process change tracking, conservative process-instance association and combined behavioral review with authenticated security telemetry.
 
-**Verified scope:** 803 Linux tests passed, with 41 native Windows/SCM skips and zero failures or errors. On Windows Server 2025, 20 durable containment tests and an actual dedicated-account SCM scenario passed, including signed idle TLS reads, autonomous stop on witness loss, unchanged protected state and lock release.
+**Verified scope:** 869 Linux tests passed, 50 Windows/SCM skips, zero failures or errors (919 discovered). The targeted Windows Server 2025 suite passed 88/88, including actual controlled processes, IPv4/IPv6 loopback sockets and combined review with synthetic signed events.
 
-**Not qualified:** system-wide endpoint protection, independent physical witness hosts, an internet-facing witness, Windows desktop installation and effectiveness against real attacks, including ARTEX. Polling is not instantaneous and cannot cancel previously admitted work. There is no production installer. The source milestone does not change the package version or open commercial sales.
+**Not qualified:** system-wide endpoint protection, automatic process or network containment, UDP observation, actual authentication log collection, Windows desktop installation, full Windows regression, and effectiveness against real attacks including ARTEX. Observations and co-occurrence are not proof of malicious intent or authorization to act. No production installer. The source milestone does not change the package version or commercial availability.
 
-[Scope and qualification evidence](docs/v83-release-gate.md) · [Previous V0.82 milestone](docs/v82-release-gate.md) · [Security reporting](SECURITY.md)
+[Scope and qualification evidence](docs/v84-release-gate.md) · [Previous V0.83 milestone](docs/v83-release-gate.md) · [Security reporting](SECURITY.md)
 
 ## v0.2.0-alpha
 
