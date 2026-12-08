@@ -1,13 +1,14 @@
 # V0.87 — source preview release gate
 
-Status: **candidate; publication blocked pending complete Windows regression.**
+Status: **Qualified source preview; not a production release.**
 
 ## Exact qualification inputs
 
 - Integrated candidate: `c9f6ca9a4e4eff226e3d78eb67254b33fb54e2d5`.
-- [Cross-platform regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48146214345): Linux Ubuntu 24.04, 1,189 discovered, 1,094 passed, 95 skipped, zero failures/errors, 112.815 seconds. Windows result pending.
+- [Cross-platform regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48146214345): Linux Ubuntu 24.04, 1,189 discovered, 1,094 passed, 95 skipped, zero failures/errors, 112.815 seconds. Windows Server 2025, 1,189 discovered, 1,080 passed, 109 skipped, zero failures/errors, 1155.831 seconds.
 - [Native installed preview](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48143617407): Windows Server 2025, one opt-in installation/restart/unregistration scenario passed in 112.663 seconds, including separate operator access and denial checks, wrong package pin refusal, altered package refusal, and installed code drift retention.
-- [Latest qualified preview artifact](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48143617407/artifacts/16208736374): temporary CI artifact, not a signed release. Inner ZIP: 4,456,779 bytes; SHA-256 `4de009b24d743ee1a7655ad4d26df4149c36b883f8c166600ab40e65c168d331`. Two builds from identical staged inputs matched; independent dependency resolution reproducibility is not established. This artifact predates the standalone targeted-file module.
+- [Final alpha package qualification](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48149968288): exact commit `50de5d41a951f7cc3eacd77d5f2817d2d8407601`, installed metadata 0.87.0a1, one native scenario passed in 105.816 seconds.
+- [Final qualified preview artifact](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48149968288/artifacts/16209918848): temporary CI artifact, not a signed release. Inner ZIP 4,458,957 bytes, SHA-256 `b325b6b4a7007208b83fb8257c93ea6abea43f0ae9451d530a7c5e0b43dd9c5e`. Manifest SHA-256 `b98f00a7a7d2488fe3d88e482fb009f70837ddfb5f176bd6dc47243b73801844`. Identical staged inputs produced matching ZIPs; independent dependency resolution reproducibility is not established.
 - [Targeted persistence and selected files](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48145469483): 79/79 passed, no skips.
 - [History and category projection](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48139786138): 81/81 passed, no skips.
 - [V86 full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48110303190): predecessor qualification; 1,075 discovered on each platform; Linux 992 passed, 83 skipped; Windows 967 passed, 108 skipped.
@@ -30,4 +31,4 @@ The explicitly scoped external-file monitor is a standalone experimental module,
 - Native Windows Server CI does not establish production readiness on Windows desktop fleets. The ZIP is unsigned, and dependency provenance, signed releases, safe upgrades, sustained performance, and field effectiveness need further qualification.
 - Do not claim effectiveness against ARTEX, real malware or future AI agents from these synthetic tests. Use only authorized isolated evaluation environments.
 
-Publication requires completed Windows and Linux regression, recorded exclusions and failures, a verified release tree, and an explicit preview designation. Package metadata remains the historical `0.77.0a1` until separately updated and qualified. No commercial license or registry publication is implied.
+Publication requires completed Windows and Linux regression, recorded exclusions and failures, a verified release tree, and an explicit preview designation. Package metadata is `0.87.0a1`, separately qualified by the final package run. The full regression predates this metadata-only change. No commercial license or registry publication is implied.
