@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import sys
 from time import time
+from math import isfinite
 from .windows_install_plan import SERVICE
 
 _MAX=4096
@@ -240,7 +241,10 @@ def observe(root,*,query=query_service,reader=read_status,clock=time):
     if report.observed is None:
         return Observation(after,report,'not_observed')
     try:
-        age=clock()-report.observed
+        now=clock()
+        if type(now) not in (int,float) or not isfinite(now) or now<0:
+            raise ValueError('invalid observation clock')
+        age=now-report.observed
         if not 0<=age<=20:
             freshness='stale_or_clock_uncertain'
         elif after.state!='running':
