@@ -62,6 +62,20 @@ class FileIntegrityTests(unittest.TestCase):
         clock=iter((1.,3.))
         self.assertEqual(self.monitor(clock=lambda:next(clock),max_duration=1).poll().status,'timing_uncertain')
 
+    def test_confirmed_change_survives_expired_or_unavailable_final_clock(self):
+        self.target.write_bytes(b'changed fixture!')
+        for end in (3.,0.,float('nan'),None):
+            with self.subTest(end=end):
+                ticks=iter((1.,end))
+                def clock():
+                    value=next(ticks)
+                    if value is None:
+                        raise RuntimeError('fixture clock failure')
+                    return value
+                monitor=self.monitor(clock=clock,max_duration=1)
+                self.assertEqual(monitor.poll().status,'changed')
+                self.assertEqual(monitor.poll().status,'changed')
+
     def test_clock_regression_refused(self):
         clock=iter((1.,1.1,1.05))
         monitor=self.monitor(clock=lambda:next(clock))
