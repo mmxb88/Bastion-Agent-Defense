@@ -1,4 +1,4 @@
-name: One-off V85 process approval qualification
+name: One-off V85 managed TCP and process approval qualification
 on:
   push:
     branches: [candidate-v85-controlled-containment]
@@ -29,11 +29,13 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/containment.py) -ne 'a7beea3728a2d5611c520072905c8ef2f8a61711') { throw 'containment mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_process_identity.py) -ne '54d1218be8268cd6dc2b35b98848c51b9e9dd987') { throw 'identity mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_admin.py) -ne '6e89d2db081c9e6d7d9e2ccfee929061349b84c3') { throw 'admin test mismatch' }
-      - name: Native approval and administrative regression
+          if ((git -C source rev-parse HEAD:bastion/managed_tcp.py) -ne '54edc81df0c7be1b9effd089f7dc1e878022651c') { throw 'managed TCP source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_managed_tcp.py) -ne 'd3de7ae1385e3098e5c51d5c7b07c0e4475f98ec') { throw 'managed TCP fixture mismatch' }
+      - name: Native managed TCP and approval qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V85_APPROVAL_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin']); assert s.countTestCases()==31; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==31 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp']); assert s.countTestCases()==39; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==39 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
