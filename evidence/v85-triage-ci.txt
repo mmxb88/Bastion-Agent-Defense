@@ -1,0 +1,8 @@
+V85 triage and multi-sensor qualification
+Commit 3ea91fadfd450876e566a4ecf69659738187e1d2
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47999055786
+Job 147249423550
+102 passed, zero skips, 4.252s.
+LAB_TRIAGE=busy_workers,observe (original priority review retained)
+LAB_TRIAGE=multi_loss_urgent,urgent_review
+16 synthetic scenarios passed; all three original review fixtures remained review/urgent_review. No measured field false-positive reduction or attack efficacy established.
