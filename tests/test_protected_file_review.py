@@ -67,6 +67,26 @@ class ProtectedFileTests(unittest.TestCase):
         ticks=iter((1.,12.))
         self.assertEqual(self.monitor(clock=lambda:next(ticks)).poll(),ProtectedFileReview('unavailable',unavailable=1))
 
+    def test_deadline_stops_admitting_more_files_and_keeps_critical_drift(self):
+        (self.root/'other').write_bytes(b'fixture')
+        ticks=iter((1.,12.))
+        monitor=ProtectedFileMonitor(self.root,{'fixture.txt':self.pin,'other':self.pin},
+                                    critical_files=['fixture.txt'],clock=lambda:next(ticks))
+        self.file.write_bytes(b'drift')
+        with patch('bastion.protected_file_review._digest',return_value=(sha256(b'drift').hexdigest(),5)) as read:
+            self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',changed=1,unavailable=1,critical_drift=1))
+            self.assertEqual(read.call_count,1)
+
+    def test_intermediate_clock_rollback_discards_matches_and_stops(self):
+        for name in ('other','third'):
+            (self.root/name).write_bytes(b'fixture')
+        ticks=iter((1.,3.,2.))
+        monitor=ProtectedFileMonitor(self.root,dict.fromkeys(('fixture.txt','other','third'),self.pin),
+                                    clock=lambda:next(ticks))
+        with patch('bastion.protected_file_review._digest',return_value=(self.pin,7)) as read:
+            self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',unavailable=3))
+            self.assertEqual(read.call_count,2)
+
     def test_failed_read_consumes_reserved_budget(self):
         other=self.root/'other'
         other.write_bytes(b'1234567')
