@@ -8,6 +8,7 @@ manual diagnosis. Do not retry by deleting the key or evidence directories.
 """
 import argparse
 import ctypes
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,7 +23,7 @@ sys.path.insert(0,str(ROOT))
 from bastion.windows_install_plan import InstallPlan,SERVICE
 from bastion.windows_acl import _shape
 from bastion.windows_storage import create_root
-from bastion.distribution_manifest import verify,_MAX_MANIFEST
+from bastion.distribution_manifest import verify,inventory,_MAX_MANIFEST
 
 
 def command(exe,*args,check=True):
@@ -102,7 +103,8 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
     if len(ids)!=1:
         raise RuntimeError('service SID unavailable')
     sid=ids.pop()
-    plan=InstallPlan(str(root),str(interpreter),sid,reader=reader)
+    # Validate reader and paths before any installation changes.
+    InstallPlan(str(root),str(interpreter),sid,reader=reader)
     original=descriptor()
     if sid in original:
         raise ValueError('existing Security ACE requires review')
@@ -128,6 +130,16 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
     shutil.copyfile(Path(__file__).with_name('endpoint_dashboard.py'),code/'endpoint_dashboard.py')
     checked_tree(code)
     verify(code/'packages',manifest,pinned_sha256)
+    # Trusted installer fixes the complete code inventory, including launchers.
+    # The manifest itself is outside the monitored tree, under the protected root.
+    code_manifest=inventory(code)
+    code_pin=hashlib.sha256(code_manifest).hexdigest()
+    plan=InstallPlan(str(root),str(interpreter),sid,reader=reader,code_pin=code_pin)
+    baseline=root/'code.manifest.json'
+    with baseline.open('xb') as f:
+        f.write(code_manifest)
+        f.flush()
+        os.fsync(f.fileno())
     data=root/'data'
     data.mkdir()
     # Management record is not readable through the service's non-inherited
@@ -144,6 +156,7 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
         registered=True
         command(acl,str(root),'/grant:r','*'+sid+':RX')
         command(acl,str(code),'/grant:r','*'+sid+':(OI)(CI)RX','/T')
+        command(acl,str(baseline),'/grant:r','*'+sid+':R')
         command(acl,str(data),'/grant:r','*'+sid+':(OI)(CI)M')
         if reader is not None:
             # Non-inherited traverse/read on parents only. The service creates
