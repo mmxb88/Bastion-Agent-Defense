@@ -4,7 +4,7 @@ Trusted application routes only; not a host firewall, endpoint sensor,
 background monitor or automatic attack attribution. Already admitted work
 is not cancelled. Caller owns listener shutdown and runtime worker drainage.
 """
-from threading import Lock
+from threading import Event, Lock
 from .runtime import Runtime, RuntimeHealth
 from .backup_worker import BackupHealth
 from .visibility import Visibility
@@ -24,10 +24,10 @@ class ActiveGate:
         self._lock = Lock()
         self._ready = False
         self._fault = None
-        self._stopped = False
+        self._stopped = Event()
 
     def _inspect(self):
-        if self._stopped:
+        if self._stopped.is_set():
             return 'stopped'
         if self._fault is not None:
             return self._fault
@@ -56,13 +56,20 @@ class ActiveGate:
         return self._fault or 'healthy'
 
     def inspect(self):
-        with self._lock:
-            return self._inspect()
+        # A stuck or concurrent health sample must not queue new admissions.
+        if self._stopped.is_set():
+            return 'stopped'
+        if not self._lock.acquire(blocking=False):
+            return 'checking'
+        try:
+            result = self._inspect()
+            return 'stopped' if self._stopped.is_set() else result
+        finally:
+            self._lock.release()
 
     def stop_admission(self):
         """Permanently refuse subsequent requests; not a worker-drain barrier."""
-        with self._lock:
-            self._stopped = True
+        self._stopped.set()
 
     def __call__(self, environ, start_response):
         # The health check is the admission linearization point. Work already
