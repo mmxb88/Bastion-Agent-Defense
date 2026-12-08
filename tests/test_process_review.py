@@ -79,6 +79,26 @@ class ReviewTests(unittest.TestCase):
         e=message()
         self.assertEqual(self.session.ingest(e,sign(e,KEY)).status,'review_unavailable')
 
+    def test_admitted_event_expires_during_process_loss(self):
+        e=message()
+        self.assertEqual(self.session.ingest(e,sign(e,KEY)).status,'observed')
+        self.assertTrue(self.monitor.close())
+        report=self.session.poll()
+        self.assertEqual((report.status,report.security_events),('process_visibility_uncertain',1))
+        self.now+=5
+        self.assertEqual(self.session.poll().security_events,0)
+
+    def test_degraded_clock_rollback_cannot_resurrect_event(self):
+        e=message()
+        self.assertEqual(self.session.ingest(e,sign(e,KEY)).status,'observed')
+        self.assertTrue(self.monitor.close())
+        self.assertEqual(self.session.poll().security_events,1)
+        self.now-=1
+        self.assertEqual(self.session.poll().status,'clock_invalid')
+        self.now+=2
+        report=self.session.poll()
+        self.assertEqual((report.status,report.security_events),('clock_invalid',0))
+
     def test_no_restart_after_close(self):
         self.assertTrue(self.session.close())
         self.assertEqual(self.session.poll().status,'stopped')
