@@ -2,6 +2,24 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
+## V0.88 — Protected application integrity (release candidate)
+
+Bastion extends its Windows endpoint observation service to monitor explicitly selected files belonging to external applications. An administrator supplies the approved policy and trusted SHA-256 reference digests independently of the current endpoint. The service compares observations against those references without automatically accepting changes.
+
+| Capability | Defensive purpose |
+| --- | --- |
+| Selected application files | Detect observed changes or missing files, including drift persisting across service restarts |
+| Policy integrity | Verify the administrator-approved policy before and after each cycle; raise urgent review on integrity failure |
+| Authenticated evidence | Retain alert summaries when the journal is available, including after administrator restoration |
+| Operator visibility | Nine sensor states, recent alert categories and separate service status |
+| Bounded observation | Up to 64 files per policy, 32 MiB per file and 128 MiB reserved reads per cycle |
+
+**Candidate status:** the same Windows preview archive passed both native code-integrity and policy-integrity scenarios. Full cross-platform regression remains a release gate; the first Linux run failed and a recovery qualification is in progress. V0.88 is not yet released. Use [V0.87](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.87.0-alpha.1) for the previous published preview.
+
+[Qualification record and limitations](docs/v88-release-gate.md)
+
+This is read-only file observation, not automatic repair, kernel-level protection or host-wide blocking. Snapshot polling can miss transient changes; the selected-file sensor assumes trusted parent directories. No specific effectiveness against ARTEX or live malware has been established. Unsigned alpha; authorized isolated evaluation only.
+
 ## V0.87 — Windows endpoint defense source preview
 
 Bastion combines local defensive enforcement, behavior observation and tamper-evident security evidence. V0.87 extends the qualified V0.85 source milestone with an installable Windows service, a dedicated low-privilege identity, persistent configuration references and an operator dashboard.
