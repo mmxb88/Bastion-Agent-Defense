@@ -1,3 +1,4 @@
+import gc
 import json
 from pathlib import Path
 import sys
@@ -18,11 +19,28 @@ class DashboardTests(unittest.TestCase):
         self.root=Path(tmp.name)/'state'
         initialize(self.root,password=PASSWORD)
         self.window=tk.Tk()
-        self.addCleanup(self.window.destroy)
+        self.addCleanup(self._destroy_dashboard)
         self.ui=Dashboard(self.window,self.root)
         self.ui.ask=lambda:PASSWORD.decode()
         self.ui.confirm=lambda _:True
         self.window.update()
+
+    def _destroy_dashboard(self):
+        # Tcl/Tk objects must be released on their creating thread. The test
+        # callbacks can capture this TestCase, leaving a reference cycle that
+        # a subsequent runtime worker would otherwise collect.
+        ui=getattr(self,'ui',None)
+        window=self.window
+        self.ui=None
+        self.window=None
+        if ui is not None:
+            ui.ask=None
+            ui.confirm=None
+        try:
+            window.destroy()
+        finally:
+            del ui,window
+            gc.collect()
 
     def click(self,op):
         self.ui.buttons[op].invoke()
