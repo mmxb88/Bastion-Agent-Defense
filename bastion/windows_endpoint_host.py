@@ -87,7 +87,7 @@ class PersistentEndpointService:
 
 
 def persistent_service(name,state,secret_root,sid,asset,report,*,
-                       process_interval=1,startup_timeout=30,history=False,integrity_monitor=None,reference=False):
+                       process_interval=1,startup_timeout=30,history=False,integrity_monitor=None,reference=False,protected_files=None):
     """Run the pre-provisioned local-witness profile under SCM.
 
     Selected-instance and aggregate host TCP observations remain separate.
@@ -102,6 +102,8 @@ def persistent_service(name,state,secret_root,sid,asset,report,*,
         collectors={'endpoint-local':Collector(keys.telemetry,frozenset({asset}),
                                                 frozenset({'decoy_access'}))}
         options={}
+        if protected_files is not None:
+            options['protected_files']=protected_files
         if reference:
             from .windows_endpoint_state import load_reference
             options['persistence_reference']=load_reference(state,keys,asset)
