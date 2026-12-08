@@ -43,8 +43,9 @@ class ReviewTests(unittest.TestCase):
         self.now=100
         a=ProcessSample(10,1,'a.exe')
         b=ProcessSample(11,10,'b.exe')
-        self.monitor=ProcessMonitor(interval=.01,source=lambda:(a,b) if self.release.is_set() else (a,))
-        self.session=review_for(self.monitor,window=5,clock=lambda:self.now,wall_clock=lambda:self.now)
+        clock=lambda:self.now
+        self.monitor=ProcessMonitor(interval=.01,source=lambda:(a,b) if self.release.is_set() else (a,), observation_clock=clock)
+        self.session=review_for(self.monitor,window=5,clock=clock,wall_clock=lambda:self.now)
         self.addCleanup(self.session.close)
         self.session.start()
         wait_review(self.session,lambda r:r.status=='routine')
@@ -98,6 +99,10 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual((report.status,report.security_tier,report.process.status),
                          ('urgent_review','urgent_review','routine'))
         self.assertEqual(report.signals,())
+
+    def test_different_observation_clock_refused(self):
+        with self.assertRaises(ValueError):
+            review_for(ProcessMonitor(source=lambda:()), clock=lambda:100)
 
     def test_clock_rollback_latches(self):
         self.now-=1
