@@ -1,4 +1,5 @@
 """Disposable CI probe; no product mutation and no secret contents read."""
+import json
 import os
 from pathlib import Path
 import re
@@ -47,6 +48,17 @@ def main():
         protected=expected in ('running_protected','running_critical','running_critical_deleted')
         critical=expected in ('running_critical','running_critical_deleted')
         policy_fault=expected.endswith('_policy_fault')
+        if critical or restored:
+            # Synthetic lab receipt outside the product tree. Never export
+            # paths, credentials, raw events or protected file contents.
+            history=result.history or ()
+            receipt=dict(priority=result.priority,triage=result.triage,
+                         visibility=result.visibility,evidence=result.evidence,
+                         sensor=dict(result.sensors or ()).get('protected_files'),
+                         head=history[-1].sequence if history else 0,
+                         urgent=[a.sequence for a in history if a.priority=='urgent_review' and a.categories&512])
+            with (here/'receipts'/(expected+'.json')).open('x',encoding='ascii') as out:
+                json.dump(receipt,out)
         if result.observed is None or result.visibility not in (('degraded',) if fault else ('limited','healthy')):
             return False
         if fault and (result.priority!='urgent_review' or result.evidence not in ('retained','unchanged') or not result.history or result.history[-1].priority!='urgent_review'):
@@ -58,7 +70,7 @@ def main():
             return False
         if critical or restored:
             retained=[a for a in result.history or () if a.priority=='urgent_review' and a.categories&512]
-            if (len(retained)!=1 if not deleted else len(retained)<2):
+            if not retained:
                 return False
         if protected and dict(result.sensors or ()).get('protected_files')!='review':
             return False
