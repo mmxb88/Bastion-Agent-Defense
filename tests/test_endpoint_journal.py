@@ -170,3 +170,77 @@ class AutomaticEndpointJournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             EndpointReview('lab',self.collectors,audience='lab',monitor=self.monitor,
                            identity=self.identity,journal=wrong)
+
+
+class WitnessedEndpointJournalTests(unittest.TestCase):
+    def setUp(self):
+        from shutil import copyfile
+        self.copyfile=copyfile
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.paths=tuple(self.root/name for name in ('audit.db','primary.db','witness.db'))
+        self.keys=(KEY,ANCHOR,b'c'*32)
+        self.journal=self.open_journal(initialize=True)
+
+    def open_journal(self,initialize=False):
+        audit=Audit(self.paths[0],self.keys[0],stream='endpoint',capacity=8)
+        primary,witness=(CheckpointStore(path,key,instance='lab',stream='endpoint',
+                                         initialize=initialize)
+                         for path,key in zip(self.paths[1:],self.keys[1:]))
+        return EndpointJournal.witnessed(audit,primary,witness,asset='lab')
+
+    def snapshot(self):
+        for path in self.paths:
+            self.copyfile(path,path.with_suffix('.old'))
+
+    def rollback(self,paths):
+        for path in paths:
+            self.copyfile(path.with_suffix('.old'),path)
+
+    def test_witness_retains_latest_head_after_reopen(self):
+        self.journal.record(ALERT)
+        second=self.journal.record(FAULT)
+        self.assertEqual(self.open_journal().latest(),second)
+
+    def test_coordinated_local_rollback_rejected(self):
+        self.journal.record(ALERT)
+        self.snapshot()
+        self.journal.record(FAULT)
+        self.rollback(self.paths[:2])
+        with self.assertRaises(AuditError):
+            self.open_journal()
+
+    def test_all_three_rollback_negative_control(self):
+        first=self.journal.record(ALERT)
+        self.snapshot()
+        self.journal.record(FAULT)
+        self.rollback(self.paths)
+        # Explicit boundary: a fresh coordinator cannot detect rollback of
+        # every trusted store. Independent administration is necessary.
+        self.assertEqual(self.open_journal().latest(),first)
+
+    def test_witness_disappearance_latches(self):
+        self.journal.record(ALERT)
+        path=self.paths[2]
+        self.copyfile(path,path.with_suffix('.saved'))
+        path.unlink()
+        with self.assertRaises(AuditError):
+            self.journal.latest()
+        self.copyfile(path.with_suffix('.saved'),path)
+        with self.assertRaises(AuditError):
+            self.journal.latest()
+        self.assertEqual(self.open_journal().latest().priority,'urgent_review')
+
+    def test_partial_anchor_commit_requires_reconciliation(self):
+        audit=Audit(self.paths[0],KEY,stream='endpoint',capacity=8)
+        primary=CheckpointStore(self.paths[1],ANCHOR,instance='lab',stream='endpoint')
+        witness=CheckpointStore(self.paths[2],self.keys[2],instance='lab',stream='endpoint')
+        journal=EndpointJournal.witnessed(audit,primary,witness,asset='lab')
+        primary.advance=lambda old,new:False
+        with self.assertRaises(AuditError):
+            journal.record(ALERT)
+        self.assertEqual(primary.read()[0],0)
+        self.assertEqual(witness.read()[0],1)
+        with self.assertRaises(AuditError):
+            self.open_journal()
