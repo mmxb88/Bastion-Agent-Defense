@@ -15,6 +15,7 @@ from .endpoint_service import run_endpoint_scm
 from .process_monitor import ProcessMonitor
 from .windows_process_identity import inspect_identity
 from .windows_host_tcp_review import sample as sample_host_tcp
+from .persistence_review import PersistenceSensors
 from .windows_storage import current_sid
 
 
@@ -43,7 +44,8 @@ def build_review(asset,collectors,*,audience,expected_sid,pid,journal,
     return EndpointReview(asset,collectors,audience=audience,monitor=monitor,
                           identity=identity,journal=journal,
                           authentication_monitor=AuthenticationMonitor(),
-                          host_tcp_source=sample_host_tcp,integrity_monitor=integrity_monitor)
+                          host_tcp_source=sample_host_tcp,integrity_monitor=integrity_monitor,
+                          persistence_sensors=PersistenceSensors())
 
 
 def run_profile(name,asset,collectors,*,audience,expected_sid,pid,journal,report,
