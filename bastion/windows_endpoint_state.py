@@ -77,7 +77,7 @@ def load_reference(state,keys,asset):
     return AnchoredPersistenceBaseline(baseline,anchors,raw)
 
 
-def provision(state,secret_root,sid,name,asset,*,reference=False):
+def provision(state,secret_root,sid,name,asset,*,reference=False,installation_plan=None):
     """Explicit first-time operation; partial failures require manual review."""
     from .windows_storage import create_root
     from .windows_evidence import _write,locked
@@ -92,7 +92,8 @@ def provision(state,secret_root,sid,name,asset,*,reference=False):
         if reference:
             from .persistence_review import PersistenceSensors
             from .anchored_persistence import pin_once
-            sensors=PersistenceSensors()
+            from .windows_service_review import ServiceMonitor,_collect
+            sensors=PersistenceSensors(services=ServiceMonitor(source=lambda:_collect(plan=installation_plan)))
             if sensors.poll().status!='limited':
                 raise RuntimeError('initial persistence observation unavailable')
             baseline,anchors=_reference_parts(state,keys,asset,initialize=True)
