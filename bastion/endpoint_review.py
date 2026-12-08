@@ -21,6 +21,7 @@ from .windows_host_tcp_review import HostTcpReview
 from .file_integrity_review import FileIntegrityReview,FileIntegrityMonitor
 from .persistence_review import PersistenceSensors,PersistenceSummary
 from .alert_categories import categories
+from .protected_file_review import ProtectedFileMonitor,ProtectedFileReview
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class EndpointReport:
     host_tcp: HostTcpReview | None = None
     integrity: FileIntegrityReview | None = None
     persistence: PersistenceSummary | None = None
+    protected_files: ProtectedFileReview | None = None
 
 
 class EndpointReview:
@@ -45,10 +47,11 @@ class EndpointReview:
                  family=4, window=30, peer_threshold=20, burst=20,
                  parent_burst=10, churn=20, wall_clock=time,
                  identity_source=inspect_identity, tcp_source=tcp_inventory,
-                 authentication_monitor=None, journal=None, host_tcp_source=None, integrity_monitor=None, persistence_sensors=None):
+                 authentication_monitor=None, journal=None, host_tcp_source=None, integrity_monitor=None, persistence_sensors=None, protected_files=None):
         if (type(monitor) is not ProcessMonitor
                 or type(identity) is not ProcessIdentity
                 or not callable(identity_source) or not callable(tcp_source)
+                or (protected_files is not None and type(protected_files) is not ProtectedFileMonitor)
                 or (persistence_sensors is not None and type(persistence_sensors) is not PersistenceSensors)
                 or (integrity_monitor is not None and type(integrity_monitor) is not FileIntegrityMonitor)
                 or (host_tcp_source is not None and not callable(host_tcp_source))
@@ -77,6 +80,7 @@ class EndpointReview:
         self._authentication=authentication_monitor
         self._integrity=integrity_monitor
         self._persistence=persistence_sensors
+        self._protected_files=protected_files
         self._started,self._closed=False,False
         self._close_failed=False
         self._lock=Lock()
@@ -274,6 +278,24 @@ class EndpointReview:
                             signals.append('persistence_network_cooccurrence')
                         if authentication is not None and authentication.priority=='review':
                             signals.append('persistence_authentication_cooccurrence')
+            protected=None
+            protected_changed=False
+            if self._protected_files is not None:
+                protected=self._protected_files.poll()
+                if protected.status=='unavailable':
+                    visibility='degraded'
+                    signals.append('protected_files_visibility_degraded')
+                    if priority=='routine':
+                        priority='undetermined'
+                if protected.changed or protected.missing:
+                    protected_changed=True
+                    signals.append('protected_files_reference_changed')
+                    if priority!='urgent_review':
+                        priority='review'
+                if visibility=='healthy':
+                    visibility='limited'
+                    if priority=='routine':
+                        priority='undetermined'
             # Triage is an additional presentation tier, not a change to
             # detection priority or the evidence. Never downgrade urgent,
             # degraded, authentication, or authenticated security reviews.
@@ -284,7 +306,7 @@ class EndpointReview:
                     and process.security_events==0 and process.security_tier=='routine'
                     and network.status in ('baseline','routine')
                     and (host_tcp is None or host_tcp.status=='observed')
-                    and not persistence_changed
+                    and not persistence_changed and not protected_changed
                     and (authentication is None or
                          (authentication.visibility=='limited' and
                           authentication.priority=='undetermined'))
@@ -293,7 +315,7 @@ class EndpointReview:
                         {'appearance_burst','parent_pid_activity'}):
                 triage='observe'
             return self._archive(EndpointReport(visibility,priority,process,network,
-                                                tuple(signals),authentication,triage,host_tcp=host_tcp,integrity=integrity,persistence=persistence))
+                                                tuple(signals),authentication,triage,host_tcp=host_tcp,integrity=integrity,persistence=persistence,protected_files=protected))
 
     def close(self,timeout=1):
         if type(timeout) not in (int,float) or not isfinite(timeout) or not 0<=timeout<=10:
