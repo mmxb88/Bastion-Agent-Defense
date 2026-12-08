@@ -25,7 +25,7 @@ jobs:
           if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_persistence_review.py) -ne '040f61c9746ac6d9755fddbe30a65416d4491f65') { throw 'blob mismatch bastion/windows_persistence_review.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_persistence_review.py) -ne 'faf21fcacc290a50c5baff0d113f2d9e98bfad7b') { throw 'blob mismatch tests/test_windows_persistence_review.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_service_review.py) -ne '240a5840e51cbe699abac03a27749a0b60dfdc11') { throw 'blob mismatch bastion/windows_service_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_review.py) -ne 'd824e8e7d542d1e1518eba41a462b3cb6ac1f008') { throw 'blob mismatch bastion/windows_service_review.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_service_review.py) -ne '7ec20fa2c653af72dde5df78fc4166d2569cfeb2') { throw 'blob mismatch tests/test_windows_service_review.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_task_review.py) -ne '06083394a193219ea971681864ea677aa113fff8') { throw 'blob mismatch bastion/windows_task_review.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_task_review.py) -ne '7c53cfccf881ff244d8bbdccff305fd7ca72252b') { throw 'blob mismatch tests/test_windows_task_review.py' }
@@ -42,13 +42,17 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/anchored_persistence.py) -ne '904aa8aae41d49a2c549f303f57b0202c4d52632') { throw 'blob mismatch bastion/anchored_persistence.py' }
           if ((git -C source rev-parse HEAD:bastion/checkpoint_store.py) -ne '8efaba13f2f88d80feba1aa3b822679194869a62') { throw 'blob mismatch bastion/checkpoint_store.py' }
           if ((git -C source rev-parse HEAD:bastion/witness.py) -ne '704099967220cd2513aa8dc469fc1908d94c3810') { throw 'blob mismatch bastion/witness.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_state.py) -ne 'e56eab754f3c293ab45d2ec1624cdd11bb9264c8') { throw 'blob mismatch bastion/windows_endpoint_state.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_state.py) -ne 'e8128541ec1b9aead90564b3943153991bdd5f27') { throw 'blob mismatch bastion/windows_endpoint_state.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '71fb6779ef9a29b88a1589440771fd7b4a01d3bd') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_install_plan.py) -ne '4c8ab3d98285078059e0eb54b5ecaad913581944') { throw 'blob mismatch bastion/windows_install_plan.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne '806ffe5a2be000ecec253a8b642c469abcb70414') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne '25a102c8050652475de193383932a479d02d7234') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_install_plan.py) -ne 'e30f3f3d0a953fe504b811015839b5c1324df1cd') { throw 'blob mismatch tests/test_windows_install_plan.py' }
       - name: Native persistence and integrated endpoint review
         working-directory: source
         run: |
           python -m pip install --disable-pip-version-check .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD;$PWD\tests"
-          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_persistence_review','test_windows_service_review','test_windows_task_review','test_persistence_integration','test_windows_endpoint_profile','test_endpoint_review','test_host_network_integration','test_persistence_baseline','test_anchored_persistence']); assert not loader.errors and s.countTestCases()==65; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==65 and not r.skipped"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_persistence_review','test_windows_service_review','test_windows_task_review','test_persistence_integration','test_windows_endpoint_profile','test_endpoint_review','test_host_network_integration','test_persistence_baseline','test_anchored_persistence','test_windows_install_plan']); assert not loader.errors and s.countTestCases()==71; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==71 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
