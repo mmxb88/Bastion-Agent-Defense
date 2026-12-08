@@ -18,7 +18,7 @@ BUSY=BASE+tuple(ProcessSample(i,42,'worker.exe') for i in range(43,47))
 
 class DefensiveLabTests(unittest.TestCase):
     def run_case(self,name,*,busy=False,failures=0,successes=0,listener=False,
-                 urgent=False,fault=None):
+                 urgent=False,fault=None,expected_triage=None):
         state={'samples':BASE,'snapshot':SecuritySnapshot('ok'),'listener':False}
         identity=ProcessIdentity(42,100)
         def tcp(**kw):
@@ -57,19 +57,23 @@ class DefensiveLabTests(unittest.TestCase):
                 '1970-01-01T00:01:39Z') for i in range(failures+successes))
             state['snapshot']=SecuritySnapshot('ok',tuple(reversed(rows)))
             state['listener']=listener
-            if fault=='tcp':
+            if fault in ('tcp','multiple'):
                 state['tcp_fault']=True
-            elif fault=='auth':
+            if fault in ('auth','multiple'):
                 state['snapshot']=SecuritySnapshot('unavailable')
-            elif fault=='process':
+            if fault in ('process','multiple'):
                 self.assertTrue(monitor.close())
             report=review.poll()
             elapsed=(perf_counter()-begin)*1000
             # Record only synthetic scenario name, priority and observation latency.
             print(f'LAB_CASE={name},{report.visibility},{report.priority},{elapsed:.3f}ms',flush=True)
-            if fault=='process' and urgent:
+            if expected_triage is not None:
+                self.assertEqual(report.triage,expected_triage)
+            print(f'LAB_TRIAGE={name},{report.triage}',flush=True)
+            if fault in ('process','multiple') and urgent:
                 again=review.poll()
-                self.assertEqual((again.visibility,again.priority),('degraded','urgent_review'))
+                self.assertEqual((again.visibility,again.priority,again.triage),
+                                 ('degraded','urgent_review','urgent_review'))
             return report.visibility,report.priority
         finally:
             self.assertTrue(review.close(2))
@@ -89,7 +93,7 @@ class DefensiveLabTests(unittest.TestCase):
         counters={'benign_review':0,'benign_total':0,'fixture_review':0,'fixture_total':0,'fault_degraded':0,'fault_total':0}
         for name,group,kwargs,expected in cases:
             with self.subTest(name=name):
-                outcome=self.run_case(name,**kwargs)
+                outcome=self.run_case(name,expected_triage='observe' if name=='busy_workers' else expected[1],**kwargs)
                 self.assertEqual(outcome,expected)
                 flagged=outcome[1] in ('review','urgent_review')
                 if group=='benign':
@@ -102,3 +106,22 @@ class DefensiveLabTests(unittest.TestCase):
                     counters['fault_total']+=1
                     counters['fault_degraded']+=int(outcome[0]=='degraded')
         print('LAB_SUMMARY='+','.join(f'{k}:{v}' for k,v in counters.items()),flush=True)
+
+
+    def test_multiple_failures_and_no_suppression(self):
+        cases=(
+            ('multi_loss','multiple',False,False,False,'undetermined'),
+            ('multi_loss_urgent','multiple',False,False,True,'urgent_review'),
+            ('busy_auth_loss','auth',True,False,False,'review'),
+            ('busy_tcp_loss','tcp',True,False,False,'review'),
+            ('busy_network',None,True,True,False,'review'),
+            ('listener_only',None,False,True,False,'review'),
+            ('busy_signed_decoy',None,True,False,True,'urgent_review'),
+        )
+        for name,fault,busy,listener,urgent,tier in cases:
+            with self.subTest(name=name):
+                # Degraded process/TCP states may remove process-only review,
+                # but must not demote a still-valid signed urgent alert.
+                visibility='degraded' if fault else 'limited'
+                self.assertEqual(self.run_case(name,busy=busy,listener=listener,
+                    urgent=urgent,fault=fault,expected_triage=tier),(visibility,tier))
