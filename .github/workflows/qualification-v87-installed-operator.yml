@@ -1,0 +1,73 @@
+name: V87 offline preview package qualification
+on:
+  push:
+    branches: [candidate-v87-endpoint-dashboard]
+    paths:
+      - '.github/workflows/qualification-v87-installed-operator.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_install_plan.py) -ne 'd241301449ef047680e29624aa01ac1a30fe2894') { throw 'blob mismatch bastion/windows_install_plan.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne 'a9050f3aa8de4141e7ccb93d070f066293e783e6') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_status_access.py) -ne '54b6af1ff656885911b957df440304147e054d33') { throw 'blob mismatch bastion/windows_status_access.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '5362a81e1bc6e4b5589ca7bb5283fd966441ec74') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne 'd748184937260556204644b6d15a7f2f799971d5') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/endpoint_dashboard.py) -ne '07800412c3a09d8639e848e68c49672f4eb64f3a') { throw 'blob mismatch deploy/windows/endpoint_dashboard.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/build_preview.py) -ne '26a28f0c6d155ed791190ce1188b30110bbaecf2') { throw 'blob mismatch deploy/windows/build_preview.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_installed_operator.py) -ne '3131d163d6eff67d2bd3e6156f5a8920d364bb71') { throw 'blob mismatch tests/scm_installed_operator.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_status_operator_host.py) -ne '6d4188891553f8359186ba7656cf7807184a171f') { throw 'blob mismatch tests/scm_status_operator_host.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py) -ne '7027dd2b76367ae6cad566b07222f1eb751871a9') { throw 'blob mismatch tests/test_native_endpoint_installer.py' }
+      - name: Build two identical archives from same staged bytes
+        working-directory: source
+        run: |
+          $stage = "$env:RUNNER_TEMP\bastion-v87-packages"
+          python -B -m pip install --disable-pip-version-check --no-compile --target "$stage" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $out = "$env:RUNNER_TEMP\bastion-preview"
+          New-Item -ItemType Directory -Path $out | Out-Null
+          $zip = "$out\Bastion-V87-Windows-preview.zip"
+          $other = "$env:RUNNER_TEMP\Bastion-repeat.zip"
+          python -B deploy/windows/build_preview.py --stage "$stage" --output "$zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B deploy/windows/build_preview.py --stage "$stage" --output "$other"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          if ($hash -ne (Get-FileHash -Algorithm SHA256 $other).Hash.ToLowerInvariant()) { throw 'archive reproducibility mismatch' }
+          "$hash  Bastion-V87-Windows-preview.zip" | Set-Content -Encoding ascii "$out\SHA256SUMS.txt"
+          Write-Host "ENDPOINT_PREVIEW_IDENTICAL_INPUT_ZIP=OK $hash"
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\bastion-extracted"
+      - name: Qualify the extracted candidate on native SCM
+        working-directory: source
+        env:
+          BASTION_ENDPOINT_INSTALL_LAB: '1'
+          BASTION_INSTALL_OPERATOR_LAB: '1'
+        run: |
+          $env:BASTION_INSTALL_PREVIEW = "$env:RUNNER_TEMP\bastion-extracted"
+          $env:BASTION_SCM_STAGE = "$env:RUNNER_TEMP\bastion-v87-packages"
+          $env:PYTHONPATH = "$PWD\tests;$env:BASTION_SCM_STAGE"
+          Set-Location $env:RUNNER_TEMP
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_native_endpoint_installer.NativeEndpointInstallerTests'); assert not loader.errors and s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain qualified preview archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Bastion-V87-Windows-preview
+          path: ${{ runner.temp }}/bastion-preview/
+          if-no-files-found: error
+          retention-days: 7
