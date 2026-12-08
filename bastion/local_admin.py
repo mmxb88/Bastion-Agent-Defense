@@ -21,6 +21,25 @@ STREAM='local-admin-v66'
 
 
 def components(root,keys,*,initialize=False,external_witness=None,windows_lab=False):
+    return _components(root, keys, initialize=initialize, external_witness=external_witness,
+                       windows_lab=windows_lab, remote=None)
+
+
+def remote_components(root, keys, remote, *, windows_lab=False):
+    """Explicit mandatory remote admission of existing administrative state.
+
+    Trusted caller must retain the required profile and pinned witness key
+    independently of restorable state. No provisioning, migration or fallback.
+    """
+    from .remote_witness_client import WitnessClient
+    if (type(remote) is not WitnessClient or remote._instance != INSTANCE
+            or remote._stream != STREAM or EXTERNAL_KEY in keys):
+        raise ValueError('invalid required remote witness')
+    return _components(root, keys, initialize=False, external_witness=None,
+                       windows_lab=windows_lab, remote=remote)
+
+
+def _components(root,keys,*,initialize,external_witness,windows_lab,remote):
     from .local_service import _check
     if type(windows_lab) is not bool:
         raise ValueError('invalid storage profile')
@@ -52,6 +71,9 @@ def components(root,keys,*,initialize=False,external_witness=None,windows_lab=Fa
     if path is not None:
         ext=CheckpointStore(path,keys[EXTERNAL_KEY],instance=INSTANCE,stream=STREAM,initialize=initialize)
         checkpoint=ExternalCheckpoint(checkpoint,ext)
+    if remote is not None:
+        from .remote_checkpoint import RemoteCheckpoint
+        checkpoint = RemoteCheckpoint(checkpoint, remote)
     replay=ReplayStore(root/'admin-replay',audience=INSTANCE,capacity=CAPACITY,initialize=initialize)
     journal=AdminJournal(audit,checkpoint.read,checkpoint.advance)
     return journal,checkpoint,replay
