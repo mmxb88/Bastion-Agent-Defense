@@ -134,9 +134,11 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             if os.environ.get('BASTION_INSTALL_PROTECTED_LAB')=='1':
                 self.assertIsNotNone(operator)
                 app=Path(tempfile.mkdtemp(prefix='BastionAppLab-',dir=os.environ['ProgramData'])).resolve()
-                sid=re.search(r'S-1-5-80-(?:\d+-){4}\d+',command(str(sc),'showsid',name).stdout).group(0)
+                # Inert disposable fixture only: authenticated identities can read,
+                # but only administrators/SYSTEM can modify. Before SCM registration
+                # the future virtual service SID cannot be resolved by icacls.
                 command(str(system/'icacls.exe'),str(app),'/inheritance:r','/grant:r',
-                        '*S-1-5-32-544:(OI)(CI)F','*S-1-5-18:(OI)(CI)F','*'+sid+':(OI)(CI)RX')
+                        '*S-1-5-32-544:(OI)(CI)F','*S-1-5-18:(OI)(CI)F','*S-1-5-11:(OI)(CI)RX')
                 protected_fixture=app/'fixture.txt'
                 protected_fixture.write_bytes(b'approved')
                 policy=Path(temporary.name)/'protected.json'
