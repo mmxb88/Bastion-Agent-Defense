@@ -19,13 +19,27 @@ jobs:
           git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
           git -C source checkout --detach FETCH_HEAD
           test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git -C source rev-parse HEAD:bastion/active_gate.py)" = '46a890d199729af08adcbb1d2ef191a35aa358f8'
-          test "$(git -C source rev-parse HEAD:tests/test_active_gate.py)" = '2cbf55a45ec3d5be3ab92197c3939bdd60c5124b'
-          test "$(git -C source rev-parse HEAD:bastion/runtime.py)" = '0ba051544150bf192d69a4a4227debc9327369b6'
-          test "$(git -C source rev-parse HEAD:tests/test_runtime.py)" = '8987c0f4d26fb978717ba3f6c1d72a66862f5fe2'
-          test "$(git -C source rev-parse HEAD:bastion/watchdog.py)" = '3367ad2841b1168c4435d0668dcd3d2e43ac62fc'
-          test "$(git -C source rev-parse HEAD:bastion/backup_worker.py)" = '07dfcc5cf728884956d640db57e4eed292523e4d'
-          test "$(git -C source rev-parse HEAD:bastion/visibility.py)" = '1d25edec8e3e453b1bbedb5d6fc6175d3c4d5aee'
+          actual=$(git -C source rev-parse HEAD:bastion/active_gate.py)
+          if [ "$actual" != '46a890d199729af08adcbb1d2ef191a35aa358f8' ]; then echo 'Blob mismatch: bastion/active_gate.py'; exit 1; fi
+          echo 'Verified: bastion/active_gate.py'
+          actual=$(git -C source rev-parse HEAD:tests/test_active_gate.py)
+          if [ "$actual" != '2cbf55a45ec3d5be3ab92197c3939bdd60c5124b' ]; then echo 'Blob mismatch: tests/test_active_gate.py'; exit 1; fi
+          echo 'Verified: tests/test_active_gate.py'
+          actual=$(git -C source rev-parse HEAD:bastion/runtime.py)
+          if [ "$actual" != '0ba051544150bf192d69a4a4227debc9327369b6' ]; then echo 'Blob mismatch: bastion/runtime.py'; exit 1; fi
+          echo 'Verified: bastion/runtime.py'
+          actual=$(git -C source rev-parse HEAD:tests/test_runtime.py)
+          if [ "$actual" != '8987c0f4d26fb978717ba3f6c1d72a66862f5fe2' ]; then echo 'Blob mismatch: tests/test_runtime.py'; exit 1; fi
+          echo 'Verified: tests/test_runtime.py'
+          actual=$(git -C source rev-parse HEAD:bastion/watchdog.py)
+          if [ "$actual" != '3367ad2841b1168c4435d0668dcd3d2e43ac62fc' ]; then echo 'Blob mismatch: bastion/watchdog.py'; exit 1; fi
+          echo 'Verified: bastion/watchdog.py'
+          actual=$(git -C source rev-parse HEAD:bastion/backup_worker.py)
+          if [ "$actual" != '07dfcc5cf728884956d640db57e4eed292523e4d' ]; then echo 'Blob mismatch: bastion/backup_worker.py'; exit 1; fi
+          echo 'Verified: bastion/backup_worker.py'
+          actual=$(git -C source rev-parse HEAD:bastion/visibility.py)
+          if [ "$actual" != '1d25edec8e3c453b1bbedb5d6fc6175d3c4d5aee' ]; then echo 'Blob mismatch: bastion/visibility.py'; exit 1; fi
+          echo 'Verified: bastion/visibility.py'
       - name: Qualify actual HTTP admission and runtime regressions
         working-directory: source
         shell: bash
