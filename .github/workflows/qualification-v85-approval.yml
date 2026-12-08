@@ -1,4 +1,4 @@
-name: One-off V85 triage and multi-sensor qualification
+name: One-off V85 endpoint evidence qualification
 on:
   push:
     branches: [candidate-v85-controlled-containment]
@@ -46,11 +46,15 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/process_review.py) -ne '6c7a57ee635875a82f5506e49a0afe0663cefa8c') { throw 'process review source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_process_review.py) -ne 'bba9a2795a375d6b08a85f863a503a4849ab80de') { throw 'process review tests mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_defensive_lab.py) -ne '0fa21faad1519f157edf94d9cc2ad128a5236a56') { throw 'defensive lab mismatch' }
-      - name: Triage and multi-sensor native regression qualification
+          if ((git -C source rev-parse HEAD:bastion/endpoint_journal.py) -ne '7f7cff157a9771d0a15dcad40eb3784fbe96e2db') { throw 'endpoint journal source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_endpoint_journal.py) -ne 'e0a4375cba20dccd7fa7a46cf4754121fb3c2476') { throw 'endpoint journal tests mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/audit.py) -ne 'f61af62f406eefcbdc1d50e9506de48e9f4bd6b3') { throw 'audit dependency mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/checkpoint_store.py) -ne '8efaba13f2f88d80feba1aa3b822679194869a62') { throw 'anchor dependency mismatch' }
+      - name: Endpoint evidence and native regression qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V85_APPROVAL_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint','test_windows_security_log','test_authentication_review','test_endpoint_review','test_process_review','test_defensive_lab']); assert s.countTestCases()==102; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==102 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint','test_windows_security_log','test_authentication_review','test_endpoint_review','test_process_review','test_defensive_lab','test_endpoint_journal']); assert s.countTestCases()==109; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==109 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
