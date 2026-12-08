@@ -87,10 +87,10 @@ class PersistentEndpointService:
 
 
 def persistent_service(name,state,secret_root,sid,asset,report,*,
-                       process_interval=1,startup_timeout=30,history=False):
+                       process_interval=1,startup_timeout=30,history=False,integrity_monitor=None):
     """Run the pre-provisioned local-witness profile under SCM.
 
-    Native TCP observation is scoped to this service process, not the host.
+    Selected-instance and aggregate host TCP observations remain separate.
     The collector credential is reserved for a trusted future ingestion adapter.
     No key or event input is exposed by this entry point.
     """
@@ -103,7 +103,7 @@ def persistent_service(name,state,secret_root,sid,asset,report,*,
                                                 frozenset({'decoy_access'}))}
         return build_review(asset,collectors,audience=name,expected_sid=sid,
                             pid=os.getpid(),journal=journal,
-                            process_interval=process_interval)
+                            process_interval=process_interval,integrity_monitor=integrity_monitor)
     def deliver(result):
         if result.evidence=='unavailable':
             return report(result)
