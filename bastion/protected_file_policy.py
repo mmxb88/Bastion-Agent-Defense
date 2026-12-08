@@ -47,7 +47,7 @@ def decode_policy(raw,pin):
     return ProtectedFileMonitor(root,data['files'])
 
 
-def load_policy(path,pin):
+def read_policy(path,pin):
     path=Path(path)
     if not path.is_absolute() or path.resolve(strict=True)!=path:
         raise ValueError('unaliased policy path required')
@@ -64,4 +64,9 @@ def load_policy(path,pin):
             raise ValueError('policy changed during read')
         if native is None and _signature(os.fstat(f.fileno()))!=_signature(st):
             raise ValueError('policy changed during read')
-    return decode_policy(raw,pin)
+    decode_policy(raw,pin)
+    return raw
+
+
+def load_policy(path,pin):
+    return decode_policy(read_policy(path,pin),pin)
