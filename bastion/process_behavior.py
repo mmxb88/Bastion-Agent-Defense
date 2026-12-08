@@ -26,7 +26,7 @@ class Assessment:
 class ProcessBehavior:
     """Consume each drain once, in order, from one trusted monitor.
 
-    Receipt-time windows are not original process creation timestamps.
+    Snapshot-completion windows are not original process creation timestamps.
     Count only changes, not baseline inventory. A visibility fault invalidates
     the window until a new explicitly constructed observation session.
     """
@@ -43,6 +43,7 @@ class ProcessBehavior:
         self._burst, self._parent_burst, self._churn = burst,parent_burst,churn
         self._clock = clock
         self._last = None
+        self._last_observed = None
         self._samples = 0
         self._events = deque()
         self._parents = Counter()
@@ -104,11 +105,22 @@ class ProcessBehavior:
             except Exception:
                 return self._fail('clock_invalid')
             incoming = []
+            last_observed = self._last_observed
+            received = 0
             try:
                 for batch in report.batches:
-                    incoming.extend(self._batch(batch))
-                    if len(incoming) > self._capacity:
+                    events = self._batch(batch)
+                    stamp = batch.observed_at
+                    if (type(stamp) not in (int,float) or not isfinite(stamp)
+                            or not 0 <= stamp <= now
+                            or (last_observed is not None and stamp < last_observed)):
+                        return self._fail('invalid_observation_time')
+                    last_observed = stamp
+                    received += len(events)
+                    if received > self._capacity:
                         return self._fail('analysis_capacity')
+                    if stamp > now-self._window:
+                        incoming.extend((stamp,kind,parent) for kind,parent in events)
             except ValueError:
                 return self._fail('invalid_report')
             while self._events and self._events[0][0] <= now-self._window:
@@ -120,12 +132,13 @@ class ProcessBehavior:
                         del self._parents[parent]
             if len(self._events) + len(incoming) > self._capacity:
                 return self._fail('analysis_capacity')
-            for kind,parent in incoming:
-                self._events.append((now,kind,parent))
+            for stamp,kind,parent in incoming:
+                self._events.append((stamp,kind,parent))
                 self._counts[kind] += 1
                 if parent is not None:
                     self._parents[parent] += 1
             self._last, self._samples = now, report.samples
+            self._last_observed = last_observed
             starts, ends, changes = (self._counts[k] for k in ('appear','depart','change'))
             largest = max(self._parents.values(), default=0)
             signals = []
