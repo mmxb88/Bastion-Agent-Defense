@@ -107,7 +107,7 @@ class ProcessReview:
             self._now()
         except Exception:
             self._fault='clock_invalid'
-            return Review(self._fault,process)
+            return Review(self._fault)
         kinds=tuple(sorted({kind for _,kind,_ in self._recent}))
         tiers={tier for _,_,tier in self._recent}
         tier=('urgent_review' if 'urgent_review' in tiers else
