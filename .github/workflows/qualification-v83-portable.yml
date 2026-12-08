@@ -25,7 +25,7 @@ jobs:
           echo 'Verified: bastion/active_monitor.py'
           test "$(git -C source rev-parse HEAD:bastion/durable.py)" = 'e78151e04aa0aa576e99ceaf6e0e93c986f7726f' || { echo 'Blob mismatch: bastion/durable.py'; exit 1; }
           echo 'Verified: bastion/durable.py'
-          test "$(git -C source rev-parse HEAD:bastion/local_service.py)" = '80a42e911bf0f442c19f263ff0c399165ba1d8f8' || { echo 'Blob mismatch: bastion/local_service.py'; exit 1; }
+          test "$(git -C source rev-parse HEAD:bastion/local_service.py)" = 'f9e3472b5921a9ae193dad0d6ecd0be450d77f28' || { echo 'Blob mismatch: bastion/local_service.py'; exit 1; }
           echo 'Verified: bastion/local_service.py'
           test "$(git -C source rev-parse HEAD:bastion/service_core.py)" = '9c80fd2789f70e0ae5c9a176beb874784b03bc76' || { echo 'Blob mismatch: bastion/service_core.py'; exit 1; }
           echo 'Verified: bastion/service_core.py'
@@ -47,6 +47,8 @@ jobs:
           echo 'Verified: tests/test_monitored_core.py'
           test "$(git -C source rev-parse HEAD:tests/test_native_scm_monitored.py)" = 'fc5a897fb0a5830bb9c10e1ca4df9b1fe1796e95' || { echo 'Blob mismatch: tests/test_native_scm_monitored.py'; exit 1; }
           echo 'Verified: tests/test_native_scm_monitored.py'
+          test "$(git -C source rev-parse HEAD:tests/test_local_service.py)" = 'b141306f5c9b282b5dc8afbeec2f2784885637b5' || { echo 'Blob mismatch: tests/test_local_service.py'; exit 1; }
+          echo 'Verified: tests/test_local_service.py'
       - name: Prepare native Tk and virtual display
         shell: bash
         run: |
