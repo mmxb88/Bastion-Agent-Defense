@@ -1,7 +1,7 @@
 import json
 import time
 import unittest
-from threading import Thread
+from threading import Event as ThreadEvent, Thread
 from wsgiref.simple_server import make_server
 from bastion.audit import AuditError
 from bastion.containment import Scope
@@ -67,14 +67,31 @@ class RuntimeTests(unittest.TestCase):
 
     def test_real_http_lifecycle_and_restore(self):
         self.configure()
+        # Force the first publication to have captured an empty horizon before
+        # the HTTP denial. Its commit can succeed after the event was observed.
+        entered,release=ThreadEvent(),ThreadEvent()
+        advance=self.store._advance
+        def delayed_first(old,new):
+            if old[0]==0:
+                entered.set()
+                if not release.wait(10):
+                    raise RuntimeError('fixture publication barrier timed out')
+            return advance(old,new)
+        self.store._advance=delayed_first
         r=self.start(allow_empty=True)
+        self.addCleanup(release.set)
+        self.assertTrue(entered.wait(5))
         server=self.listen(r)
         self.assertEqual(self.backend.approve(Scope('api','alice'),30,approval_id='test').status,'contained')
         self.assertEqual(self.request()[0],403)
         self.assertEqual(self.request('bob')[0],200)
         self.until(lambda:r._sink.snapshot()['observed']==1)
-        initial=r.health().backup.successes
-        self.until(lambda:r.health().backup.successes>initial)
+        self.assertEqual(r.health().backup.successes,0)
+        self.assertEqual(len(r.horizon._events),1)
+        release.set()
+        # The first commit is deliberately empty. The second begins only
+        # after that commit, and therefore includes the observed event.
+        self.until(lambda:r.health().backup.successes>=2)
         server.shutdown()
         self.assertTrue(r.close(2))
         self.store=self.open()
