@@ -61,12 +61,19 @@ class AnchoredPersistenceBaseline:
             raise AuditError('reference pin mismatch')
 
     def compare(self,snapshots):
+        return self._compare(snapshots,partial=False)
+
+    def compare_partial(self,snapshots):
+        return self._compare(snapshots,partial=True)
+
+    def _compare(self,snapshots,*,partial):
         with self._lock:
             if self._fault:
                 raise AuditError('reference recovery required')
             try:
                 self._verify()
-                result=self._baseline.compare(self._raw,snapshots)
+                compare=self._baseline.compare_partial if partial else self._baseline.compare
+                result=compare(self._raw,snapshots)
                 self._verify()
                 return result
             except Exception as exc:
