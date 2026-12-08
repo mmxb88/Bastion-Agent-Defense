@@ -1,0 +1,37 @@
+name: V87 pinned file integrity review
+on:
+  push:
+    branches: [candidate-v87-endpoint-dashboard]
+    paths:
+      - '.github/workflows/qualification-v87-file-integrity.yml'
+permissions:
+  contents: read
+jobs:
+  file-integrity:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/distribution_manifest.py) -ne '35f62a2e5ffc3a6eebb011c914bb8099da507e8e') { throw 'blob mismatch bastion/distribution_manifest.py' }
+          if ((git -C source rev-parse HEAD:bastion/file_integrity_review.py) -ne '6f6ffb14ab5be0411711472a09f386b73b5626d1') { throw 'blob mismatch bastion/file_integrity_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_file_integrity_review.py) -ne '3066d089b056e20eb24b2a46fafb88f74a052c81') { throw 'blob mismatch tests/test_file_integrity_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_distribution_manifest.py) -ne '40d54c56a25f17b239e070c7e3d54ca44d6ebefe') { throw 'blob mismatch tests/test_distribution_manifest.py' }
+      - name: Actual temporary-file mutations and inventory contracts
+        working-directory: source
+        run: |
+          python -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD;$PWD\tests"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_file_integrity_review','test_distribution_manifest']); assert not loader.errors and s.countTestCases()==15; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==15 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
