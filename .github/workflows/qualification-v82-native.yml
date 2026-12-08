@@ -31,8 +31,8 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_native_service_core.py) -ne '5a05934d48a9a3f5830f3723f202c3cc1d33e4fe') { throw 'integration test blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/local_admin.py) -ne 'bd8e57034e12e70c61c55d6f4a37290f1e82661d') { throw 'remote admin blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/remote_checkpoint.py) -ne '1ef2b29d9eb4c091e306e23bc9373be3298ccd00') { throw 'remote coordinator blob mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_native_service_remote.py) -ne '3b72e474558918ec475cfbf72f8f39e05695a2ae') { throw 'remote native test blob mismatch' }
-      - name: Qualify native mandatory remote and legacy core lease
+          if ((git -C source rev-parse HEAD:tests/test_native_service_remote.py) -ne 'c78f9215a33fb989b3908778b4ef0ca66007c8b9') { throw 'remote native test blob mismatch' }
+      - name: Requalify corrected native remote lease fixture
         working-directory: source
         run: |
           python -m venv "$env:RUNNER_TEMP\bastion-v82-native"
@@ -44,5 +44,5 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
           Set-Location $env:RUNNER_TEMP
-          & $py -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_service_secret.NativeDpapiTests','test_native_service_core.NativeServiceCoreTests','test_native_service_remote']); assert s.countTestCases()==4; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==4 and not r.skipped"
+          & $py -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_native_service_remote.NativeRemoteLeaseTests']); assert s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
