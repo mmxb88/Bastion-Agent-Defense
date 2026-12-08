@@ -1,0 +1,53 @@
+name: V89 native critical configuration lifecycle
+on:
+  push:
+    branches: [candidate-v89-sensitive-configuration]
+    paths:
+      - '.github/workflows/qualification-v89-native-critical.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+      - name: Build V89 preview and verify archive identity
+        working-directory: source
+        run: |
+          $stage = "$env:RUNNER_TEMP\bastion-v89-packages"
+          python -B -m pip install --disable-pip-version-check --no-compile --target "$stage" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -c "from importlib.metadata import distributions; import sys; ds=[d for d in distributions(path=[sys.argv[1]]) if d.metadata['Name']=='bastion-agent-defense']; assert len(ds)==1 and ds[0].version=='0.89.0a1'" "$stage"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = "$env:RUNNER_TEMP\Bastion-V89-Windows-preview.zip"
+          python -B deploy/windows/build_preview.py --stage "$stage" --output "$zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          Write-Host "V89_NATIVE_ARCHIVE_SHA256=$hash"
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\bastion-extracted"
+      - name: Qualify installed service and restricted operator on disposable Windows
+        working-directory: source
+        env:
+          BASTION_ENDPOINT_INSTALL_LAB: '1'
+          BASTION_INSTALL_OPERATOR_LAB: '1'
+          BASTION_INSTALL_PROTECTED_LAB: '1'
+          BASTION_INSTALL_CRITICAL_LAB: '1'
+        run: |
+          $env:BASTION_INSTALL_PREVIEW = "$env:RUNNER_TEMP\bastion-extracted"
+          $env:BASTION_SCM_STAGE = "$env:BASTION_INSTALL_PREVIEW\packages"
+          $env:PYTHONPATH = "$PWD\tests;$env:BASTION_SCM_STAGE"
+          Set-Location $env:RUNNER_TEMP
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_native_endpoint_installer.NativeEndpointInstallerTests'); assert not loader.errors and s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
