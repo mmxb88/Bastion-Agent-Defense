@@ -47,11 +47,15 @@ class AuthenticationMonitor:
                 return AuthenticationReview('degraded')
 
     def _poll(self):
+        before=self._clock()
+        if type(before) not in (int,float) or not isfinite(before):
+            raise ValueError('invalid clock')
+        snap=self._source(limit=self._limit)
         now=self._clock()
         if (type(now) not in (int,float) or not isfinite(now)
-                or self._last is not None and (now<self._last or now-self._last>self._window)):
+                or now<before or now-before>self._window
+                or self._last is not None and (before<self._last or now-self._last>self._window)):
             raise ValueError('clock discontinuity')
-        snap=self._source(limit=self._limit)
         if (type(snap) is not SecuritySnapshot or snap.status!='ok'
                 or type(snap.events) is not tuple or len(snap.events)>self._limit
                 or type(snap.limit_reached) is not bool
