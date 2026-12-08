@@ -1,0 +1,14 @@
+V83 opt-in active application admission gate
+Commit 13abcea5cbe61c9a332c091ca770fc2f2f8efd62
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47972131277
+Job 147160545129
+Ubuntu 24.04, CPython 3.12.3, x86_64.
+7 exact blobs verified. 16 tests, 0.275s, all passed, zero skips.
+Eight new gate tests plus eight legacy runtime tests.
+Actual loopback HTTP: normal access, authenticated containment, backup
+publication failure, configuration tamper and stop admission.
+Visibility/context failure and health exception injected in tests.
+Initial workflow 47971814175 refused mismatched visibility blob literal;
+corrected transcription only, production code unchanged.
+Request-time application admission only; no native endpoint or continuous
+monitoring, in-flight cancellation, or ARTEX efficacy qualified.
