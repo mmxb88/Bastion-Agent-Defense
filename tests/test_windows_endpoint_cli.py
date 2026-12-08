@@ -55,7 +55,7 @@ class EndpointCliContracts(unittest.TestCase):
                     cli.run('run',NAME,SID,'lab',*self.paths)
                     _,admit,shutdown=scm.call_args.args
                     self.assertTrue(admit())
-                    factory.assert_called_once_with(NAME,*self.paths[:2],SID,'lab',sink.return_value)
+                    factory.assert_called_once_with(NAME,*self.paths[:2],SID,'lab',sink.return_value,history=True)
                     self.assertTrue(scm.call_args.kwargs['idle']())
                     self.assertTrue(shutdown())
                     service.shutdown.assert_called_once()
