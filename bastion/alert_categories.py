@@ -13,7 +13,9 @@ def categories(report):
     mask=256 if report.visibility=='degraded' else 0
     process=report.process
     if process is not None:
-        if process.process is not None and process.process.status=='review':
+        if process.process is not None and (process.process.status=='review' or
+                (process.status=='process_visibility_uncertain' and
+                 process.process.status=='visibility_uncertain' and process.process.signals)):
             mask|=1
         if process.security_events and process.security_tier in ('review','urgent_review'):
             mask|=128
