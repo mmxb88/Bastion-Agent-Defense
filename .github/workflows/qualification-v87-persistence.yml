@@ -48,11 +48,14 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne '806ffe5a2be000ecec253a8b642c469abcb70414') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
           if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne '25a102c8050652475de193383932a479d02d7234') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_install_plan.py) -ne 'e30f3f3d0a953fe504b811015839b5c1324df1cd') { throw 'blob mismatch tests/test_windows_install_plan.py' }
+          if ((git -C source rev-parse HEAD:bastion/protected_file_review.py) -ne '5e7aaef8fc5f544ccfe091a4f1133d28176f0cc7') { throw 'blob mismatch bastion/protected_file_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_protected_file_review.py) -ne '7f1a59742b1976593ef442fdd394415e5184e0ee') { throw 'blob mismatch tests/test_protected_file_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/distribution_manifest.py) -ne 'd30bb56e1c0c0fb59fb942531e66ba10dc84c5a2') { throw 'blob mismatch bastion/distribution_manifest.py' }
       - name: Native persistence and integrated endpoint review
         working-directory: source
         run: |
           python -m pip install --disable-pip-version-check .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD;$PWD\tests"
-          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_persistence_review','test_windows_service_review','test_windows_task_review','test_persistence_integration','test_windows_endpoint_profile','test_endpoint_review','test_host_network_integration','test_persistence_baseline','test_anchored_persistence','test_windows_install_plan']); assert not loader.errors and s.countTestCases()==71; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==71 and not r.skipped"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_persistence_review','test_windows_service_review','test_windows_task_review','test_persistence_integration','test_windows_endpoint_profile','test_endpoint_review','test_host_network_integration','test_persistence_baseline','test_anchored_persistence','test_windows_install_plan','test_protected_file_review']); assert not loader.errors and s.countTestCases()==79; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==79 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
