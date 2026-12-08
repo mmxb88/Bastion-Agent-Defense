@@ -96,6 +96,48 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(monitor.drain().status,'sample_gap')
         self.assertEqual(monitor.drain().batches,())
 
+    def test_independent_watchdog_preserves_accepted_batch(self):
+        entered,release=Event(),Event()
+        calls=[0]
+        def source():
+            calls[0]+=1
+            if calls[0]==1:
+                return (self.a,)
+            if calls[0]==2:
+                return (self.a,self.b)
+            entered.set()
+            release.wait(5)
+            return (self.a,)
+        monitor=ProcessMonitor(interval=.01,max_gap=.2,source=source)
+        self.addCleanup(monitor.close,2)
+        self.addCleanup(release.set)
+        monitor.start()
+        self.assertTrue(entered.wait(2))
+        # Do not drain until the watchdog independently exits.
+        monitor._watchdog.join(3)
+        self.assertFalse(monitor._watchdog.is_alive())
+        self.assertTrue(monitor._stop.is_set())
+        report=monitor.drain()
+        self.assertEqual(report.status,'sample_gap')
+        self.assertEqual(report.samples,2)
+        self.assertEqual(len(report.batches),1)
+        self.assertEqual(report.batches[0].appeared,(self.b,))
+        self.assertFalse(monitor.close(0))
+        release.set()
+        self.assertTrue(monitor.close(2))
+        self.assertEqual(monitor.drain().batches,())
+        self.assertEqual(monitor.drain().status,'sample_gap')
+
+    def test_watchdog_shutdown_during_normal_operation(self):
+        monitor=ProcessMonitor(interval=.01,source=lambda:(self.a,))
+        self.addCleanup(monitor.close,2)
+        monitor.start()
+        until(monitor,lambda r:r.status=='healthy')
+        self.assertTrue(monitor.close(2))
+        self.assertFalse(monitor._thread.is_alive())
+        self.assertFalse(monitor._watchdog.is_alive())
+        self.assertEqual(monitor.drain().status,'stopped')
+
     def test_invalid_policy_and_stop_before_start(self):
         for kw in ({'interval':False},{'max_gap':1},{'max_pending':0},
                    {'max_batches':129},{'capacity':False},{'source':1}):
