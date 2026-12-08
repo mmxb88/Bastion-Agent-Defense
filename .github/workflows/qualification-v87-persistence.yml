@@ -38,11 +38,15 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/persistence_baseline.py) -ne '5d45310705e2745625151772e1995ab26ba7dc6d') { throw 'blob mismatch bastion/persistence_baseline.py' }
           if ((git -C source rev-parse HEAD:bastion/alert_categories.py) -ne '7104960e16571a8c6cc0c82ff21b789c7f0af22c') { throw 'blob mismatch bastion/alert_categories.py' }
           if ((git -C source rev-parse HEAD:bastion/endpoint_journal.py) -ne 'a367def146614371e998887d918c163143329820') { throw 'blob mismatch bastion/endpoint_journal.py' }
+          if ((git -C source rev-parse HEAD:tests/test_anchored_persistence.py) -ne '0554bbd306366e403c3dc331d5a63f1dcdb39a07') { throw 'blob mismatch tests/test_anchored_persistence.py' }
+          if ((git -C source rev-parse HEAD:bastion/anchored_persistence.py) -ne '904aa8aae41d49a2c549f303f57b0202c4d52632') { throw 'blob mismatch bastion/anchored_persistence.py' }
+          if ((git -C source rev-parse HEAD:bastion/checkpoint_store.py) -ne '8efaba13f2f88d80feba1aa3b822679194869a62') { throw 'blob mismatch bastion/checkpoint_store.py' }
+          if ((git -C source rev-parse HEAD:bastion/witness.py) -ne '704099967220cd2513aa8dc469fc1908d94c3810') { throw 'blob mismatch bastion/witness.py' }
       - name: Native persistence and integrated endpoint review
         working-directory: source
         run: |
           python -m pip install --disable-pip-version-check .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD;$PWD\tests"
-          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_persistence_review','test_windows_service_review','test_windows_task_review','test_persistence_integration','test_windows_endpoint_profile','test_endpoint_review','test_host_network_integration','test_persistence_baseline']); assert not loader.errors and s.countTestCases()==57; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==57 and not r.skipped"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_persistence_review','test_windows_service_review','test_windows_task_review','test_persistence_integration','test_windows_endpoint_profile','test_endpoint_review','test_host_network_integration','test_persistence_baseline','test_anchored_persistence']); assert not loader.errors and s.countTestCases()==64; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==64 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
