@@ -1,6 +1,7 @@
 """Portable service lifecycle fixtures; not native SCM qualification."""
 import tempfile
 from time import perf_counter
+from threading import Event as ThreadEvent
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -115,6 +116,57 @@ class EndpointServiceContractTests(unittest.TestCase):
 
 
 class EndpointServiceIntegrationTests(unittest.TestCase):
+    def test_watchdog_loss_preserves_signed_urgent_journal_and_faults_service(self):
+        entered,block,release=ThreadEvent(),ThreadEvent(),ThreadEvent()
+        identity=ProcessIdentity(42,100)
+        def source():
+            if block.is_set():
+                entered.set()
+                release.wait(8)
+            return (ProcessSample(42,1,'fixture.exe'),)
+        monitor=ProcessMonitor(interval=.01,max_gap=.5,observation_clock=perf_counter,source=source)
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            audit=Audit(root/'audit.db',KEY,stream='endpoint')
+            anchor=CheckpointStore(root/'anchor.db',b'b'*32,instance='lab',
+                                   stream='endpoint',initialize=True)
+            journal=EndpointJournal(audit,anchor.read,anchor.advance,asset='lab')
+            review=EndpointReview('lab',{'sensor':Collector(KEY,frozenset({'lab'}),
+                frozenset({'decoy_access'}))},audience='lab',monitor=monitor,
+                identity=identity,identity_source=lambda pid:identity,
+                tcp_source=lambda **kw:(),wall_clock=lambda:100,journal=journal)
+            reports=[]
+            def deliver(report):
+                reports.append(report)
+                return True
+            service=EndpointService(review,deliver)
+            try:
+                self.assertTrue(service.admit())
+                event=Envelope('sensor','lab','watchdog-one',100,Event('lab','fixture','decoy_access'))
+                self.assertEqual(review.ingest(event,sign(event,KEY)).tier,'urgent_review')
+                block.set()
+                self.assertTrue(entered.wait(2))
+                monitor._watchdog.join(3)
+                self.assertFalse(monitor._watchdog.is_alive())
+                # No poll or drain was needed to trigger the independent watchdog.
+                with self.assertRaisesRegex(RuntimeError,'visibility or evidence unavailable'):
+                    service.inspect()
+                result=reports[-1]
+                self.assertEqual((result.visibility,result.priority,result.evidence),
+                                 ('degraded','urgent_review','retained'))
+                self.assertEqual(result.process.status,'process_visibility_uncertain')
+                self.assertEqual(journal.latest().categories,384)
+                self.assertEqual(journal.latest().priority,'urgent_review')
+                self.assertEqual(service.state,'fault')
+                release.set()
+                with self.assertRaisesRegex(RuntimeError,'no clean shutdown'):
+                    service.shutdown()
+                self.assertEqual(service.state,'fault')
+                self.assertFalse(monitor._thread.is_alive())
+            finally:
+                release.set()
+                review.close(2)
+
     def test_real_monitor_and_persistent_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
