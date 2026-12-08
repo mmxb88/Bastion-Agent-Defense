@@ -6,6 +6,7 @@ grant Security channel read access. No administrative action is performed here.
 """
 import argparse
 import re
+import sys
 from pathlib import Path
 from .containment import _identifier
 from .windows_endpoint_profile import _require_service_identity
@@ -51,10 +52,12 @@ def _installed_monitor(roots,pin):
     return FileIntegrityMonitor(root/'code',raw,pin)
 
 
-def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None):
+def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None,auto_start=False):
     if (mode not in ('provision','run') or type(name) is not str
             or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',name) or not _identifier(asset)):
         raise ValueError('invalid service configuration')
+    if type(auto_start) is not bool or (auto_start and code_pin is None):
+        raise ValueError('invalid installed startup policy')
     if reader is not None:
         from .windows_status_access import validate
         validate(reader,sid)
@@ -66,7 +69,13 @@ def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None)
             roots=_locations((storage,secrets,reports),new=True)
             if code_pin is not None and _installed_monitor(roots,code_pin).poll().status!='matched':
                 raise RuntimeError('installed code integrity refused')
-            state.provision(roots[0],roots[1],sid,name,asset,**({'reference':True} if code_pin is not None else {}))
+            options={}
+            if code_pin is not None:
+                from .windows_install_plan import InstallPlan
+                plan=InstallPlan(str(roots[0].parent.parent),str(Path(sys._base_executable)),
+                                 sid,reader=reader,code_pin=code_pin,auto_start=auto_start)
+                options.update(reference=True,installation_plan=plan)
+            state.provision(roots[0],roots[1],sid,name,asset,**options)
             if reader is None:
                 status.provision(roots[2])
             else:
@@ -102,10 +111,11 @@ def main(argv=None):
         parser.add_argument('--'+flag,required=True)
     parser.add_argument('--status-reader-sid')
     parser.add_argument('--installed-code-sha256')
+    parser.add_argument('--installed-auto-start',action='store_true')
     args=parser.parse_args(argv)
     try:
         return run(args.mode,args.name,args.sid,args.asset,args.state,
-                   args.secret_dir,args.status_dir,reader=args.status_reader_sid,code_pin=args.installed_code_sha256)
+                   args.secret_dir,args.status_dir,reader=args.status_reader_sid,code_pin=args.installed_code_sha256,auto_start=args.installed_auto_start)
     except Exception:
         # Never print keys, file contents, or exception details.
         return 2
