@@ -1,0 +1,8 @@
+V85 defensive characterization
+Commit 9c16056c72c66671398c794c13d515317c49be8c
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47998589551
+Job 147247933911
+101 passed, zero skips, 4.379s.
+LAB_SUMMARY=benign_review:1,benign_total:3,fixture_review:3,fixture_total:3,fault_degraded:3,fault_total:3
+Fixture observation elapsed times (ms): quiet .037; successful_auth .059; busy_workers 20.273; failed_auth .051; combined_activity 20.581; signed_decoy .127; tcp_loss .034; auth_loss .034; process_loss_with_alert .197.
+Synthetic characterization only; review is not malicious classification. Timings are fixture observation durations, not native response latency. No field precision/recall or attack efficacy established.
