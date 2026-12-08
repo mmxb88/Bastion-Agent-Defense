@@ -87,23 +87,27 @@ class PersistentEndpointService:
 
 
 def persistent_service(name,state,secret_root,sid,asset,report,*,
-                       process_interval=1,startup_timeout=30,history=False,integrity_monitor=None):
+                       process_interval=1,startup_timeout=30,history=False,integrity_monitor=None,reference=False):
     """Run the pre-provisioned local-witness profile under SCM.
 
     Selected-instance and aggregate host TCP observations remain separate.
     The collector credential is reserved for a trusted future ingestion adapter.
     No key or event input is exposed by this entry point.
     """
-    if type(history) is not bool:
+    if type(history) is not bool or type(reference) is not bool:
         raise ValueError('invalid history policy')
     journal_ref=[]
     def builder(journal,keys):
         journal_ref.append(journal)
         collectors={'endpoint-local':Collector(keys.telemetry,frozenset({asset}),
                                                 frozenset({'decoy_access'}))}
+        options={}
+        if reference:
+            from .windows_endpoint_state import load_reference
+            options['persistence_reference']=load_reference(state,keys,asset)
         return build_review(asset,collectors,audience=name,expected_sid=sid,
                             pid=os.getpid(),journal=journal,
-                            process_interval=process_interval,integrity_monitor=integrity_monitor)
+                            process_interval=process_interval,integrity_monitor=integrity_monitor,**options)
     def deliver(result):
         if result.evidence=='unavailable':
             return report(result)
@@ -116,7 +120,7 @@ def persistent_service(name,state,secret_root,sid,asset,report,*,
             return False
         return report(result,history=entries)
     return PersistentEndpointService(
-        lambda:open_state(state,secret_root,sid,name,asset),builder,deliver if history else report,
+        lambda:open_state(state,secret_root,sid,name,asset,**({'reference':True} if reference else {})),builder,deliver if history else report,
         startup_timeout=startup_timeout)
 
 
