@@ -45,7 +45,7 @@ def checked_tree(root):
             _shape(Path(directory)/name,False)
 
 
-def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
+def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None,protected_policy=None,protected_pin=None):
     if sys.platform!='win32' or not ctypes.WinDLL('shell32').IsUserAnAdmin():
         raise RuntimeError('administrator Windows installer required')
     system=Path(os.environ['SystemRoot'])/'System32'
@@ -105,6 +105,17 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
     sid=ids.pop()
     # Validate reader and paths before any installation changes.
     InstallPlan(str(root),str(interpreter),sid,reader=reader)
+    policy_raw=None
+    if (protected_policy is None)!=(protected_pin is None):
+        raise ValueError('protected policy and independent pin required together')
+    if protected_policy is not None:
+        from bastion.protected_file_policy import read_policy,decode_policy
+        policy_raw=read_policy(protected_policy,protected_pin)
+        monitor=decode_policy(policy_raw,protected_pin)
+        if monitor._root==root or root in monitor._root.parents or monitor._root in root.parents:
+            raise ValueError('protected application must be separate from Bastion')
+        if monitor.poll().status!='matched':
+            raise ValueError('protected application reference refused')
     original=descriptor()
     if sid in original:
         raise ValueError('existing Security ACE requires review')
@@ -134,12 +145,18 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
     # The manifest itself is outside the monitored tree, under the protected root.
     code_manifest=inventory(code)
     code_pin=hashlib.sha256(code_manifest).hexdigest()
-    plan=InstallPlan(str(root),str(interpreter),sid,reader=reader,code_pin=code_pin,auto_start=auto_start)
+    plan=InstallPlan(str(root),str(interpreter),sid,reader=reader,code_pin=code_pin,auto_start=auto_start,protected_pin=protected_pin)
     baseline=root/'code.manifest.json'
     with baseline.open('xb') as f:
         f.write(code_manifest)
         f.flush()
         os.fsync(f.fileno())
+    policy_path=root/'protected-policy.json'
+    if policy_raw is not None:
+        with policy_path.open('xb') as f:
+            f.write(policy_raw)
+            f.flush()
+            os.fsync(f.fileno())
     data=root/'data'
     data.mkdir()
     # Management record is not readable through the service's non-inherited
@@ -157,6 +174,8 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
         command(acl,str(root),'/grant:r','*'+sid+':RX')
         command(acl,str(code),'/grant:r','*'+sid+':(OI)(CI)RX','/T')
         command(acl,str(baseline),'/grant:r','*'+sid+':R')
+        if policy_raw is not None:
+            command(acl,str(policy_path),'/grant:r','*'+sid+':R')
         command(acl,str(data),'/grant:r','*'+sid+':(OI)(CI)M')
         if reader is not None:
             # Non-inherited traverse/read on parents only. The service creates
@@ -263,6 +282,8 @@ def main(argv=None):
     parser.add_argument('--manifest',type=Path)
     parser.add_argument('--manifest-sha256')
     parser.add_argument('--status-reader-sid')
+    parser.add_argument('--protected-policy',type=Path)
+    parser.add_argument('--protected-policy-sha256')
     parser.add_argument('--auto-start',action='store_true')
     parser.add_argument('--confirm-trusted-staging',action='store_true')
     args=parser.parse_args(argv)
@@ -274,10 +295,11 @@ def main(argv=None):
             with args.manifest.open('rb') as f:
                 manifest=f.read(_MAX_MANIFEST+1)
             install(args.staged_packages,manifest,args.manifest_sha256,auto_start=args.auto_start,
-                    reader=args.status_reader_sid)
+                    reader=args.status_reader_sid,protected_policy=args.protected_policy,
+                    protected_pin=args.protected_policy_sha256)
             print('Bastion endpoint SCM installation admitted.')
         else:
-            if args.staged_packages or args.manifest or args.manifest_sha256 or args.auto_start or args.confirm_trusted_staging or args.status_reader_sid:
+            if args.staged_packages or args.manifest or args.manifest_sha256 or args.auto_start or args.confirm_trusted_staging or args.status_reader_sid or args.protected_policy or args.protected_policy_sha256:
                 parser.error('unregister does not accept installation options')
             unregister()
             print('Bastion endpoint service removed; installation files retained.')
