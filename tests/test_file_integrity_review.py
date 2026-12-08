@@ -1,5 +1,6 @@
 import hashlib
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,3 +67,18 @@ class FileIntegrityTests(unittest.TestCase):
         monitor=self.monitor(clock=lambda:next(clock))
         self.assertEqual(monitor.poll().status,'matched')
         self.assertEqual(monitor.poll().status,'unavailable')
+
+    @unittest.skipUnless(sys.platform=='win32','native Windows handle sharing')
+    def test_native_read_handle_refuses_write_and_delete(self):
+        from bastion.distribution_manifest import _open_read
+        with _open_read(self.target) as (handle,identity):
+            self.assertIsNotNone(identity)
+            self.assertEqual(handle.read(),b'approved fixture')
+            with self.assertRaises(OSError):
+                with self.target.open('r+b'):
+                    self.fail('write handle admitted')
+            with self.assertRaises(OSError):
+                self.target.unlink()
+        self.assertEqual(self.target.read_bytes(),b'approved fixture')
+        self.assertEqual(self.monitor().poll().status,'matched')
+        print('ENDPOINT_INTEGRITY_NATIVE_READ_SHARING=OK',flush=True)
