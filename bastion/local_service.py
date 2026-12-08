@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import signal
 import stat
 import sys
 from threading import Thread
@@ -358,14 +359,26 @@ def main(argv=None):
         elif args.command=='verify': result=verify_state(root,**credentials)
         elif args.command=='exercise': result=exercise(root,**credentials)
         else:
-            with running(root,active=args.command=='serve-active',**credentials) as (server,runtime,journal,_,__):
-                print(json.dumps(dict(url='http://127.0.0.1:'+str(server.server_port)+'/',
-                       restored=runtime.restored,records=len(journal.records()),
-                       scope='persistent-loopback-sample',
-                       **({'admission':'active'} if args.command=='serve-active' else {}))),flush=True)
-                try: server.serve_forever(poll_interval=.1)
-                except KeyboardInterrupt: pass
-            result=dict(clean_shutdown=True)
+            # Do not inject KeyboardInterrupt into a request, SQLite transaction,
+            # condition-variable operation or cleanup. The main-thread handler
+            # only sets a flag; the current synchronous request finishes first.
+            stopping=False
+            def request_stop(signum, frame):
+                nonlocal stopping
+                stopping=True
+            old=signal.signal(signal.SIGINT,request_stop)
+            try:
+                with running(root,active=args.command=='serve-active',**credentials) as (server,runtime,journal,_,__):
+                    server.timeout=.1
+                    print(json.dumps(dict(url='http://127.0.0.1:'+str(server.server_port)+'/',
+                           restored=runtime.restored,records=len(journal.records()),
+                           scope='persistent-loopback-sample',
+                           **({'admission':'active'} if args.command=='serve-active' else {}))),flush=True)
+                    while not stopping:
+                        server.handle_request()
+                result=dict(clean_shutdown=True)
+            finally:
+                signal.signal(signal.SIGINT,old)
         print(json.dumps(result,sort_keys=True),flush=True)
     except (OSError,ValueError,RuntimeError,EOFError,getpass.GetPassWarning) as exc:
         # Never dump credentials or arbitrary state contents into logs.
