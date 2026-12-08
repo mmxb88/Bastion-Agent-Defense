@@ -1,0 +1,35 @@
+name: One-off V86 endpoint service lifecycle
+on:
+  push:
+    branches: [candidate-v86-endpoint-service]
+    paths:
+      - '.github/workflows/qualification-v86-endpoint-service.yml'
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_service.py) -ne '60c3fbeba28410af41211c51732261937425f442') { throw 'service source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_endpoint_service.py) -ne '269d3de80de39d787159782d44c1803be3aebea3') { throw 'service tests mismatch' }
+      - name: Endpoint service lifecycle including native Windows sensors
+        working-directory: source
+        run: |
+          python -c "import sys,platform; assert sys.platform=='win32'; print('V86_PLATFORM',sys.version,platform.platform())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames('test_endpoint_service'); assert s.countTestCases()==9; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==9 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
