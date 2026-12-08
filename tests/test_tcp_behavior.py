@@ -3,6 +3,7 @@ import os
 import socket
 import sys
 import unittest
+from time import monotonic, perf_counter, sleep
 from bastion.process_tcp_association import Association, observe_tcp
 from bastion.windows_process_identity import ProcessIdentity, inspect_identity
 from bastion.windows_tcp_sensor import TcpEndpoint
@@ -76,13 +77,26 @@ class NativeTcpBehaviorTests(unittest.TestCase):
     def test_native_loopback_new_listener(self):
         identity=inspect_identity(os.getpid())
         engine=TcpBehavior(identity,max_gap=10)
-        first=engine.consume(observe_tcp(identity,max_duration=5))
+        baseline=observe_tcp(identity,max_duration=5)
+        self.assertEqual(baseline.status,'candidate')
+        first=engine.consume(baseline)
         self.assertIn(first.status,('baseline','review'))
         with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
             listener.bind(('127.0.0.1',0))
             listener.listen(1)
             port=listener.getsockname()[1]
+            # Windows monotonic() can have a coarser resolution than the
+            # two native table calls. Wait for a distinct real clock tick;
+            # do not fabricate timestamps or weaken duplicate rejection.
+            deadline=perf_counter()+1
+            while monotonic()<=baseline.observed_at and perf_counter()<deadline:
+                sleep(.005)
+            self.assertGreater(monotonic(),baseline.observed_at,'clock did not advance')
             observation=observe_tcp(identity,max_duration=5)
+            self.assertEqual(observation.status,'candidate')
+            print('NATIVE_TCP_OBSERVATION_DELTA_SECONDS=',
+                  observation.observed_at-baseline.observed_at,flush=True)
+            self.assertGreater(observation.observed_at,baseline.observed_at)
             self.assertTrue(any(r.local_port==port and r.state==2 for r in observation.endpoints))
             result=engine.consume(observation)
             self.assertEqual(result.status,'review')
