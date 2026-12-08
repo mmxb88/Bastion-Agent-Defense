@@ -20,6 +20,7 @@ from .windows_tcp_sensor import tcp_inventory,MAX_ENDPOINTS
 from .windows_host_tcp_review import HostTcpReview
 from .file_integrity_review import FileIntegrityReview,FileIntegrityMonitor
 from .persistence_review import PersistenceSensors,PersistenceSummary
+from .alert_categories import categories
 
 
 @dataclass(frozen=True)
@@ -107,10 +108,10 @@ class EndpointReview:
             if not relevant:
                 self._last_archived=None
                 return replace(report,evidence='verified')
-            summary=(report.visibility,report.priority,report.triage)
+            summary=(report.visibility,report.priority,report.triage,categories(report))
             if summary==self._last_archived:
                 if (latest is None or latest.sequence!=self._last_sequence or
-                    (latest.visibility,latest.priority,latest.triage)!=summary):
+                    (latest.visibility,latest.priority,latest.triage,latest.categories)!=summary):
                     raise RuntimeError('unexpected evidence head')
                 return replace(report,evidence='unchanged',evidence_sequence=latest.sequence)
             retained=self._journal.record(report)
