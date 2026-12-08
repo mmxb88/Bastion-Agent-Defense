@@ -21,7 +21,8 @@ _STATES={1:'stopped',2:'start_pending',3:'stop_pending',4:'running',
 _VIS=('starting','healthy','limited','degraded')
 _PRI=('routine','undetermined','review','urgent_review')
 _EVIDENCE=('verified','retained','unchanged','unavailable')
-_SENSOR_KEYS=('process','selected_tcp','host_tcp','authentication','integrity','startup','services','tasks')
+_LEGACY_SENSOR_KEYS=('process','selected_tcp','host_tcp','authentication','integrity','startup','services','tasks')
+_SENSOR_KEYS=_LEGACY_SENSOR_KEYS+('protected_files',)
 _SENSOR_STATES=('not_reported','baseline','observed','limited','review','urgent_review','cached','changed','matched','unavailable','starting')
 
 
@@ -70,14 +71,14 @@ def decode(raw):
     if type(raw) is not bytes or not 1<=len(raw)<=_MAX:
         raise ValueError('invalid status length')
     data=json.loads(raw.decode('ascii'),object_pairs_hook=_unique)
-    if type(data) is not dict or type(data.get('schema')) is not int or data['schema'] not in (1,2,3,4):
+    if type(data) is not dict or type(data.get('schema')) is not int or data['schema'] not in (1,2,3,4,5):
         raise ValueError('unsupported status schema')
     if data=={'schema':1,'visibility':'not_started'}:
         return Status('not_started')
     fields={'schema','visibility','priority','triage','evidence','evidence_sequence','observed_unix'}
-    if data['schema'] in (2,3,4):
+    if data['schema'] in (2,3,4,5):
         fields.add('history')
-    if data['schema'] in (3,4):
+    if data['schema'] in (3,4,5):
         fields.add('sensors')
     if (set(data)!=fields
             or data['visibility'] not in _VIS or data['priority'] not in _PRI
@@ -89,11 +90,11 @@ def decode(raw):
             or not 0<=data['observed_unix']<2**53):
         raise ValueError('invalid status projection')
     history=None
-    if data['schema'] in (2,4) or (data['schema']==3 and data['history'] is not None):
+    if data['schema'] in (2,4) or (data['schema'] in (3,5) and data['history'] is not None):
         from .endpoint_journal import RetainedAlert
         from .alert_categories import valid_mask
         row_fields={'visibility','priority','triage','sequence'}
-        if data['schema']==4:
+        if data['schema'] in (4,5):
             row_fields.add('categories')
         rows=data['history']
         if type(rows) is not list or len(rows)>20 or data['evidence']=='unavailable':
@@ -101,7 +102,7 @@ def decode(raw):
         entries=[]
         for row in rows:
             if (type(row) is not dict or set(row)!=row_fields
-                    or (data['schema']==4 and not valid_mask(row['categories']))
+                    or (data['schema'] in (4,5) and not valid_mask(row['categories']))
                     or row['visibility'] not in _VIS or row['priority'] not in _PRI
                     or row['triage'] not in _PRI+('observe',)
                     or (row['priority'] not in ('review','urgent_review') and row['visibility']!='degraded')
@@ -118,12 +119,13 @@ def decode(raw):
                 raise ValueError('current alert and projected history disagree')
         history=tuple(entries)
     sensors=None
-    if data['schema']==3 or (data['schema']==4 and data['sensors'] is not None):
+    if data['schema'] in (3,5) or (data['schema']==4 and data['sensors'] is not None):
+        keys=_SENSOR_KEYS if data['schema']==5 else _LEGACY_SENSOR_KEYS
         raw_sensors=data['sensors']
-        if (type(raw_sensors) is not dict or set(raw_sensors)!=set(_SENSOR_KEYS)
+        if (type(raw_sensors) is not dict or set(raw_sensors)!=set(keys)
                 or any(type(v) is not str or v not in _SENSOR_STATES for v in raw_sensors.values())):
             raise ValueError('invalid sensor projection')
-        sensors=tuple((key,raw_sensors[key]) for key in _SENSOR_KEYS)
+        sensors=tuple((key,raw_sensors[key]) for key in keys)
     return Status(data['visibility'],data['priority'],data['triage'],data['evidence'],
                   data['evidence_sequence'],data['observed_unix'],history,sensors)
 
