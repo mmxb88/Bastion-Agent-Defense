@@ -34,6 +34,24 @@ def _encode(report,*,history=None):
         if type(history) is not tuple or len(history)>20 or any(type(a) is not RetainedAlert for a in history):
             raise ValueError('invalid history projection')
         payload.update(schema=2,history=[asdict(a) for a in history])
+    if any(x is not None for x in (report.host_tcp,report.integrity,report.persistence)):
+        from .windows_endpoint_observer import _SENSOR_STATES
+        def state(value):
+            if value is None:
+                return 'not_reported'
+            status=value.status
+            return 'observed' if status=='routine' else status if status in _SENSOR_STATES else 'unavailable'
+        auth=report.authentication
+        persistence=report.persistence
+        sensors=dict(process=state(report.process),selected_tcp=state(report.tcp),
+            host_tcp=state(report.host_tcp),integrity=state(report.integrity),
+            authentication=('not_reported' if auth is None else 'review' if auth.visibility=='limited' and auth.priority=='review'
+                            else 'limited' if auth.visibility=='limited' else 'unavailable'),
+            startup=state(persistence.startup if persistence else None),
+            services=state(persistence.services if persistence else None),
+            tasks=state(persistence.tasks if persistence else None))
+        payload.update(schema=3,sensors=sensors)
+        payload.setdefault('history',None)
     raw=(json.dumps(payload,sort_keys=True,separators=(',',':'))+'\n').encode('ascii')
     # Same strict contract as the reader, before publishing any bytes.
     from .windows_endpoint_observer import decode
