@@ -8,7 +8,7 @@ Bastion now distinguishes ordinary monitored files from administrator-designated
 
 - Confirmed loss of a nested directory is reported as missing selected files; unsupported path shapes remain unavailable observations.
 - Confirmed anomalies are preserved when a later observation timing or policy fault occurs.
-- The exact Windows x64 CPython 3.12 candidate passed three native installation and integrity scenarios. Linux full regression passed; Windows full regression and final publication checks remain pending.
+- The exact Windows x64 CPython 3.12 candidate passed three native installation and integrity scenarios. Linux full regression and clean source tree verification passed; Windows full regression and permanent publication remain pending.
 
 [Qualification evidence and limitations](docs/v89-release-gate.md). This is an unsigned read-only observation alpha, not automatic remediation, kernel-level protection or proof of ARTEX-specific effectiveness. The previous [V0.88 release](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.88.0-alpha.1) remains available.
 
