@@ -1,0 +1,12 @@
+V84 native read-only Windows process sensor
+Commit 32d1050b4a8aca95ca1cfccab84135d0b4f67ca0
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47979995686
+Job 147186687700
+Windows Server 2025 AMD64, CPython 3.12.10.
+2 exact source/fixture blobs verified; 3 tests, 0.063s, all passed, zero skips.
+NATIVE_PROCESS_PARENT=OK
+NATIVE_PROCESS_OVERFLOW_REFUSED=OK
+Actual child and parent observed by Toolhelp snapshot; bounded overflow refused.
+PID and parent PID are observational, not authenticated identity or proof of
+ancestry across snapshots. No malware classification, process termination,
+command-line collection, or ARTEX efficacy demonstrated.
