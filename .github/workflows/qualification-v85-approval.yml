@@ -1,4 +1,4 @@
-name: One-off V85 coordinated endpoint qualification
+name: One-off V85 native integrity qualification
 on:
   push:
     branches: [candidate-v85-controlled-containment]
@@ -31,17 +31,17 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_admin.py) -ne '6e89d2db081c9e6d7d9e2ccfee929061349b84c3') { throw 'admin test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/managed_tcp.py) -ne '92fb464819fec77746cf1ccf5b93b045c1722910') { throw 'managed TCP source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_managed_tcp.py) -ne 'd3de7ae1385e3098e5c51d5c7b07c0e4475f98ec') { throw 'managed TCP fixture mismatch' }
-          if ((git -C source rev-parse HEAD:bastion/windows_owned_job.py) -ne '7a1face577487d27c53ceeb5535b3ab9bdcaad10') { throw 'owned job source mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_owned_job.py) -ne '84996605b2f547a43699202f546b76cda280fc70') { throw 'owned job source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_windows_owned_job.py) -ne 'e670aec855ca3432c45f209bb9151a0b478b97c2') { throw 'owned job test mismatch' }
-          if ((git -C source rev-parse HEAD:bastion/controlled_job.py) -ne '3252e7f0145169c4ce8c3fa8609f7e3cadc0f581') { throw 'controlled job source mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_controlled_job.py) -ne 'f54a3b85ac63a6bf57878e5a2fd584c463a49d20') { throw 'controlled job test mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/controlled_job.py) -ne 'a551018e0c7400bb302190d25a4f677ff61fe49a') { throw 'controlled job source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_controlled_job.py) -ne '4e4440d8139e3dd8ce9606d9977934eb6ae18555') { throw 'controlled job test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/controlled_endpoint.py) -ne '1040a334fae0621d33baabd283a73d9292694b09') { throw 'endpoint source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_controlled_endpoint.py) -ne 'd08f0358d203c388f1ffe0da3c97e534581584fb') { throw 'endpoint tests mismatch' }
-      - name: Native coordinated endpoint and regression qualification
+      - name: Native integrity and regression qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V85_APPROVAL_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint']); assert s.countTestCases()==55; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==55 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint']); assert s.countTestCases()==59; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==59 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
