@@ -22,14 +22,18 @@ Status: candidate, not released. V0.89 is the published alpha.
 
 ## Full regression and exact package
 
-- [Full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181401607), commit `9e02315ebcfad2618a783e91aafa93e4dc496179`: Windows and Linux pending.
-- [Native archive gate](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181566382), commit `cac668ec2404042891f05c6434baecf670917273`: package job passed; two builds from identical staged inputs produced identical bytes. Three native lifecycle scenarios pending. The regression and package commits differ only by the addition of the native archive qualification workflow.
+- [Full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181401607), commit `9e02315ebcfad2618a783e91aafa93e4dc496179`: Linux completed: 1,232 discovered/run, 1,137 passed, 95 conditional skips, zero failures/errors/expected failures, 132.631 s. Windows pending.
+- [Native archive gate](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181566382), commit `cac668ec2404042891f05c6434baecf670917273`: package job passed; two builds from identical staged inputs produced identical bytes. All three native lifecycle scenarios passed on the exact archive, with no skips: installed-code drift retained, live policy integrity fault retained across administrator restoration, critical drift after restart and live critical deletion retained, restricted operator read and denial, and unregister preserving historical evidence. The regression and package commits differ only by the addition of the native archive qualification workflow.
 - [Retained candidate artifact](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181566382/artifacts/16227131171), expires December 15, 2026. Inner ZIP `Bastion-V90-Windows-preview.zip`, 4,466,894 bytes.
 - Inner SHA-256: `253fe67b9353e67c973d51ad36361179e4e9850bc284689c8831cedbe018f0b5`.
 - Manifest SHA-256: `ad68dd43bb3463579e1d2a4d3a80b0a42c4360192f3cff2fca7bafa7f953bb8d`.
 - Outer artifact SHA-256: `4674a8e0d35da3e2a9abd8a78bd9d2d4dc1a2b4871fc4a4b5acdb2c6b22da25f`.
 
 Reproducibility is limited to identical staged bytes, not independent dependency resolution. No substitution of rebuilt bytes is allowed without fresh qualification.
+
+## Verified release source
+
+[Clean source tree gate](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48182044686) passed for commit `efdf12e8f042dbb7fc4692516a8416907f147f5b`: 540 entries, 538 exact native blob/mode entries, two reviewed documentation entries. The published V0.89 commit is an ancestor. The V0.89 qualification document and corrected runtime test are unchanged from published V0.89. Later documentation-only receipt updates require an exact final delta check.
 
 ## Limits and publication requirements
 
