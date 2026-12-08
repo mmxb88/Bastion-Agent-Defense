@@ -189,62 +189,17 @@ def unregister():
     system=Path(os.environ['SystemRoot'])/'System32'
     sc,eventlog=system/'sc.exe',system/'wevtutil.exe'
     ps=system/'WindowsPowerShell'/'v1.0'/'powershell.exe'
-    ids=set(re.findall(r'S-1-5-80-(?:\\d+-){4}\\d+',command(sc,'showsid',SERVICE).stdout))
+    ids=set(re.findall(r'S-1-5-80-(?:\d+-){4}\d+',command(sc,'showsid',SERVICE).stdout))
     if ids!={meta['sid']} or meta['sid'] in meta['original'] or meta['sid'] not in meta['expected']:
         raise ValueError('installation identity mismatch')
     def descriptor():
         return command(ps,'-NoProfile','-NonInteractive','-Command',
                        "$ErrorActionPreference='Stop'; (Get-WinEvent -ListLog Security).SecurityDescriptor").stdout.strip()
     config=command(sc,'qc',SERVICE).stdout
-    image=re.search(r'(?m)^\\s*BINARY_PATH_NAME\\s*:\\s*(.+)
-    parser=argparse.ArgumentParser(description='Bastion endpoint installer candidate')
-    parser.add_argument('mode',choices=('install','unregister'))
-    parser.add_argument('--staged-packages',type=Path)
-    parser.add_argument('--auto-start',action='store_true')
-    parser.add_argument('--confirm-trusted-staging',action='store_true',
-                        help='Administrator confirms trusted interpreter and package contents')
-    args=parser.parse_args(argv)
-    try:
-        if args.mode=='install':
-            if args.staged_packages is None or not args.confirm_trusted_staging:
-                parser.error('install requires explicit trusted staging confirmation')
-            install(args.staged_packages,auto_start=args.auto_start)
-            print('Bastion endpoint SCM installation admitted.')
-        else:
-            if args.staged_packages or args.auto_start or args.confirm_trusted_staging:
-                parser.error('unregister does not accept installation options')
-            unregister()
-            print('Bastion endpoint service removed; installation files retained.')
-        return 0
-    except Exception:
-        print('Installation refused or incomplete; preserve files and inspect SCM.',file=sys.stderr)
-        return 2
-
-
-if __name__=='__main__':
-    raise SystemExit(main())
-,config)
-    account=re.search(r'(?m)^\\s*SERVICE_START_NAME\\s*:\\s*(.+)
-    parser=argparse.ArgumentParser(description='Bastion endpoint installer candidate')
-    parser.add_argument('--staged-packages',required=True,type=Path)
-    parser.add_argument('--auto-start',action='store_true')
-    parser.add_argument('--confirm-trusted-staging',required=True,action='store_true',
-                        help='Administrator confirms trusted interpreter and package contents')
-    args=parser.parse_args(argv)
-    try:
-        install(args.staged_packages,auto_start=args.auto_start)
-        print('Bastion endpoint SCM installation admitted.')
-        return 0
-    except Exception:
-        print('Installation refused or incomplete; preserve files and inspect SCM.',file=sys.stderr)
-        return 2
-
-
-if __name__=='__main__':
-    raise SystemExit(main())
-,config)
+    image=re.search(r'(?m)^\s*BINARY_PATH_NAME\s*:\s*(.+)$',config)
+    account=re.search(r'(?m)^\s*SERVICE_START_NAME\s*:\s*(.+)$',config)
     if (not image or image.group(1).strip()!=meta['image'] or not account
-            or account.group(1).strip().lower()!=('NT SERVICE\\\\'+SERVICE).lower()):
+            or account.group(1).strip().lower()!=('NT SERVICE\\'+SERVICE).lower()):
         raise RuntimeError('service configuration drift; manual review required')
     if descriptor()!=meta['expected']:
         raise RuntimeError('Security descriptor drift; manual review required')
@@ -280,17 +235,26 @@ if __name__=='__main__':
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description='Bastion endpoint installer candidate')
-    parser.add_argument('--staged-packages',required=True,type=Path)
+    parser.add_argument('mode',choices=('install','unregister'))
+    parser.add_argument('--staged-packages',type=Path)
     parser.add_argument('--auto-start',action='store_true')
-    parser.add_argument('--confirm-trusted-staging',required=True,action='store_true',
-                        help='Administrator confirms trusted interpreter and package contents')
+    parser.add_argument('--confirm-trusted-staging',action='store_true')
     args=parser.parse_args(argv)
     try:
-        install(args.staged_packages,auto_start=args.auto_start)
-        print('Bastion endpoint SCM installation admitted.')
+        if args.mode=='install':
+            if args.staged_packages is None or not args.confirm_trusted_staging:
+                parser.error('install requires explicit trusted staging confirmation')
+            install(args.staged_packages,auto_start=args.auto_start)
+            print('Bastion endpoint SCM installation admitted.')
+        else:
+            if args.staged_packages or args.auto_start or args.confirm_trusted_staging:
+                parser.error('unregister does not accept installation options')
+            unregister()
+            print('Bastion endpoint service removed; installation files retained.')
         return 0
-    except Exception:
-        print('Installation refused or incomplete; preserve files and inspect SCM.',file=sys.stderr)
+    except Exception as exc:
+        # Exception type only; never emit credential or raw event data.
+        print('Installation operation refused or incomplete: '+type(exc).__name__,file=sys.stderr)
         return 2
 
 
