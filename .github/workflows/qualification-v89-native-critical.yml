@@ -35,6 +35,7 @@ jobs:
           python -B deploy/windows/build_preview.py --stage "$stage" --output "$zip"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          "$hash  Bastion-V89-Windows-preview.zip" | Set-Content -Encoding ascii "$env:RUNNER_TEMP\V89-SHA256SUMS.txt"
           Write-Host "V89_NATIVE_ARCHIVE_SHA256=$hash"
           Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\bastion-extracted"
       - name: Qualify installed service and restricted operator on disposable Windows
@@ -51,3 +52,12 @@ jobs:
           Set-Location $env:RUNNER_TEMP
           python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_native_endpoint_installer.NativeEndpointInstallerTests'); assert not loader.errors and s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain successfully qualified native candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Bastion-V89-critical-native-candidate
+          path: |
+            ${{ runner.temp }}/Bastion-V89-Windows-preview.zip
+            ${{ runner.temp }}/V89-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
