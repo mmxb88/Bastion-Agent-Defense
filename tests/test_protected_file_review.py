@@ -66,3 +66,20 @@ class ProtectedFileTests(unittest.TestCase):
     def test_clock_uncertainty(self):
         ticks=iter((1.,12.))
         self.assertEqual(self.monitor(clock=lambda:next(ticks)).poll(),ProtectedFileReview('unavailable',unavailable=1))
+
+    def test_failed_read_consumes_reserved_budget(self):
+        other=self.root/'other'
+        other.write_bytes(b'1234567')
+        monitor=ProtectedFileMonitor(self.root,{'fixture.txt':self.pin,'other':self.pin})
+        with patch('bastion.protected_file_review._MAX_TOTAL',7),patch(
+                'bastion.protected_file_review._digest',side_effect=PermissionError()) as read:
+            self.assertEqual(monitor.poll().unavailable,2)
+            self.assertEqual(read.call_count,1)
+
+    def test_policy_fault_after_read_preserves_change_and_latches(self):
+        checks=iter((True,False))
+        monitor=self.monitor(policy_check=lambda:next(checks))
+        self.file.write_bytes(b'changed')
+        result=monitor.poll()
+        self.assertEqual(result,ProtectedFileReview('unavailable',changed=1,policy_fault=True))
+        self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',unavailable=1,policy_fault=True))
