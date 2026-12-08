@@ -203,6 +203,8 @@ class MonitoredCore:
         return True
 
     def inspect(self):
+        if self._lease._context is None:
+            raise RuntimeError('no admitted monitored lease')
         if self._fault:
             raise RuntimeError('idle verification fault latched')
         try:
