@@ -56,3 +56,15 @@ class BaselineTests(unittest.TestCase):
         raw=self.raw.replace(b'"schema":1',b'"schema":1,"schema":1')
         with self.assertRaises(ValueError):
             self.ref.compare(raw,self.rows)
+
+    def test_partial_reference_comparison_does_not_treat_omission_as_deletion(self):
+        result=self.ref.compare_partial(self.raw,{'services':{}})
+        self.assertEqual(result.changed,('services',))
+        self.assertEqual(self.ref.compare_partial(self.raw,{'tasks':self.rows['tasks']}).changed,())
+
+    def test_partial_reference_rejects_empty_unknown_or_malformed_sources(self):
+        for rows in ({},{'unknown':{}},{'services':{'fixture':b'bad'}}):
+            with self.subTest(rows=rows),self.assertRaises(ValueError):
+                self.ref.compare_partial(self.raw,rows)
+        with self.assertRaises(ValueError):
+            self.ref.create({'services':{}})
