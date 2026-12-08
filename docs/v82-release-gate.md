@@ -9,8 +9,8 @@ security agent or a fully independent remote deployment.
 | Actual persistent Linux sample administration and coordinated local rollback | 47958302710 | Passed, explicit remote profile |
 | Native Windows core lease, failure to admit and uncertain stop | 47965143405 and 47961289629 | Passed across corrected fixture and previous three tests |
 | DPAPI client purpose binding, pinned witness, real TLS profile | 47966119236 | Passed in isolated runner identity |
-| Actual SCM service under dedicated virtual account | 47966966272 | Pending at this record; prior run 47966493254 failed a resetting quota-counter assertion |
-| Full Linux regression including Linux witness launcher | Commit 4501bf55eeb0ad6740ccbe65145b753e89175107 | Pending |
+| Actual SCM service under dedicated virtual account | 47967380977 | Passed: eight authenticated TLS reads, clean cycle, outage refusal with unchanged files |
+| Full Linux regression including Linux witness launcher | 47967258186 | Passed: 778 executed successfully, 40 Windows-only skips |
 | Independent physical machines | Not qualified | Open |
 | Active endpoint protection, desktop Windows, ARTEX efficacy | Not qualified | Open |
 
@@ -38,11 +38,13 @@ state. No automatic recovery or reset is allowed.
 - [Persistent sample administration](../evidence/v82-admin-ci.txt)
 - [Native core lease](../evidence/v82-native-ci.txt)
 - [Native DPAPI and TLS profile](../evidence/v82-profile-ci.txt)
+- [Actual SCM remote host](../evidence/v82-scm-ci.txt)
+- [Full Linux regression](../evidence/v82-portable-ci.txt)
 
 ## Publication policy
 
-Only consider a restricted source preview after the current SCM and Linux
-regression results are inspected. Keep one-off qualification workflows on the
+The current SCM and Linux regression results have been inspected and pass.
+The qualified scope is eligible for a restricted source preview. Keep one-off qualification workflows on the
 candidate branch. Retain the current main-branch documentation and security
 policy (including changes after V81). Do not force-update main or change the
 license, package version or external distribution as part of this gate.
