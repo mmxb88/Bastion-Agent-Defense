@@ -146,16 +146,18 @@ class RemoteScmTests(unittest.TestCase):
                         command(sc, 'start', name)
                         self.assertEqual(wait_for(4), (4, 0, 0))
                         startup = observations()
-                        self.assertEqual(len(startup), 2)
+                        # RemoteCheckpoint and AdminJournal each read once;
+                        # two admission verifications therefore require four reads.
+                        self.assertEqual(len(startup), 4)
                         command(sc, 'stop', name)
                         self.assertEqual(wait_for(1), (1, 0, 0))
                         total = observations()
-                        self.assertEqual(len(total), 4)
-                        self.assertEqual(total[:2], startup)
-                        self.assertEqual(len({nonce for nonce, _, _ in total}), 4)
+                        self.assertEqual(len(total), 8)
+                        self.assertEqual(total[:4], startup)
+                        self.assertEqual(len({nonce for nonce, _, _ in total}), 8)
                         self.assertTrue(all(status == 'read' and cp == (0, bytes(32))
                                             for _, status, cp in total))
-                        print('REMOTE_SCM_AUTHENTICATED_READS=2_START_2_STOP', flush=True)
+                        print('REMOTE_SCM_AUTHENTICATED_READS=4_START_4_STOP', flush=True)
                     finally:
                         server.shutdown()
                         thread.join(5)
