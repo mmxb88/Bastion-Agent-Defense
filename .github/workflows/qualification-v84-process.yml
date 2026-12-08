@@ -1,4 +1,4 @@
-name: One-off V84 native TCP behavior review
+name: One-off V84 integrated endpoint review
 on:
   push:
     branches: [candidate-v84-process-sensor]
@@ -45,11 +45,13 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_process_tcp_association.py) -ne '43fdf7e384e98da6a199042ff03679a9e23d8cdd') { throw 'association test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/tcp_behavior.py) -ne 'ff1494cd8e3c2e0a372ac5c6c3aba57cf6aaf14e') { throw 'TCP behavior source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_tcp_behavior.py) -ne 'da307a58f0e5b0f222589f90301865f0f19c6aca') { throw 'TCP behavior test mismatch' }
-      - name: Native TCP behavior and process review qualification
+          if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne 'f56a964874ec2a6e57f0c673c5766aed5e512bd4') { throw 'endpoint review source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_endpoint_review.py) -ne 'f57ebaff34488d9c793973ed8975952ed766a66b') { throw 'endpoint review test mismatch' }
+      - name: Native endpoint three-source review qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V84_PROCESS_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_process_sensor','test_process_changes','test_windows_process_identity','test_process_monitor','test_process_behavior','test_process_review','test_telemetry','test_process_calibration','test_windows_tcp_sensor','test_process_tcp_association','test_tcp_behavior']); assert s.countTestCases()==80; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==80 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_process_sensor','test_process_changes','test_windows_process_identity','test_process_monitor','test_process_behavior','test_process_review','test_telemetry','test_process_calibration','test_windows_tcp_sensor','test_process_tcp_association','test_tcp_behavior','test_endpoint_review']); assert s.countTestCases()==88; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==88 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
