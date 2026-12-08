@@ -25,7 +25,21 @@ class ServiceReview:
     modified:int=0
 
 
-def _collect():
+def _planned_values(values,plan):
+    """Project only the authorized provision-to-run transition, never hide drift."""
+    from .windows_install_plan import InstallPlan
+    if type(plan) is not InstallPlan or len(values)!=len(_FIELDS):
+        raise ValueError('invalid installed transition')
+    start,typ,image,account,delayed=values
+    if (start!=(4,3) or typ!=(4,16) or image is None or image[0] not in (1,2)
+            or image[1]!=plan.image('provision') or account is None
+            or account[0] not in (1,2) or account[1].casefold()!=('NT SERVICE\\'+plan.name).casefold()
+            or delayed not in (None,(4,0))):
+        raise ValueError('unexpected provisioning configuration')
+    return [(4,2 if plan.auto_start else 3),typ,(image[0],plan.image('run')),account,delayed]
+
+
+def _collect(*,plan=None):
     if sys.platform!='win32':
         raise RuntimeError('Windows required')
     import winreg
@@ -60,10 +74,14 @@ def _collect():
                     values.append((kind,value))
                 if winreg.QueryInfoKey(service)!=info:
                     raise ValueError('service configuration changed during read')
+            if plan is not None and ident==plan.name.casefold():
+                values=_planned_values(values,plan)
             result[ident]=sha256(json.dumps(values,ensure_ascii=True,
                                             separators=(',',':')).encode('ascii')).digest()
         if winreg.QueryInfoKey(root)!=before:
             raise ValueError('service inventory changed during read')
+    if plan is not None and plan.name.casefold() not in result:
+        raise ValueError('installed service not observed')
     return result
 
 
