@@ -1,0 +1,46 @@
+name: One-off V85 explicit native SCM regression
+on:
+  push:
+    branches: [candidate-v85-controlled-containment]
+    paths:
+      - '.github/workflows/qualification-v85-scm.yml'
+permissions:
+  contents: read
+jobs:
+  scm:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_smoke.py) -ne '39d30196b545b7d6a8ebd760c05b1ab7ac9aa7a0') { throw 'blob mismatch tests/test_native_scm_smoke.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_combined.py) -ne '7c6012fcdfe4b96b00f20835ff25050d2b3a5c95') { throw 'blob mismatch tests/test_native_scm_combined.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_remote.py) -ne '75f4557ca65d6c99f6d700c49d7e6909f17a0b6c') { throw 'blob mismatch tests/test_native_scm_remote.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_monitored.py) -ne 'fc5a897fb0a5830bb9c10e1ca4df9b1fe1796e95') { throw 'blob mismatch tests/test_native_scm_monitored.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne '9a0fda98d0f648b47df05b5612c8f7bef9034755') { throw 'blob mismatch bastion/windows_scm.py' }
+          if ((git -C source rev-parse HEAD:bastion/service_core.py) -ne '9c80fd2789f70e0ae5c9a176beb874784b03bc76') { throw 'blob mismatch bastion/service_core.py' }
+      - name: Explicit disposable SCM tests
+        working-directory: source
+        env:
+          BASTION_SCM_PROBE: '1'
+          BASTION_SCM_COMBINED: '1'
+          BASTION_SCM_REMOTE: '1'
+          BASTION_SCM_MONITORED: '1'
+        run: |
+          $env:BASTION_SCM_STAGE = "$env:RUNNER_TEMP\bastion-v85-packages"
+          python -m pip install --disable-pip-version-check --target "$env:BASTION_SCM_STAGE" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests;$env:BASTION_SCM_STAGE"
+          Set-Location $env:RUNNER_TEMP
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_native_scm_smoke','test_native_scm_combined','test_native_scm_remote','test_native_scm_monitored']); assert s.countTestCases()==4; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==4 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
