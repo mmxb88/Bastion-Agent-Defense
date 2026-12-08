@@ -1,0 +1,7 @@
+Local Linux qualification of distribution manifest (isolated source files)
+Source blob c12d73ff54f129d7dd428677a49523bb0c4ba1dc
+Test blob 40d54c56a25f17b239e070c7e3d54ca44d6ebefe
+Both verified with git hash-object before python -W error -m unittest discover -s tests -v.
+6 passed, 0.010s, no skips or failures.
+Stable inventory, modified/added/removed file rejection, pin mismatch and changed manifest rejection.
+Not yet integrated into installer; no publisher signature or reproducible build claim.
