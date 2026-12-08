@@ -34,17 +34,38 @@ def _locations(paths,*,new):
     return roots
 
 
-def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None):
+def _installed_monitor(roots,pin):
+    from .distribution_manifest import _open_read,_regular,_MAX_MANIFEST
+    from .file_integrity_review import FileIntegrityMonitor
+    data=roots[0].parent
+    if (data.name!='data' or data.parent.name!='BastionEndpoint'
+            or roots!=tuple(data/name for name in ('state','keys','status'))):
+        raise ValueError('installed code policy requires fixed installation layout')
+    root=data.parent
+    baseline=root/'code.manifest.json'
+    st=_regular(baseline)
+    if not 1<=st.st_size<=_MAX_MANIFEST:
+        raise ValueError('invalid installed code reference')
+    with _open_read(baseline) as (f,_):
+        raw=f.read(_MAX_MANIFEST+1)
+    return FileIntegrityMonitor(root/'code',raw,pin)
+
+
+def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None):
     if (mode not in ('provision','run') or type(name) is not str
             or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',name) or not _identifier(asset)):
         raise ValueError('invalid service configuration')
     if reader is not None:
         from .windows_status_access import validate
         validate(reader,sid)
+    if code_pin is not None and (type(code_pin) is not str or not re.fullmatch(r'[0-9a-f]{64}',code_pin)):
+        raise ValueError('invalid installed code pin')
     if mode=='provision':
         def admit():
             _require_service_identity(sid)
             roots=_locations((storage,secrets,reports),new=True)
+            if code_pin is not None and _installed_monitor(roots,code_pin).poll().status!='matched':
+                raise RuntimeError('installed code integrity refused')
             state.provision(roots[0],roots[1],sid,name,asset)
             if reader is None:
                 status.provision(roots[2])
@@ -58,7 +79,10 @@ def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None):
         roots=_locations((storage,secrets,reports),new=False)
         sink=(status.StatusSink(roots[2]) if reader is None else
               status.StatusSink(roots[2],reader=reader))
-        service=persistent_service(name,roots[0],roots[1],sid,asset,sink,history=True)
+        options={'history':True}
+        if code_pin is not None:
+            options['integrity_monitor']=_installed_monitor(roots,code_pin)
+        service=persistent_service(name,roots[0],roots[1],sid,asset,sink,**options)
         if service.admit() is not True:
             raise RuntimeError('endpoint admission refused')
         active.append(service)
@@ -76,10 +100,11 @@ def main(argv=None):
     for flag in ('name','sid','asset','state','secret-dir','status-dir'):
         parser.add_argument('--'+flag,required=True)
     parser.add_argument('--status-reader-sid')
+    parser.add_argument('--installed-code-sha256')
     args=parser.parse_args(argv)
     try:
         return run(args.mode,args.name,args.sid,args.asset,args.state,
-                   args.secret_dir,args.status_dir,reader=args.status_reader_sid)
+                   args.secret_dir,args.status_dir,reader=args.status_reader_sid,code_pin=args.installed_code_sha256)
     except Exception:
         # Never print keys, file contents, or exception details.
         return 2
