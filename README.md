@@ -2,6 +2,16 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
+## V0.89 — Critical configuration integrity (candidate)
+
+Bastion now distinguishes ordinary monitored files from administrator-designated critical configurations using an independently pinned policy. Confirmed changes or deletion of critical files generate urgent review and retained evidence, including changes that persist across a service restart. Schema 1 policies remain compatible.
+
+- Confirmed loss of a nested directory is reported as missing selected files; unsupported path shapes remain unavailable observations.
+- Confirmed anomalies are preserved when a later observation timing or policy fault occurs.
+- The exact Windows x64 CPython 3.12 candidate passed three native installation and integrity scenarios. Linux full regression passed; Windows full regression and final publication checks remain pending.
+
+[Qualification evidence and limitations](docs/v89-release-gate.md). This is an unsigned read-only observation alpha, not automatic remediation, kernel-level protection or proof of ARTEX-specific effectiveness. The previous [V0.88 release](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.88.0-alpha.1) remains available.
+
 ## V0.88 — Protected application integrity (qualified alpha preview)
 
 Bastion extends its Windows endpoint observation service to monitor explicitly selected files belonging to external applications. An administrator supplies the approved policy and trusted SHA-256 reference digests independently of the current endpoint. The service compares observations against those references without automatically accepting changes.
