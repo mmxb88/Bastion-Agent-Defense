@@ -150,7 +150,7 @@ def install(stage,*,auto_start=False):
             "(Get-WinEvent -ListLog Security).SecurityDescriptor); "
             "@($d.DiscretionaryAcl | Where-Object {$_.SecurityIdentifier.Value -eq '"
             +sid+"'}) | ForEach-Object { '{0}:{1}:{2}' -f $_.AceQualifier,$_.AccessMask,$_.AceFlags }")
-        if mask!='AccessAllowed:1:None':
+        if descriptor()!=updated or mask!='AccessAllowed:1:None':
             raise RuntimeError('exact Security read ACE not verified')
         command(sc,'start',SERVICE)
         wait_for(4)
@@ -169,6 +169,113 @@ def install(stage,*,auto_start=False):
         # Keep all files and the descriptor backup. No blind rollback over
         # concurrent Security ACL changes or unverified service state.
         raise
+
+
+def unregister():
+    """Remove only the known service; preserve the complete installation tree."""
+    if sys.platform!='win32' or not ctypes.WinDLL('shell32').IsUserAnAdmin():
+        raise RuntimeError('administrator Windows installer required')
+    root=Path(os.environ['ProgramData']).resolve(strict=True)/'BastionEndpoint'
+    _shape(root,True)
+    record=root/'installation.json'
+    _shape(record,False)
+    if record.stat().st_size>32768:
+        raise ValueError('invalid management record size')
+    meta=json.loads(record.read_text(encoding='ascii'))
+    if (type(meta) is not dict or set(meta)!={'schema','service','sid','original','expected','image'}
+            or meta['schema']!=1 or meta['service']!=SERVICE
+            or not all(type(meta[k]) is str for k in ('sid','original','expected','image'))):
+        raise ValueError('invalid management record')
+    system=Path(os.environ['SystemRoot'])/'System32'
+    sc,eventlog=system/'sc.exe',system/'wevtutil.exe'
+    ps=system/'WindowsPowerShell'/'v1.0'/'powershell.exe'
+    ids=set(re.findall(r'S-1-5-80-(?:\\d+-){4}\\d+',command(sc,'showsid',SERVICE).stdout))
+    if ids!={meta['sid']} or meta['sid'] in meta['original'] or meta['sid'] not in meta['expected']:
+        raise ValueError('installation identity mismatch')
+    def descriptor():
+        return command(ps,'-NoProfile','-NonInteractive','-Command',
+                       "$ErrorActionPreference='Stop'; (Get-WinEvent -ListLog Security).SecurityDescriptor").stdout.strip()
+    config=command(sc,'qc',SERVICE).stdout
+    image=re.search(r'(?m)^\\s*BINARY_PATH_NAME\\s*:\\s*(.+)
+    parser=argparse.ArgumentParser(description='Bastion endpoint installer candidate')
+    parser.add_argument('mode',choices=('install','unregister'))
+    parser.add_argument('--staged-packages',type=Path)
+    parser.add_argument('--auto-start',action='store_true')
+    parser.add_argument('--confirm-trusted-staging',action='store_true',
+                        help='Administrator confirms trusted interpreter and package contents')
+    args=parser.parse_args(argv)
+    try:
+        if args.mode=='install':
+            if args.staged_packages is None or not args.confirm_trusted_staging:
+                parser.error('install requires explicit trusted staging confirmation')
+            install(args.staged_packages,auto_start=args.auto_start)
+            print('Bastion endpoint SCM installation admitted.')
+        else:
+            if args.staged_packages or args.auto_start or args.confirm_trusted_staging:
+                parser.error('unregister does not accept installation options')
+            unregister()
+            print('Bastion endpoint service removed; installation files retained.')
+        return 0
+    except Exception:
+        print('Installation refused or incomplete; preserve files and inspect SCM.',file=sys.stderr)
+        return 2
+
+
+if __name__=='__main__':
+    raise SystemExit(main())
+,config)
+    account=re.search(r'(?m)^\\s*SERVICE_START_NAME\\s*:\\s*(.+)
+    parser=argparse.ArgumentParser(description='Bastion endpoint installer candidate')
+    parser.add_argument('--staged-packages',required=True,type=Path)
+    parser.add_argument('--auto-start',action='store_true')
+    parser.add_argument('--confirm-trusted-staging',required=True,action='store_true',
+                        help='Administrator confirms trusted interpreter and package contents')
+    args=parser.parse_args(argv)
+    try:
+        install(args.staged_packages,auto_start=args.auto_start)
+        print('Bastion endpoint SCM installation admitted.')
+        return 0
+    except Exception:
+        print('Installation refused or incomplete; preserve files and inspect SCM.',file=sys.stderr)
+        return 2
+
+
+if __name__=='__main__':
+    raise SystemExit(main())
+,config)
+    if (not image or image.group(1).strip()!=meta['image'] or not account
+            or account.group(1).strip().lower()!=('NT SERVICE\\\\'+SERVICE).lower()):
+        raise RuntimeError('service configuration drift; manual review required')
+    if descriptor()!=meta['expected']:
+        raise RuntimeError('Security descriptor drift; manual review required')
+    command(sc,'config',SERVICE,'start=','disabled')
+    command(sc,'stop',SERVICE,check=False)
+    deadline=time.monotonic()+180
+    while time.monotonic()<deadline:
+        output=command(sc,'query',SERVICE).stdout
+        match=re.search(r'(?m)^\\s*STATE\\s*:\\s*(\\d+)',output)
+        if not match:
+            raise RuntimeError('service status unavailable')
+        if int(match.group(1))==1:
+            break
+        time.sleep(.25)
+    else:
+        raise RuntimeError('service did not stop')
+    if descriptor()!=meta['expected']:
+        raise RuntimeError('Security descriptor drift; service remains disabled')
+    command(eventlog,'sl','Security','/ca:'+meta['original'])
+    if descriptor()!=meta['original']:
+        raise RuntimeError('Security descriptor restoration uncertain')
+    command(sc,'delete',SERVICE)
+    deadline=time.monotonic()+30
+    while time.monotonic()<deadline:
+        query=command(sc,'query',SERVICE,check=False)
+        if query.returncode==1060:
+            return True
+        if query.returncode:
+            raise RuntimeError('service removal uncertain')
+        time.sleep(.25)
+    raise RuntimeError('service removal not confirmed')
 
 
 def main(argv=None):
