@@ -73,3 +73,32 @@ class ProtectedPolicyTests(unittest.TestCase):
         self.file.write_bytes(b'changed before load')
         monitor=decode_policy(*self.encode())
         self.assertEqual(monitor.poll().changed,1)
+
+    def test_installed_policy_requires_pin_and_separate_root(self):
+        from bastion.windows_endpoint_cli import _protected_monitor
+        installed=self.root/'BastionEndpoint'
+        installed.mkdir()
+        external=self.root/'application'
+        external.mkdir()
+        (external/'fixture.txt').write_bytes(b'approved')
+        roots=tuple(installed/'data'/name for name in ('state','keys','status'))
+        self.assertIsNone(_protected_monitor(roots,None))
+        raw,pin=self.encode({**self.data,'root':str(external)})
+        path=installed/'protected-policy.json'
+        path.write_bytes(raw)
+        with self.assertRaises(ValueError):
+            _protected_monitor(roots,None)
+        self.assertEqual(_protected_monitor(roots,pin).poll().status,'matched')
+        raw,pin=self.encode({**self.data,'root':str(installed)})
+        path.write_bytes(raw)
+        with self.assertRaises(ValueError):
+            _protected_monitor(roots,pin)
+
+    def test_install_plan_pin_bound_to_provision_and_runtime(self):
+        from bastion.windows_install_plan import InstallPlan
+        args=(r'C:\ProgramData\BastionEndpoint',r'C:\Python\python.exe','S-1-5-80-1-2-3-4-5')
+        with self.assertRaises(ValueError):
+            InstallPlan(*args,protected_pin='a'*64)
+        p=InstallPlan(*args,code_pin='b'*64,protected_pin='a'*64)
+        for mode in ('provision','run'):
+            self.assertIn('--protected-policy-sha256 '+'a'*64,p.image(mode))
