@@ -137,3 +137,44 @@ class EndpointServiceIntegrationTests(unittest.TestCase):
                 self.assertTrue(service.shutdown())
             finally:
                 review.close(2)
+
+
+import sys
+
+@unittest.skipUnless(sys.platform=='win32','native Windows required')
+class NativeEndpointServiceTests(unittest.TestCase):
+    def test_native_sensors_and_archive_in_service_lifecycle(self):
+        import os
+        from bastion.authentication_review import AuthenticationMonitor
+        from bastion.windows_process_identity import inspect_identity
+        from bastion.windows_process_sensor import inventory
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            audit=Audit(root/'audit.db',KEY,stream='endpoint')
+            anchor=CheckpointStore(root/'anchor.db',b'b'*32,instance='lab',
+                                   stream='endpoint',initialize=True)
+            journal=EndpointJournal(audit,anchor.read,anchor.advance,asset='lab')
+            identity=inspect_identity(os.getpid())
+            monitor=ProcessMonitor(interval=.1,source=lambda:tuple(
+                row for row in inventory() if row.pid==identity.pid))
+            review=EndpointReview('lab',{'sensor':Collector(KEY,frozenset({'lab'}),
+                frozenset({'decoy_access'}))},audience='lab',monitor=monitor,
+                identity=identity,wall_clock=lambda:100,journal=journal,
+                authentication_monitor=AuthenticationMonitor(limit=64))
+            reports=[]
+            def deliver(report):
+                reports.append(report)
+                return True
+            service=EndpointService(review,deliver,startup_timeout=30)
+            try:
+                self.assertTrue(service.admit())
+                self.assertEqual(reports[-1].visibility,'limited')
+                event=Envelope('sensor','lab','one',100,Event('lab','fixture','decoy_access'))
+                self.assertEqual(review.ingest(event,sign(event,KEY)).tier,'urgent_review')
+                self.assertTrue(service.inspect())
+                self.assertEqual(reports[-1].priority,'urgent_review')
+                self.assertEqual(journal.latest().priority,'urgent_review')
+                self.assertTrue(service.shutdown())
+                print('NATIVE_ENDPOINT_SERVICE_LIFECYCLE=OK',flush=True)
+            finally:
+                review.close(2)
