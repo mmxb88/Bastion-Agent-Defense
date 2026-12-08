@@ -57,7 +57,11 @@ def inventory(root):
                     if count>st.st_size:
                         raise ValueError('distribution file changed during read')
                     digest.update(chunk)
-            if count!=st.st_size or _regular(path)!=st:
+            after=_regular(path)
+            def signature(value):
+                return (value.st_dev,value.st_ino,value.st_size,
+                        value.st_mtime_ns,value.st_ctime_ns)
+            if count!=st.st_size or signature(after)!=signature(st):
                 raise ValueError('distribution file changed during read')
             entries.append(dict(path=relative,size=count,sha256=digest.hexdigest()))
     if not entries:
