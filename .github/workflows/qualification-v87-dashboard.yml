@@ -26,11 +26,15 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py) -ne '3114796efe46de8ae8309bcb565294130593ec0a') { throw 'blob mismatch bastion/windows_endpoint_observer.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_gui.py) -ne 'cde295b4c2aae05ca431cb658fc1d0a204f610ee') { throw 'blob mismatch bastion/windows_endpoint_gui.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_observer.py) -ne 'f34eda317f1ac24ca3e6e33345044295ad775fe4') { throw 'blob mismatch tests/test_windows_endpoint_observer.py' }
-      - name: Native read-only SCM and Tk dashboard qualification
+          if ((git -C source rev-parse HEAD:bastion/windows_status_access.py) -ne '54b6af1ff656885911b957df440304147e054d33') { throw 'status access blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '5362a81e1bc6e4b5589ca7bb5283fd966441ec74') { throw 'status access blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne 'a9050f3aa8de4141e7ccb93d070f066293e783e6') { throw 'status access blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_status_access.py) -ne '2512ae4592f8058f1bfa8a17c53a5a8a89c777ae') { throw 'status access blob mismatch' }
+      - name: Native dashboard and isolated status ACL qualification
         working-directory: source
         run: |
           python -m pip install --disable-pip-version-check .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests;$PWD"
-          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_windows_endpoint_observer'); assert not loader.errors and s.countTestCases()==9; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==9 and not r.skipped"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_endpoint_observer','test_windows_status_access','test_windows_endpoint_cli']); assert not loader.errors and s.countTestCases()==18; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==18 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
