@@ -1,5 +1,7 @@
 """Compare opt-in split budgets against the retained v0.17 HTTP baseline."""
 import unittest
+import sqlite3
+from contextlib import closing
 import test_availability as fixture
 
 
@@ -38,3 +40,16 @@ class SplitBudgetTests(unittest.TestCase):
     def test_spoofed_identity(self):
         self.assertEqual(self.request(None, **{'Remote-User': 'root'})[0], 403)
         self.assertEqual(self.calls, 0)
+
+    def test_locked_storage_refuses_without_allowing_application(self):
+        # External write contention must not grant access or erase containment.
+        self.assertEqual(self.command('alice').status,'contained')
+        with closing(sqlite3.connect(self.path,timeout=2)) as db:
+            db.execute('BEGIN IMMEDIATE')
+            try:
+                self.assertEqual(self.request('alice')[0],503)
+                self.assertEqual(self.calls,0)
+            finally:
+                db.rollback()
+        self.assertEqual(self.request('alice')[0],403)
+        self.assertEqual(self.calls,0)
