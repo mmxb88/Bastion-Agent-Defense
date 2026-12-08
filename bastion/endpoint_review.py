@@ -263,6 +263,9 @@ class EndpointReview:
                     if observation.status=='review':
                         persistence_changed=True
                         signals.append(label+'_configuration_changed')
+                for source in persistence.reference_changed:
+                    persistence_changed=True
+                    signals.append(source+'_reference_changed')
                 if persistence_changed:
                     if priority!='urgent_review':
                         priority='review'
