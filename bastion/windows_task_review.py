@@ -117,6 +117,13 @@ class TaskMonitor:
         self._fault=False
         self._lock=Lock()
 
+    def snapshot(self):
+        """Internal validated snapshot for a keyed reference; never a UI payload."""
+        with self._lock:
+            if self._fault or self._previous is None:
+                raise RuntimeError('snapshot unavailable')
+            return dict(self._previous)
+
     def poll(self):
         with self._lock:
             if self._fault:
