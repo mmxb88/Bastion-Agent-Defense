@@ -134,7 +134,7 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             if os.environ.get('BASTION_INSTALL_PROTECTED_LAB')=='1':
                 self.assertIsNotNone(operator)
                 app=Path(tempfile.mkdtemp(prefix='BastionAppLab-',dir=os.environ['ProgramData'])).resolve()
-                sid=re.search(r'S-1-5-80-(?:\\d+-){4}\\d+',command(str(sc),'showsid',name).stdout).group(0)
+                sid=re.search(r'S-1-5-80-(?:\d+-){4}\d+',command(str(sc),'showsid',name).stdout).group(0)
                 command(str(system/'icacls.exe'),str(app),'/inheritance:r','/grant:r',
                         '*S-1-5-32-544:(OI)(CI)F','*S-1-5-18:(OI)(CI)F','*'+sid+':(OI)(CI)RX')
                 protected_fixture=app/'fixture.txt'
@@ -145,6 +145,9 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                 policy_pin=hashlib.sha256(raw).hexdigest()
                 invoke(*args,'--manifest-sha256',pin,'--protected-policy',str(policy),'--protected-policy-sha256','0'*64,expected=2)
                 self.assertFalse(root.exists())
+                self.assertEqual(command(str(sc),'query',name,check=False).returncode,1060)
+                self.assertEqual(descriptor(),original)
+                print('ENDPOINT_PROTECTED_POLICY_WRONG_PIN_REFUSED=OK',flush=True)
                 args+=('--protected-policy',str(policy),'--protected-policy-sha256',policy_pin)
             if operator is not None:
                 args+=('--status-reader-sid',operator_sid)
