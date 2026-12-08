@@ -26,11 +26,15 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/windows_host_tcp_review.py) -ne '442986ff22f7fa7d6f9ec2ccd50d1a07fb22b34c') { throw 'blob mismatch bastion/windows_host_tcp_review.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_host_tcp_review.py) -ne 'ff12f7810895b8e3ee0292b32d91adffda9e2128') { throw 'blob mismatch tests/test_windows_host_tcp_review.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_tcp_sensor.py) -ne '6f6925b4d0d2e172c4160536701e80fc23362048') { throw 'blob mismatch bastion/windows_tcp_sensor.py' }
-      - name: Native IPv4 and IPv6 observation
+          if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne '2c95de6bb1aef062dca77680e786c0f04c3be6f2') { throw 'blob mismatch bastion/endpoint_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py) -ne '400ee88f3ab47ecc8c72a862529388bce078cfe0') { throw 'blob mismatch bastion/windows_endpoint_profile.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_profile.py) -ne '361b4377ab27ab14cba942128ddebb4b88ab4278') { throw 'blob mismatch tests/test_windows_endpoint_profile.py' }
+          if ((git -C source rev-parse HEAD:tests/test_host_network_integration.py) -ne '7646dd03a4d2254bafc2682ca1bb5702d4269f72') { throw 'blob mismatch tests/test_host_network_integration.py' }
+      - name: Host network and endpoint correlation qualification
         working-directory: source
         run: |
           python -m pip install --disable-pip-version-check .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD;$PWD\tests"
-          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_windows_host_tcp_review'); assert not loader.errors and s.countTestCases()==8; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==8 and not r.skipped"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_host_tcp_review','test_host_network_integration','test_windows_endpoint_profile','test_endpoint_review']); assert not loader.errors and s.countTestCases()==28; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==28 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
