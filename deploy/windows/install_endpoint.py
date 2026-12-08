@@ -22,6 +22,7 @@ sys.path.insert(0,str(ROOT))
 from bastion.windows_install_plan import InstallPlan,SERVICE
 from bastion.windows_acl import _shape
 from bastion.windows_storage import create_root
+from bastion.distribution_manifest import verify,_MAX_MANIFEST
 
 
 def command(exe,*args,check=True):
@@ -43,7 +44,7 @@ def checked_tree(root):
             _shape(Path(directory)/name,False)
 
 
-def install(stage,*,auto_start=False):
+def install(stage,manifest,pinned_sha256,*,auto_start=False):
     if sys.platform!='win32' or not ctypes.WinDLL('shell32').IsUserAnAdmin():
         raise RuntimeError('administrator Windows installer required')
     system=Path(os.environ['SystemRoot'])/'System32'
@@ -86,6 +87,7 @@ def install(stage,*,auto_start=False):
     if not stage.is_absolute():
         raise ValueError('absolute staging path required')
     checked_tree(stage)
+    verify(stage,manifest,pinned_sha256)
     if not (stage/'bastion'/'windows_endpoint_cli.py').is_file():
         raise ValueError('endpoint package not staged')
     interpreter=Path(sys._base_executable)
@@ -124,6 +126,7 @@ def install(stage,*,auto_start=False):
     shutil.copytree(stage,code/'packages')
     shutil.copyfile(Path(__file__).with_name('endpoint_bootstrap.py'),code/'endpoint_bootstrap.py')
     checked_tree(code)
+    verify(code/'packages',manifest,pinned_sha256)
     data=root/'data'
     data.mkdir()
     # Management record is not readable through the service's non-inherited
@@ -208,7 +211,7 @@ def unregister():
     deadline=time.monotonic()+180
     while time.monotonic()<deadline:
         output=command(sc,'query',SERVICE).stdout
-        match=re.search(r'(?m)^\\s*STATE\\s*:\\s*(\\d+)',output)
+        match=re.search(r'(?m)^\s*STATE\s*:\s*(\d+)',output)
         if not match:
             raise RuntimeError('service status unavailable')
         if int(match.group(1))==1:
@@ -237,24 +240,36 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description='Bastion endpoint installer candidate')
     parser.add_argument('mode',choices=('install','unregister'))
     parser.add_argument('--staged-packages',type=Path)
+    parser.add_argument('--manifest',type=Path)
+    parser.add_argument('--manifest-sha256')
     parser.add_argument('--auto-start',action='store_true')
     parser.add_argument('--confirm-trusted-staging',action='store_true')
     args=parser.parse_args(argv)
     try:
         if args.mode=='install':
-            if args.staged_packages is None or not args.confirm_trusted_staging:
+            if (args.staged_packages is None or args.manifest is None
+                    or args.manifest_sha256 is None or not args.confirm_trusted_staging):
                 parser.error('install requires explicit trusted staging confirmation')
-            install(args.staged_packages,auto_start=args.auto_start)
+            with args.manifest.open('rb') as f:
+                manifest=f.read(_MAX_MANIFEST+1)
+            install(args.staged_packages,manifest,args.manifest_sha256,auto_start=args.auto_start)
             print('Bastion endpoint SCM installation admitted.')
         else:
-            if args.staged_packages or args.auto_start or args.confirm_trusted_staging:
+            if args.staged_packages or args.manifest or args.manifest_sha256 or args.auto_start or args.confirm_trusted_staging:
                 parser.error('unregister does not accept installation options')
             unregister()
             print('Bastion endpoint service removed; installation files retained.')
         return 0
     except Exception as exc:
-        # Exception type only; never emit credential or raw event data.
-        print('Installation operation refused or incomplete: '+type(exc).__name__,file=sys.stderr)
+        # Only fixed internally generated RuntimeError messages are safe to expose.
+        reason=str(exc) if type(exc) is RuntimeError and str(exc) in (
+            'service configuration drift; manual review required',
+            'Security descriptor drift; manual review required',
+            'service status unavailable','service did not stop',
+            'Security descriptor drift; service remains disabled',
+            'Security descriptor restoration uncertain','service removal uncertain',
+            'service removal not confirmed') else type(exc).__name__
+        print('Installation operation refused or incomplete: '+reason,file=sys.stderr)
         return 2
 
 
