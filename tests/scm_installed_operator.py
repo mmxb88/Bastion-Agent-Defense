@@ -9,7 +9,7 @@ def main():
     if sys.platform!='win32' or len(sys.argv)!=4:
         return 2
     name,sid,expected=sys.argv[1:]
-    if not re.fullmatch(r'BastionScmLab[0-9a-f]{32}',name) or expected not in ('running','not_installed','stopped_fault','not_installed_fault'):
+    if not re.fullmatch(r'BastionScmLab[0-9a-f]{32}',name) or expected not in ('running','running_protected','not_installed','stopped_fault','not_installed_fault'):
         return 2
     here=Path(__file__).resolve().parent
     if not here.name.startswith('BastionScmLab-') or here.parent!=Path(os.environ['ProgramData']).resolve(strict=True):
