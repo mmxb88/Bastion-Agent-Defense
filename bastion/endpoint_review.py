@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from math import isfinite
 from threading import Lock
 from time import time
+from .authentication_review import AuthenticationMonitor, AuthenticationReview
 from .process_monitor import ProcessMonitor
 from .process_review import ProcessReview, Review
 from .process_tcp_association import observe_tcp
@@ -25,6 +26,7 @@ class EndpointReport:
     process: Review | None = None
     tcp: TcpReview | None = None
     signals: tuple = ()
+    authentication: AuthenticationReview | None = None
 
 
 class EndpointReview:
@@ -32,10 +34,13 @@ class EndpointReview:
     def __init__(self, asset, collectors, *, audience, monitor, identity,
                  family=4, window=30, peer_threshold=20, burst=20,
                  parent_burst=10, churn=20, wall_clock=time,
-                 identity_source=inspect_identity, tcp_source=tcp_inventory):
+                 identity_source=inspect_identity, tcp_source=tcp_inventory,
+                 authentication_monitor=None):
         if (type(monitor) is not ProcessMonitor
                 or type(identity) is not ProcessIdentity
-                or not callable(identity_source) or not callable(tcp_source)):
+                or not callable(identity_source) or not callable(tcp_source)
+                or (authentication_monitor is not None and
+                    type(authentication_monitor) is not AuthenticationMonitor)):
             raise ValueError('invalid endpoint review policy')
         clock=monitor.observation_clock
         self._process=ProcessReview(asset,collectors,audience=audience,
@@ -46,6 +51,7 @@ class EndpointReview:
         self._identity,self._family,self._clock=identity,family,clock
         self._identity_source,self._tcp_source=identity_source,tcp_source
         self._network_fault=None
+        self._authentication=authentication_monitor
         self._started,self._closed=False,False
         self._close_failed=False
         self._lock=Lock()
@@ -104,7 +110,31 @@ class EndpointReview:
                 priority='review'
             else:
                 priority='routine' if visibility=='healthy' else 'undetermined'
-            return EndpointReport(visibility,priority,process,network,tuple(signals))
+            authentication=None
+            if self._authentication is not None:
+                authentication=self._authentication.poll()
+                if authentication.visibility!='limited':
+                    visibility='degraded'
+                    # Existing signals represent only the original sources.
+                    signals.append('authentication_visibility_degraded')
+                    if priority=='routine':
+                        priority='undetermined'
+                elif authentication.priority=='review':
+                    if priority not in ('review','urgent_review'):
+                        priority='review'
+                    signals.append('authentication_failure_review')
+                    # Asset-level observations in nearby review windows, not
+                    # exact temporal correlation or process attribution.
+                    if process_ok and network_ok:
+                        if process.process is not None and process.process.status=='review':
+                            signals.append('process_authentication_review')
+                        if network.status=='review':
+                            signals.append('network_authentication_review')
+                if visibility=='healthy':
+                    visibility='limited'
+                    if priority=='routine':
+                        priority='undetermined'
+            return EndpointReport(visibility,priority,process,network,tuple(signals),authentication)
 
     def close(self,timeout=1):
         if type(timeout) not in (int,float) or not isfinite(timeout) or not 0<=timeout<=10:
