@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bastion-agent-defense"
-version = "0.89.0a1"
+version = "0.90.0a1"
 description = "Experimental endpoint defense, scoped enforcement and authenticated security evidence"
 requires-python = ">=3.11"
 dependencies = ["cryptography==46.0.4"]
