@@ -56,6 +56,9 @@ class WindowsEndpointProfileTests(unittest.TestCase):
         admit.assert_called_once_with(SID)
         self.assertIs(review._clock,perf_counter)
         self.assertIsNotNone(review._authentication)
+        self.assertIs(review._host_tcp_source,profile.sample_host_tcp)
+        from bastion.windows_host_tcp_review import HostTcpReview
+        review._host_tcp_source=lambda:HostTcpReview('observed')
         self.assertIs(review._journal,self.journal)
         review._process._monitor._source=lambda:(ProcessSample(42,1,'fixture.exe'),)
         review._identity_source=lambda pid:identity
