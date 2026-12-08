@@ -23,13 +23,13 @@ jobs:
           git -C source checkout --detach FETCH_HEAD
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
-          if ((git -C source rev-parse HEAD:tests/split_budget_diagnostic.py) -ne 'dd265d4842321125da05f0318dfccb936af84ed9') { throw 'blob mismatch tests/split_budget_diagnostic.py' }
+          if ((git -C source rev-parse HEAD:tests/split_budget_diagnostic.py) -ne 'e2a521ac61fea10b08fd6aee65d149444b78b948') { throw 'blob mismatch tests/split_budget_diagnostic.py' }
           if ((git -C source rev-parse HEAD:tests/test_split_budget.py) -ne 'c1a570eedc1320fd6099787a0bd7826fd557dd36') { throw 'blob mismatch tests/test_split_budget.py' }
           if ((git -C source rev-parse HEAD:tests/test_http_lab.py) -ne '45ea804a5541f4cc1b5cfc30dc5a42d3330aa76d') { throw 'blob mismatch tests/test_http_lab.py' }
           if ((git -C source rev-parse HEAD:bastion/durable.py) -ne 'e78151e04aa0aa576e99ceaf6e0e93c986f7726f') { throw 'blob mismatch bastion/durable.py' }
           if ((git -C source rev-parse HEAD:bastion/engine.py) -ne '468b0c48a7f94cc61102cf013a1a3209644f28dd') { throw 'blob mismatch bastion/engine.py' }
           if ((git -C source rev-parse HEAD:bastion/watchdog.py) -ne '3367ad2841b1168c4435d0668dcd3d2e43ac62fc') { throw 'blob mismatch bastion/watchdog.py' }
-      - name: Repeat unchanged assertion with aggregate decision tracing
+      - name: Repeat unchanged assertions with SQLite and clock diagnostic tracing
         working-directory: source
         run: |
           python -m pip install --disable-pip-version-check .
