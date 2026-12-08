@@ -128,10 +128,10 @@ class ProtectedFileMonitor:
                     raise ValueError('root alias')
                 for path,expected in self._paths.items():
                     try:
-                        for parent in reversed(path.parents):
-                            if self._root in parent.parents:
-                                _regular(parent,True)
                         try:
+                            for parent in reversed(path.parents):
+                                if self._root in parent.parents:
+                                    _regular(parent,True)
                             st=_regular(path)
                         except FileNotFoundError:
                             missing+=1
