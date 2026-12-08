@@ -101,3 +101,43 @@ class NativeControlledEndpointTests(unittest.TestCase):
         self.session._tcp.close()
         self.assertEqual(self.session.status(),'unavailable')
         self.denied('unavailable')
+
+
+    def test_probe_exception_latches_facade(self):
+        def broken():
+            raise RuntimeError('fixture probe exception')
+        self.session._job.probe=broken
+        self.assertEqual(self.session.probe(),'unavailable')
+        self.denied('unavailable')
+
+    def test_inconsistent_probe_latches_facade(self):
+        self.session._job.probe=lambda:'denied'
+        self.assertEqual(self.session.probe(),'unavailable')
+        self.denied('unavailable')
+
+    def test_connection_closed_on_postcheck_failure(self):
+        original=self.session._tcp.connect
+        captured=[]
+        def connect():
+            result=original()
+            self.assertEqual(result.status,'connected')
+            captured.append(result.connection)
+            self.session._job._fault=True
+            return result
+        self.session._tcp.connect=connect
+        result=self.session.connect()
+        self.assertEqual((result.status,result.connection),('unavailable',None))
+        self.assertEqual(captured[0].fileno(),-1)
+        accepted,_=self.listener.accept()
+        with accepted:
+            accepted.settimeout(1)
+            self.assertEqual(accepted.recv(1),b'')
+        self.denied('unavailable')
+        print('COORDINATED_POSTCHECK_CLOSE=OK',flush=True)
+
+    def test_connect_exception_latches_facade(self):
+        def broken():
+            raise RuntimeError('fixture connector exception')
+        self.session._tcp.connect=broken
+        self.denied('unavailable')
+        self.assertEqual(self.session.status(),'unavailable')
