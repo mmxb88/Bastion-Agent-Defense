@@ -1,0 +1,43 @@
+name: One-off V86 native endpoint SCM
+on:
+  push:
+    branches: [candidate-v86-endpoint-service]
+    paths:
+      - '.github/workflows/qualification-v86-scm.yml'
+permissions:
+  contents: read
+jobs:
+  scm:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_service.py) -ne '60c3fbeba28410af41211c51732261937425f442') { throw 'blob mismatch bastion/endpoint_service.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_endpoint_host.py) -ne 'be807bae797a2fe23113f9bef325f85e5d61677e') { throw 'blob mismatch tests/scm_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_endpoint.py) -ne 'd90e927d5fa130a585672d199be2c2ea4ffe5a52') { throw 'blob mismatch tests/test_native_scm_endpoint.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne 'b6c878bc255550765b9d292d743d5ddd831c4d6d') { throw 'blob mismatch bastion/endpoint_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_journal.py) -ne '982608a57075f896dbac2c68f4139f66bde12ecd') { throw 'blob mismatch bastion/endpoint_journal.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne '9a0fda98d0f648b47df05b5612c8f7bef9034755') { throw 'blob mismatch bastion/windows_scm.py' }
+      - name: Native endpoint SCM qualification
+        working-directory: source
+        env:
+          BASTION_SCM_ENDPOINT: '1'
+        run: |
+          $env:BASTION_SCM_STAGE = "$env:RUNNER_TEMP\bastion-v86-packages"
+          python -m pip install --disable-pip-version-check --target "$env:BASTION_SCM_STAGE" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests;$env:BASTION_SCM_STAGE"
+          Set-Location $env:RUNNER_TEMP
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames('test_native_scm_endpoint'); assert s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
