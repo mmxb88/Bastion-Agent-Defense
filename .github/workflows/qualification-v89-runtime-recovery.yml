@@ -1,0 +1,50 @@
+name: V89 deterministic runtime restore and Windows recovery
+on:
+  push:
+    branches: [candidate-v89-sensitive-configuration]
+    paths:
+      - '.github/workflows/qualification-v89-runtime-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Retrieve exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C source ls-tree -r HEAD
+      - name: Install candidate and repeat deterministic HTTP restore
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check .
+          python -B -W error -c "import sys,unittest; sys.path.insert(0,'tests'); l=unittest.TestLoader(); s=unittest.TestSuite(l.loadTestsFromName('test_runtime.RuntimeTests.test_real_http_lifecycle_and_restore') for _ in range(10)); assert not l.errors and s.countTestCases()==10; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==10 and not r.skipped; print('V89_RUNTIME_RESTORE_REPETITIONS=10')"
+      - name: Complete Windows regression without relaxing skip ceilings
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -X faulthandler -W error -c "import unittest; s=unittest.defaultTestLoader.discover('tests'); n=s.countTestCases(); assert n==1219,n; r=unittest.TextTestRunner(verbosity=2).run(s); print('REGRESSION discovered=%d run=%d passed=%d skipped=%d failures=%d errors=%d expected_failures=%d' % (n,r.testsRun,r.testsRun-len(r.skipped)-len(r.failures)-len(r.errors)-len(r.expectedFailures)-len(r.unexpectedSuccesses),len(r.skipped),len(r.failures),len(r.errors),len(r.expectedFailures))); assert r.wasSuccessful() and r.testsRun==n and len(r.skipped)<=109 and not r.expectedFailures"
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Retrieve exact candidate and qualify corrected runtime contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+          cd source
+          python -m pip install --disable-pip-version-check .
+          python -B -W error -c "import sys,unittest; sys.path.insert(0,'tests'); l=unittest.TestLoader(); s=l.loadTestsFromNames(['test_runtime','test_backup_worker','test_snapshot_store']); assert not l.errors; n=s.countTestCases(); r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==n and not r.skipped; print('V89_RUNTIME_RELATED_PASS='+str(n))"
