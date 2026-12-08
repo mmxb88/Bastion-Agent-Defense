@@ -180,6 +180,33 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                     print('ENDPOINT_PROTECTED_FILE_RESTART_DRIFT=OK',flush=True)
                 print('ENDPOINT_INSTALLED_OPERATOR_RESTART=OK',flush=True)
             integrity_lab=os.environ.get('BASTION_INSTALL_INTEGRITY_LAB')=='1'
+            policy_lab=os.environ.get('BASTION_INSTALL_POLICY_FAULT_LAB')=='1'
+            self.assertFalse(integrity_lab and policy_lab)
+            if policy_lab:
+                self.assertIsNotNone(protected_fixture)
+                self.assertIsNotNone(operator)
+                policy_path=root/'protected-policy.json'
+                approved=policy_path.read_bytes()
+                self.assertEqual(hashlib.sha256(approved).hexdigest(),policy_pin)
+                self.assertIn('--protected-policy-sha256 '+policy_pin,config)
+                policy_path.write_bytes(approved+b' ')
+                deadline=time.monotonic()+90
+                while time.monotonic()<deadline:
+                    output=command(str(sc),'query',name).stdout
+                    if re.search(r'(?m)^\\s*STATE\\s*:\\s*1\\b',output):
+                        self.assertRegex(output,r'(?m)^\\s*WIN32_EXIT_CODE\\s*:\\s*1066\\b')
+                        break
+                    time.sleep(.25)
+                else:
+                    self.fail('policy fault did not stop service')
+                operator_probe('stopped_policy_fault')
+                self.assertEqual(policy_path.read_bytes(),approved+b' ')
+                print('ENDPOINT_LIVE_POLICY_INTEGRITY_FAULT_RETAINED=OK',flush=True)
+                # A trusted lab administrator restores the exact original bytes
+                # only after observing the failure. No automatic product repair.
+                policy_path.write_bytes(approved)
+                operator_probe('stopped_policy_fault')
+                print('ENDPOINT_POLICY_FAULT_HISTORICAL_AFTER_RESTORE=OK',flush=True)
             if integrity_lab:
                 self.assertIsNotNone(operator)
                 baseline=(root/'code.manifest.json').read_bytes()
@@ -208,7 +235,7 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             self.assertTrue((root/'installation.json').is_file())
             print('ENDPOINT_UNREGISTER_ROOT_RETAINED=OK',flush=True)
             if operator is not None:
-                operator_probe('not_installed_fault' if integrity_lab else 'not_installed')
+                operator_probe('not_installed_policy_fault' if policy_lab else 'not_installed_fault' if integrity_lab else 'not_installed')
                 print('ENDPOINT_INSTALLED_OPERATOR_HISTORICAL=OK',flush=True)
             if preview:
                 print('ENDPOINT_EXTRACTED_PREVIEW_QUALIFIED=OK',flush=True)
