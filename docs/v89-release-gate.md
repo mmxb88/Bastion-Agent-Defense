@@ -1,0 +1,33 @@
+# V0.89 — Critical configuration integrity qualification
+
+Status: candidate, not yet released. The complete Windows regression is pending. V0.88 remains the previous published alpha.
+
+## Implemented behavior
+
+Policy schema 2 allows an administrator to designate a nonempty, explicitly selected subset of pinned files as critical, using `critical_files`. Schema 1 remains compatible and does not assign critical priority. The policy bytes and expected file hashes must be provided from an independently trusted source.
+
+Confirmed changes and deletion of critical files, including disappearance of a nested parent directory, trigger urgent review. Unsupported parent types and uncertain reads remain unavailable observations, not confirmed deletion. Confirmed drift survives a later cycle timing or policy failure. The authenticated journal retains summarized alerts when evidence storage remains available. No file contents, paths or credentials are added to the public status projection.
+
+The selected-file monitor remains read-only and limited to one trusted local root, 64 files, 32 MiB per file and 128 MiB reserved reads per cycle. Polling can miss transient changes. The duration check is not a cancellable native I/O deadline. No automatic repair, containment, host-wide blocking, kernel protection or ARTEX-specific efficacy is claimed.
+
+## Verified qualification receipts
+
+- [Targeted Windows/Linux gate](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48169503869): 42/42 per platform, no failures or skips; includes ten new critical-configuration tests.
+- [Full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48170257591), commit `0554ec021754065de92ec780577e7c10a499088a`: Linux 1,219 discovered/run, 1,124 passed, 95 conditional skips, zero failures/errors/expected failures, 178.898 s. Windows pending.
+- [Native critical lifecycle](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48170424418), commit `61cb8de67c8ea29d5470ea17536e5212798019fc`: install, refusal of wrong pins and tampered staging, restricted operator access, urgent drift after restart, restoration observed, live critical deletion with distinct retained urgent sequence, unregister with evidence retained. One native test passed, no skips.
+- [Exact-archive legacy integrity](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48172139860): two additional native tests passed on identical archive bytes, no skips (code 98.435 s, policy 94.585 s). Code integrity drift and urgent policy failure retained; policy-fault history remains after administrator restores policy.
+- Earlier native runs [48169187629](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48169187629) and [48169904868](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48169904868) failed. The former attempted administrator status access refused by the product ACL. The latter failed the restricted operator admission assertion. The succeeding harness uses separate disposable-lab receipts and sequence comparison rather than requiring an exact count of historic urgent entries. Product ACLs were not changed.
+
+## Exact distribution
+
+Artifact [16220668332](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48170424418/artifacts/16220668332), expires December 15, 2026. Inner ZIP `Bastion-V89-Windows-preview.zip`, 4,465,971 bytes.
+
+- Inner SHA-256: `1321e310090f26670d4bfbf20220b6244acaf43ce6499852ee3837ee45c4e30a`
+- Package manifest SHA-256: `350c637035a5cff9d46a1c67e63c791b2968c3c51d12b9e1eef2a436cd2ecb63`
+- Outer artifact SHA-256: `2561d653acdf0dd0c2e0ff4d2bb2a0a689a145495094159526d50d34e00a0b13`
+
+Windows x64 CPython 3.12 evaluation archive; unsigned alpha for authorized isolated evaluation only. No rebuild may substitute for the qualified bytes without fresh qualification.
+
+## Final publication gates
+
+Complete Windows regression, compare the clean release tree with the exact qualified sources and test-only harness changes, verify main still descends from V0.88, publish exact retained archive and checksum, and verify public download SHA-256. Keep the V0.88 release and all candidate evidence intact.
