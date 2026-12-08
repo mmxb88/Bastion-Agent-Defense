@@ -1,0 +1,45 @@
+name: One-off V82 remote checkpoint integration
+on:
+  push:
+    branches: [candidate-v82-remote-witness]
+    paths:
+      - '.github/workflows/qualification-v82-integration.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Retrieve and verify exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C source rev-parse HEAD:bastion/remote_checkpoint.py)" = '1ef2b29d9eb4c091e306e23bc9373be3298ccd00'
+          test "$(git -C source rev-parse HEAD:tests/test_remote_checkpoint.py)" = '17e0e5e23af691b048bf17413dfba85033dc6315'
+          test "$(git -C source rev-parse HEAD:bastion/remote_witness_client.py)" = '5fb7196838a11b1fa015836b73d6d769753eca23'
+          test "$(git -C source rev-parse HEAD:bastion/remote_witness_store.py)" = '234d8c4d7266bcd71066092f08b668b3e28558a2'
+          test "$(git -C source rev-parse HEAD:bastion/checkpoint_store.py)" = '8efaba13f2f88d80feba1aa3b822679194869a62'
+          test "$(git -C source rev-parse HEAD:bastion/witness.py)" = '704099967220cd2513aa8dc469fc1908d94c3810'
+          test "$(git -C source rev-parse HEAD:bastion/admin_journal.py)" = '0a4b2994b4b8e3049ac03d2d0b36ab5117e92519'
+          test "$(git -C source rev-parse HEAD:bastion/audit.py)" = 'f61af62f406eefcbdc1d50e9506de48e9f4bd6b3'
+      - name: Qualify remote witness and actual audit integration
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/bastion-v82"
+          source "$RUNNER_TEMP/bastion-v82/bin/activate"
+          python -m pip install --disable-pip-version-check .
+          python -W error - <<'PY'
+          import unittest, sys, platform
+          print("V82_INTEGRATION_PLATFORM", sys.version, platform.platform())
+          suite = unittest.defaultTestLoader.discover('tests', pattern='test_remote*.py')
+          assert suite.countTestCases() == 45
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          assert result.wasSuccessful() and result.testsRun == 45 and not result.skipped
+          PY
