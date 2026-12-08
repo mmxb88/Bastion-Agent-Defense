@@ -1,0 +1,36 @@
+name: V87 verified history qualification
+on:
+  push:
+    branches: [candidate-v87-endpoint-dashboard]
+    paths:
+      - '.github/workflows/qualification-v87-history.yml'
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/audit.py) -ne '2481a9672dcdd0a54a81cff814a4d9ea25ad95db') { throw 'blob mismatch bastion/audit.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_journal.py) -ne '584fdb441ca0213f937195b88087874014dfb777') { throw 'blob mismatch bastion/endpoint_journal.py' }
+          if ((git -C source rev-parse HEAD:tests/test_endpoint_history.py) -ne 'e1bde2f7c2fc585a3d1abee67fc427f4bb1c113c') { throw 'blob mismatch tests/test_endpoint_history.py' }
+      - name: Verify bounded history and existing audit contracts
+        working-directory: source
+        run: |
+          python -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD;$PWD\tests"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_audit','test_endpoint_journal','test_endpoint_history']); assert not loader.errors and s.countTestCases()==39; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==39 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
