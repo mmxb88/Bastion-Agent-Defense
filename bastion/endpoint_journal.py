@@ -34,6 +34,10 @@ class EndpointJournal:
         self._lock=Lock()
         self.latest()
 
+    @property
+    def asset(self):
+        return self._asset
+
     def _latest(self):
         cp=self._read()
         raw=self._audit.last_payload(cp)
