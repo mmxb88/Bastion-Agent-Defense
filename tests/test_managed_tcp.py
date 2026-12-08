@@ -104,3 +104,20 @@ class ManagedTcpTests(unittest.TestCase):
         for port in (True,0,65536):
             with self.assertRaises(ValueError):
                 ManagedTcp('lab',port,KEYS)
+
+
+    def test_unexpected_socket_failure_closes_and_latches(self):
+        from unittest.mock import patch
+        from bastion.managed_tcp import ConnectionResult
+        class FixtureSocket:
+            closed=False
+            def settimeout(self,timeout):
+                raise RuntimeError('fixture failure')
+            def close(self):
+                self.closed=True
+        fixture=FixtureSocket()
+        with patch('bastion.managed_tcp.socket.socket',return_value=fixture):
+            self.assertEqual(self.gate.connect(),ConnectionResult('unavailable'))
+        self.assertTrue(fixture.closed)
+        self.assertEqual(self.gate.poll().status,'unavailable')
+        self.assert_no_connection('unavailable')
