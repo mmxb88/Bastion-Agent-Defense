@@ -78,6 +78,7 @@ class NativeEndpointInstallerTests(unittest.TestCase):
         operator_sid=None
         operator_root=None
         def operator_probe(expected):
+            receipt=operator_root/'receipts'/(expected+'.json')
             image=subprocess.list2cmdline([sys._base_executable,'-I','-B',
                 str(operator_root/'scm_installed_operator.py'),operator,operator_sid,expected])
             command(str(sc),'config',operator,'binPath=',image)
@@ -89,7 +90,8 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                 if state==4:
                     break
                 if state==1:
-                    self.fail('installed operator admission refused')
+                    self.fail('installed operator admission refused: '+expected+' '+
+                              (receipt.read_text(encoding='ascii') if receipt.exists() else 'no lab receipt'))
                 time.sleep(.25)
             else:
                 self.fail('installed operator admission deadline')
@@ -99,7 +101,7 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                 result=command(str(sc),'query',operator).stdout
                 if re.search(r'(?m)^\s*STATE\s*:\s*1\b',result):
                     self.assertRegex(result,r'(?m)^\s*WIN32_EXIT_CODE\s*:\s*0\b')
-                    return
+                    return json.loads(receipt.read_text(encoding='ascii')) if expected.startswith('running_critical') else None
                 time.sleep(.25)
             self.fail('installed operator stop deadline')
         try:
@@ -117,6 +119,12 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                 command(str(sc),'create',operator,'binPath=',image,'start=','demand',
                     'type=','own','obj=','NT SERVICE\\'+operator)
                 command(acl,str(operator_root),'/grant:r','*'+operator_sid+':(OI)(CI)RX','/T')
+                if critical_lab:
+                    receipts=operator_root/'receipts'
+                    receipts.mkdir()
+                    # Only this separate disposable probe directory is writable
+                    # by the probe identity. Product ACLs are untouched.
+                    command(acl,str(receipts),'/grant:r','*'+operator_sid+':(OI)(CI)M')
             args=('install','--staged-packages',str(stage),'--manifest',str(manifest),
                   '--confirm-trusted-staging','--auto-start')
             invoke(*args,'--manifest-sha256','0'*64,expected=2)
@@ -182,7 +190,7 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             wait_for(4)
             print('ENDPOINT_INSTALL_RESTART=OK',flush=True)
             if operator is not None:
-                operator_probe('running_critical' if critical_lab else 'running_protected' if protected_fixture is not None else 'running')
+                first_critical=operator_probe('running_critical' if critical_lab else 'running_protected' if protected_fixture is not None else 'running')
                 if protected_fixture is not None:
                     print('ENDPOINT_PROTECTED_FILE_RESTART_DRIFT=OK',flush=True)
                 print('ENDPOINT_INSTALLED_OPERATOR_RESTART=OK',flush=True)
@@ -190,12 +198,19 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                 # The previous restricted operator probe proved the first
                 # urgent entry. Do not grant the test administrator read
                 # access to private service-owned status or evidence.
+                self.assertIn(first_critical['head'],first_critical['urgent'])
                 print('ENDPOINT_CRITICAL_RESTART_URGENT=OK',flush=True)
                 protected_fixture.write_bytes(b'approved')
-                operator_probe('running_critical_restored')
+                restored=operator_probe('running_critical_restored')
+                self.assertEqual(restored['sensor'],'matched')
+                self.assertIn(first_critical['head'],restored['urgent'])
+                self.assertGreaterEqual(restored['head'],first_critical['head'])
                 print('ENDPOINT_CRITICAL_RESTORE_OBSERVED=OK',flush=True)
                 protected_fixture.unlink()
-                operator_probe('running_critical_deleted')
+                deleted=operator_probe('running_critical_deleted')
+                self.assertIn(deleted['head'],deleted['urgent'])
+                self.assertGreater(deleted['head'],restored['head'])
+                self.assertIn(first_critical['head'],deleted['urgent'])
                 self.assertFalse(protected_fixture.exists())
                 print('ENDPOINT_CRITICAL_LIVE_DELETION_RETAINED=OK',flush=True)
             integrity_lab=os.environ.get('BASTION_INSTALL_INTEGRITY_LAB')=='1'
