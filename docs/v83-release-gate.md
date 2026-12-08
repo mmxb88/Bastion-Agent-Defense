@@ -19,7 +19,7 @@ retains clock continuity within the admitted lease.
 | Encrypted Linux subprocess | [47973880636](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47973880636) | 33/33 passed, including legacy compatibility |
 | Portable monitored SCM contract | [47974896896](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47974896896) | 19/19 passed on Linux, not native SCM |
 | Native monitored SCM and durable containment | [47977380960](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47977380960) | 20 containment tests and 1 actual SCM test passed on Windows Server 2025 |
-| Final full Linux regression | [47979700151](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47979700151) | Pending inspection; publication gated |
+| Final full Linux regression | [47980472660](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47980472660) | 803 passed, 41 Windows/SCM skips, zero failures/errors |
 
 Earlier failures are retained in the evidence: initial workflow hash transcription,
 then native post-outage byte comparison failed because the operational containment
@@ -27,6 +27,11 @@ check updates persisted time and expiry state. The latter was corrected in produ
 code, not by weakening the native assertion. The final native test verifies signed
 idle TLS reads, autonomous failed stop, unchanged protected bytes and generation,
 released lock and service removal.
+
+The initial full Linux regression (47979700151) failed on a 15-second legacy
+service shutdown timeout. Cooperative SIGINT handling was added without increasing
+the timeout; a new partial-request shutdown case and the complete rerun passed.
+The original timeout's exact causal mechanism was not independently reproduced.
 
 ## Boundaries and failure semantics
 
@@ -57,7 +62,8 @@ released lock and service removal.
 - [Linux persistent active service](../evidence/v83-local-ci.txt)
 - [Portable core contract](../evidence/v83-monitored-core-ci.txt)
 - [Native SCM](../evidence/v83-scm-ci.txt)
+- [Full Linux regression](../evidence/v83-portable-ci.txt)
 
-Publish the restricted source preview only after the full regression has been
-inspected, keeping the current main-branch commercial and citation documentation.
-Temporary qualification workflows must not enter the release tree.
+The full regression has been inspected and the source preview is eligible for
+publication. Preserve main-branch commercial and citation documentation; keep
+temporary qualification workflows outside the release tree.
