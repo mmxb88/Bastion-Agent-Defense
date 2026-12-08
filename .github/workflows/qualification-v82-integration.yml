@@ -27,6 +27,8 @@ jobs:
           test "$(git -C source rev-parse HEAD:bastion/witness.py)" = '704099967220cd2513aa8dc469fc1908d94c3810'
           test "$(git -C source rev-parse HEAD:bastion/admin_journal.py)" = '0a4b2994b4b8e3049ac03d2d0b36ab5117e92519'
           test "$(git -C source rev-parse HEAD:bastion/audit.py)" = 'f61af62f406eefcbdc1d50e9506de48e9f4bd6b3'
+          test "$(git -C source rev-parse HEAD:bastion/local_admin.py)" = 'bd8e57034e12e70c61c55d6f4a37290f1e82661d'
+          test "$(git -C source rev-parse HEAD:tests/test_remote_admin.py)" = '6037dd95bb8fd534d135264d223c1e2932b4622d'
       - name: Qualify remote witness and actual audit integration
         working-directory: source
         shell: bash
@@ -39,7 +41,8 @@ jobs:
           import unittest, sys, platform
           print("V82_INTEGRATION_PLATFORM", sys.version, platform.platform())
           suite = unittest.defaultTestLoader.discover('tests', pattern='test_remote*.py')
-          assert suite.countTestCases() == 45
+          suite.addTests(unittest.defaultTestLoader.discover('tests', pattern='test_local_admin.py'))
+          assert suite.countTestCases() == 59
           result = unittest.TextTestRunner(verbosity=2).run(suite)
-          assert result.wasSuccessful() and result.testsRun == 45 and not result.skipped
+          assert result.wasSuccessful() and result.testsRun == 59 and not result.skipped
           PY
