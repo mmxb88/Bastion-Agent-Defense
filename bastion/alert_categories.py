@@ -27,6 +27,9 @@ def categories(report):
         for bit,value in ((16,report.persistence.startup),(32,report.persistence.services),(64,report.persistence.tasks)):
             if value.status=='review':
                 mask|=bit
+        for source,bit in (('startup',16),('services',32),('tasks',64)):
+            if source in report.persistence.reference_changed:
+                mask|=bit
     return mask
 
 
