@@ -27,6 +27,7 @@ class EndpointReport:
     tcp: TcpReview | None = None
     signals: tuple = ()
     authentication: AuthenticationReview | None = None
+    triage: str = 'undetermined'
 
 
 class EndpointReview:
@@ -134,7 +135,24 @@ class EndpointReview:
                     visibility='limited'
                     if priority=='routine':
                         priority='undetermined'
-            return EndpointReport(visibility,priority,process,network,tuple(signals),authentication)
+            # Triage is an additional presentation tier, not a change to
+            # detection priority or the evidence. Never downgrade urgent,
+            # degraded, authentication, or authenticated security reviews.
+            triage=priority
+            if (priority=='review' and visibility in ('healthy','limited')
+                    and process_ok and network_ok
+                    and process.process is not None and process.process.status=='review'
+                    and process.security_events==0 and process.security_tier=='routine'
+                    and network.status in ('baseline','routine')
+                    and (authentication is None or
+                         (authentication.visibility=='limited' and
+                          authentication.priority=='undetermined'))
+                    and process.process.signals
+                    and set(process.process.signals)<=
+                        {'appearance_burst','parent_pid_activity'}):
+                triage='observe'
+            return EndpointReport(visibility,priority,process,network,tuple(signals),
+                                  authentication,triage)
 
     def close(self,timeout=1):
         if type(timeout) not in (int,float) or not isfinite(timeout) or not 0<=timeout<=10:
