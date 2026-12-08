@@ -1,0 +1,35 @@
+name: One-off V84 native Windows process inventory
+on:
+  push:
+    branches: [candidate-v84-process-sensor]
+    paths:
+      - '.github/workflows/qualification-v84-process.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_process_sensor.py) -ne 'fd265e9b9ec725f8388e6ef1e9451411c683bd40') { throw 'source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_process_sensor.py) -ne '29afcb80a0c2573c759deb19c9f6f905fc402ac9') { throw 'test mismatch' }
+      - name: Native process snapshot qualification
+        working-directory: source
+        run: |
+          python -c "import sys,platform; assert sys.platform=='win32'; print('V84_PROCESS_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromName('test_windows_process_sensor'); assert s.countTestCases()==3; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==3 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
