@@ -1,0 +1,7 @@
+V85 explicit SCM qualification
+Commit 8b35483dcdc6e6d20ea0b27b377d279f63c76974
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48003582018
+Job 147264296733
+4 passed, zero skips; 796.744s.
+Native virtual identity, two clean cycles, storage interruption, exclusive writer, missing secret refusal, actual signed loopback TLS and autonomous outage stop; state preserved and service removed.
+Existing core SCM only; V86 endpoint service SCM not qualified.
