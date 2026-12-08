@@ -7,6 +7,7 @@ The trusted owner must poll periodically and exclusively; native calls are
 synchronous and cannot be cancelled by the duration check.
 """
 from dataclasses import dataclass
+from math import isfinite
 from threading import Lock
 from time import time
 from .process_monitor import ProcessMonitor
@@ -46,6 +47,7 @@ class EndpointReview:
         self._identity_source,self._tcp_source=identity_source,tcp_source
         self._network_fault=None
         self._started,self._closed=False,False
+        self._close_failed=False
         self._lock=Lock()
 
     def start(self):
@@ -64,7 +66,7 @@ class EndpointReview:
     def poll(self):
         with self._lock:
             if self._closed:
-                return EndpointReport('stopped')
+                return EndpointReport('degraded' if self._close_failed else 'stopped')
             if not self._started:
                 return EndpointReport('new')
             if self._network_fault is None:
@@ -105,6 +107,15 @@ class EndpointReview:
             return EndpointReport(visibility,priority,process,network,tuple(signals))
 
     def close(self,timeout=1):
+        if type(timeout) not in (int,float) or not isfinite(timeout) or not 0<=timeout<=10:
+            raise ValueError('invalid close timeout')
         with self._lock:
             self._closed=True
-        return self._process.close(timeout)
+            try:
+                joined=self._process.close(timeout)
+            except BaseException:
+                self._close_failed=True
+                raise
+            if not joined:
+                self._close_failed=True
+            return joined
