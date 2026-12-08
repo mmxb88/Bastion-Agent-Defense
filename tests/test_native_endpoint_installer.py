@@ -69,6 +69,10 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                     self.fail('service admission refused')
                 time.sleep(.25)
             self.fail('service state deadline exceeded')
+        critical_lab=os.environ.get('BASTION_INSTALL_CRITICAL_LAB')=='1'
+        if critical_lab:
+            self.assertEqual(os.environ.get('BASTION_INSTALL_PROTECTED_LAB'),'1')
+            self.assertEqual(os.environ.get('BASTION_INSTALL_OPERATOR_LAB'),'1')
         protected_fixture=None
         operator=None
         operator_sid=None
@@ -142,7 +146,10 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                 protected_fixture=app/'fixture.txt'
                 protected_fixture.write_bytes(b'approved')
                 policy=Path(temporary.name)/'protected.json'
-                raw=json.dumps(dict(schema=1,root=str(app),files={'fixture.txt':hashlib.sha256(b'approved').hexdigest()})).encode('utf-8')
+                policy_data=dict(schema=1,root=str(app),files={'fixture.txt':hashlib.sha256(b'approved').hexdigest()})
+                if critical_lab:
+                    policy_data.update(schema=2,critical_files=['fixture.txt'])
+                raw=json.dumps(policy_data).encode('utf-8')
                 policy.write_bytes(raw)
                 policy=policy.resolve(strict=True)
                 policy_pin=hashlib.sha256(raw).hexdigest()
@@ -175,10 +182,39 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             wait_for(4)
             print('ENDPOINT_INSTALL_RESTART=OK',flush=True)
             if operator is not None:
-                operator_probe('running_protected' if protected_fixture is not None else 'running')
+                operator_probe('running_critical' if critical_lab else 'running_protected' if protected_fixture is not None else 'running')
                 if protected_fixture is not None:
                     print('ENDPOINT_PROTECTED_FILE_RESTART_DRIFT=OK',flush=True)
                 print('ENDPOINT_INSTALLED_OPERATOR_RESTART=OK',flush=True)
+            if critical_lab:
+                from bastion.windows_endpoint_observer import read_status
+                status_root=root/'data'/'status'
+                previous=read_status(status_root)
+                self.assertEqual(previous.priority,'urgent_review')
+                self.assertGreater(previous.sequence,0)
+                print('ENDPOINT_CRITICAL_RESTART_URGENT=OK',flush=True)
+                protected_fixture.write_bytes(b'approved')
+                deadline=time.monotonic()+90
+                while time.monotonic()<deadline:
+                    current=read_status(status_root)
+                    if dict(current.sensors or ()).get('protected_files')=='matched':
+                        break
+                    time.sleep(.25)
+                else:
+                    self.fail('critical fixture restoration not observed')
+                protected_fixture.unlink()
+                deadline=time.monotonic()+90
+                while time.monotonic()<deadline:
+                    current=read_status(status_root)
+                    if (current.priority=='urgent_review' and current.sequence>previous.sequence
+                            and dict(current.sensors or ()).get('protected_files')=='review'):
+                        break
+                    time.sleep(.25)
+                else:
+                    self.fail('live critical deletion not retained')
+                operator_probe('running_critical')
+                self.assertFalse(protected_fixture.exists())
+                print('ENDPOINT_CRITICAL_LIVE_DELETION_RETAINED=OK',flush=True)
             integrity_lab=os.environ.get('BASTION_INSTALL_INTEGRITY_LAB')=='1'
             policy_lab=os.environ.get('BASTION_INSTALL_POLICY_FAULT_LAB')=='1'
             self.assertFalse(integrity_lab and policy_lab)
