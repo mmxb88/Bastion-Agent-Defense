@@ -148,6 +148,27 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             if operator is not None:
                 operator_probe('running')
                 print('ENDPOINT_INSTALLED_OPERATOR_RESTART=OK',flush=True)
+            integrity_lab=os.environ.get('BASTION_INSTALL_INTEGRITY_LAB')=='1'
+            if integrity_lab:
+                self.assertIsNotNone(operator)
+                baseline=(root/'code.manifest.json').read_bytes()
+                code_pin=hashlib.sha256(baseline).hexdigest()
+                self.assertIn('--installed-code-sha256 '+code_pin,config)
+                extra=root/'code'/'integrity-fixture.txt'
+                with extra.open('xb') as f:
+                    f.write(b'inert qualification fixture')
+                deadline=time.monotonic()+90
+                while time.monotonic()<deadline:
+                    output=command(str(sc),'query',name).stdout
+                    if re.search(r'(?m)^\s*STATE\s*:\s*1\b',output):
+                        self.assertRegex(output,r'(?m)^\s*WIN32_EXIT_CODE\s*:\s*1066\b')
+                        break
+                    time.sleep(.25)
+                else:
+                    self.fail('integrity drift did not stop service')
+                operator_probe('stopped_fault')
+                self.assertEqual((root/'code.manifest.json').read_bytes(),baseline)
+                print('ENDPOINT_INSTALLED_INTEGRITY_DRIFT_RETAINED=OK',flush=True)
             invoke('unregister')
             self.assertEqual(command(str(sc),'query',name,check=False).returncode,1060)
             self.assertEqual(descriptor(),original)
@@ -156,7 +177,7 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             self.assertTrue((root/'installation.json').is_file())
             print('ENDPOINT_UNREGISTER_ROOT_RETAINED=OK',flush=True)
             if operator is not None:
-                operator_probe('not_installed')
+                operator_probe('not_installed_fault' if integrity_lab else 'not_installed')
                 print('ENDPOINT_INSTALLED_OPERATOR_HISTORICAL=OK',flush=True)
             if preview:
                 print('ENDPOINT_EXTRACTED_PREVIEW_QUALIFIED=OK',flush=True)
