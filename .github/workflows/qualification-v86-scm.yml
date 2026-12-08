@@ -39,5 +39,5 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests;$env:BASTION_SCM_STAGE"
           Set-Location $env:RUNNER_TEMP
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames('test_native_scm_endpoint'); assert s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          python -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_native_scm_endpoint.NativeEndpointScmTests'); print('DISCOVERED',s.countTestCases(),'LOADER_ERRORS',loader.errors,flush=True); assert not loader.errors and s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
