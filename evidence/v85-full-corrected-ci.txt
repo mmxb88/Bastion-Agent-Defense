@@ -1,0 +1,11 @@
+V85 corrected full cross-platform discovery
+Commit 254d946ed46222b28109e38302508722c40ffd3b
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48091628835
+Linux job 147566506805: 1018 discovered, 943 passed, 75 skipped, 145.044s.
+Windows job 147566506195: 1018 discovered, 914 passed, 104 skipped, 1065.043s.
+Both: zero failures/errors, 30 changed source/test blobs checked.
+Windows skips: 97 Linux/POSIX-specific, 3 non-Windows refusal-only, 4 explicit SCM opt-ins.
+Linux skips: 71 Windows-specific, 4 explicit SCM opt-ins.
+Four opt-in SCM tests separately passed on unchanged production core and SCM fixtures (run 48003582018).
+Initial failing run preserved in v85-full-windows-first-ci.txt. Corrected portable fixtures only, not production security checks.
+No production installer or real-world ARTEX efficacy qualification.
