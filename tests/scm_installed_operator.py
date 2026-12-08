@@ -28,11 +28,14 @@ def main():
         status=root/'data'/'status'
         result=read_status(status)
         fault=expected.endswith('_fault')
+        protected=expected=='running_protected'
         if result.observed is None or result.visibility not in (('degraded',) if fault else ('limited','healthy')):
             return False
         if fault and (result.priority!='urgent_review' or result.evidence not in ('retained','unchanged') or not result.history or result.history[-1].priority!='urgent_review'):
             return False
-        if query_service().state!=expected.removesuffix('_fault'):
+        if protected and (result.priority not in ('review','urgent_review') or not result.history or not result.history[-1].categories&512):
+            return False
+        if query_service().state!=('running' if protected else expected.removesuffix('_fault')):
             return False
         fields=presentation(observe(status))
         if fields['visibility']=='Unavailable':
@@ -45,6 +48,9 @@ def main():
         if not denied(root/'data',0x40,flags=0x02000000):
             return False
         if not denied(status,0x40,flags=0x02000000):
+            return False
+        policy=root/'protected-policy.json'
+        if protected and not all(denied(policy,mask) for mask in (0x80000000,0x40000000,0x10000)):
             return False
         return all(denied(p,0x80000000) for p in (
             root/'installation.json',root/'code.manifest.json',root/'data'/'keys'/'endpoint.dpapi',
