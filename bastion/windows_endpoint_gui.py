@@ -10,6 +10,8 @@ from queue import Empty,Queue
 import sys
 from threading import Thread
 from datetime import datetime,timezone
+from time import monotonic
+from .windows_endpoint_observer import _SENSOR_KEYS
 from .windows_endpoint_observer import observe
 
 _SERVICE={
@@ -52,6 +54,7 @@ def presentation(result):
         fields['history_state']=('Reported retained summaries (not independently authenticated)' if report.history else 'No retained alerts reported')
         fields['history_rows']=tuple((str(a.sequence),a.priority.replace('_',' ').title(),
             a.visibility.title(),a.triage.replace('_',' ').title()) for a in reversed(report.history))
+    fields['sensor_states']=dict(report.sensors) if report is not None and report.sensors is not None else {}
     return fields
 
 
@@ -66,8 +69,11 @@ class Dashboard:
         self.results=Queue(maxsize=1)
         self.timer=None
         self.values={}
+        self.sensor_values={}
+        self.started_at=None
+        self.expired=False
         window.title('Bastion | Endpoint observation')
-        window.minsize(780,650)
+        window.minsize(820,760)
         frame=ttk.Frame(window,padding=24)
         frame.pack(fill='both',expand=True)
         ttk.Label(frame,text='BASTION / ENDPOINT',font=('TkDefaultFont',17,'bold')).pack(anchor='w')
@@ -83,6 +89,15 @@ class Dashboard:
             ttk.Label(fields,text=label).grid(row=row,column=0,sticky='nw',pady=4,padx=(0,20))
             ttk.Label(fields,textvariable=self.values[key],wraplength=360).grid(row=row,column=1,sticky='nw',pady=4)
         fields.columnconfigure(1,weight=1)
+        sensor_frame=ttk.LabelFrame(frame,text='Individual sensor states — last reported snapshot',padding=8)
+        sensor_frame.pack(fill='x',pady=(8,0))
+        labels=('Processes','Selected TCP','Host TCP','Authentication','Code integrity','Startup registry','Services','Scheduled tasks')
+        for i,(key,label) in enumerate(zip(_SENSOR_KEYS,labels)):
+            row,column=divmod(i,2)
+            self.sensor_values[key]=tk.StringVar(value='Not reported')
+            ttk.Label(sensor_frame,text=label).grid(row=row,column=column*2,sticky='w',padx=(0,8),pady=2)
+            ttk.Label(sensor_frame,textvariable=self.sensor_values[key]).grid(row=row,column=column*2+1,sticky='w',padx=(0,18))
+        ttk.Label(sensor_frame,text='Limited or cached observations are not continuous coverage.').grid(row=4,column=0,columnspan=4,sticky='w')
         history_frame=ttk.LabelFrame(frame,text='Recent retained alerts (maximum 20)',padding=8)
         history_frame.pack(fill='both',expand=True,pady=(12,0))
         self.history_state=tk.StringVar(value='History unavailable')
@@ -120,6 +135,8 @@ class Dashboard:
             self.window.after_cancel(self.timer)
             self.timer=None
         self.busy=True
+        self.started_at=monotonic()
+        self.expired=False
         self.button.configure(state='disabled')
         self.message.set('Reading service state and permitted status projection...')
         Thread(target=self._worker,daemon=True).start()
@@ -132,10 +149,22 @@ class Dashboard:
         try:
             result=self.results.get_nowait()
         except Empty:
+            if not self.expired and monotonic()-self.started_at>=5:
+                self.expired=True
+                for value in (*self.values.values(),*self.sensor_values.values()):
+                    value.set('Unavailable')
+                self.history.delete(*self.history.get_children())
+                self.history_state.set('History unavailable')
+                self.message.set('Observation timed out; awaiting worker completion.')
             self.timer=self.window.after(100,self._poll)
             return
+        if self.expired or monotonic()-self.started_at>=5:
+            result=None
         for key,value in self.values.items():
             value.set(result.get(key,'Unavailable') if result else 'Unavailable')
+        for key,value in self.sensor_values.items():
+            state=result['sensor_states'].get(key,'not_reported') if result else 'unavailable'
+            value.set(state.replace('_',' ').title())
         self.history.delete(*self.history.get_children())
         self.history_state.set(result['history_state'] if result else 'History unavailable')
         if result:
