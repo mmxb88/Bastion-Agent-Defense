@@ -53,11 +53,16 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/anchored_persistence.py) -ne '904aa8aae41d49a2c549f303f57b0202c4d52632') { throw 'blob mismatch bastion/anchored_persistence.py' }
           if ((git -C source rev-parse HEAD:bastion/alert_categories.py) -ne '049f9a3e7cec1419e14824ead0a2020bd02e71ca') { throw 'blob mismatch bastion/alert_categories.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_install_plan.py) -ne 'e30f3f3d0a953fe504b811015839b5c1324df1cd') { throw 'blob mismatch tests/test_windows_install_plan.py' }
+          if ((git -C source rev-parse HEAD:pyproject.toml) -ne '62bf9c07530bec19ef52856aa97154e7cae38e42') { throw 'blob mismatch pyproject.toml' }
+          if ((git -C source rev-parse HEAD:bastion/protected_file_review.py) -ne '5e7aaef8fc5f544ccfe091a4f1133d28176f0cc7') { throw 'blob mismatch bastion/protected_file_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_protected_file_review.py) -ne '7f1a59742b1976593ef442fdd394415e5184e0ee') { throw 'blob mismatch tests/test_protected_file_review.py' }
       - name: Build two identical archives from same staged bytes
         working-directory: source
         run: |
           $stage = "$env:RUNNER_TEMP\bastion-v87-packages"
           python -B -m pip install --disable-pip-version-check --no-compile --target "$stage" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -c "from importlib.metadata import distributions; import sys; ds=[d for d in distributions(path=[sys.argv[1]]) if d.metadata['Name']=='bastion-agent-defense']; assert len(ds)==1 and ds[0].version=='0.87.0a1'; print('ENDPOINT_PACKAGE_VERSION=0.87.0a1')" "$stage"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $out = "$env:RUNNER_TEMP\bastion-preview"
           New-Item -ItemType Directory -Path $out | Out-Null
