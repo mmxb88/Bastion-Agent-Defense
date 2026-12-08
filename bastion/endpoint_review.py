@@ -296,6 +296,9 @@ class EndpointReview:
                     signals.append('protected_files_reference_changed')
                     if priority!='urgent_review':
                         priority='review'
+                if protected.critical_drift:
+                    priority='urgent_review'
+                    signals.append('critical_configuration_reference_changed')
                 if visibility=='healthy':
                     visibility='limited'
                     if priority=='routine':
