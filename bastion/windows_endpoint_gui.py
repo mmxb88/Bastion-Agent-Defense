@@ -11,6 +11,7 @@ import sys
 from threading import Thread
 from datetime import datetime,timezone
 from time import monotonic
+from math import isfinite
 from .windows_endpoint_observer import _SENSOR_KEYS
 from .alert_categories import label as category_label
 from .windows_endpoint_observer import observe
@@ -60,10 +61,13 @@ def presentation(result):
 
 
 class Dashboard:
-    def __init__(self,window,root,*,source=observe,auto_refresh=True):
+    def __init__(self,window,root,*,source=observe,auto_refresh=True,clock=monotonic):
         import tkinter as tk
         from tkinter import ttk
+        if not callable(source) or not callable(clock):
+            raise ValueError('invalid dashboard observation source')
         self.window,self.root,self.source=window,root,source
+        self.clock=clock
         self.auto=auto_refresh
         self.busy=False
         self.closed=False
@@ -122,12 +126,29 @@ class Dashboard:
         if self.auto:
             self.refresh()
 
-    def _worker(self):
+    @staticmethod
+    def _worker(source,root,results):
+        # The worker owns no Tk objects or bound dashboard method. A blocked
+        # observation cannot retain a destroyed window through its target.
         try:
-            result=presentation(self.source(self.root))
+            result=presentation(source(root))
         except Exception:
             result=None
-        self.results.put(result)
+        results.put_nowait(result)
+
+    def _deadline(self):
+        try:
+            now=self.clock()
+            return (type(now) not in (int,float) or not isfinite(now)
+                    or now<self.started_at or now-self.started_at>=5)
+        except Exception:
+            return True
+
+    def _clear_observation(self):
+        for value in (*self.values.values(),*self.sensor_values.values()):
+            value.set('Unavailable')
+        self.history.delete(*self.history.get_children())
+        self.history_state.set('History unavailable')
 
     def refresh(self):
         if self.closed or self.busy:
@@ -136,11 +157,31 @@ class Dashboard:
             self.window.after_cancel(self.timer)
             self.timer=None
         self.busy=True
-        self.started_at=monotonic()
+        try:
+            self.started_at=self.clock()
+            if (type(self.started_at) not in (int,float) or not isfinite(self.started_at)
+                    or self.started_at<0):
+                raise ValueError('invalid observation clock')
+        except Exception:
+            self.busy=False
+            self._clear_observation()
+            self.message.set('Observation clock unavailable.')
+            if self.auto:
+                self.timer=self.window.after(5000,self.refresh)
+            return
         self.expired=False
         self.button.configure(state='disabled')
         self.message.set('Reading service state and permitted status projection...')
-        Thread(target=self._worker,daemon=True).start()
+        try:
+            Thread(target=Dashboard._worker,args=(self.source,self.root,self.results),daemon=True).start()
+        except Exception:
+            self.busy=False
+            self._clear_observation()
+            self.button.configure(state='normal')
+            self.message.set('Observation worker unavailable.')
+            if self.auto:
+                self.timer=self.window.after(5000,self.refresh)
+            return
         self.timer=self.window.after(100,self._poll)
 
     def _poll(self):
@@ -150,16 +191,13 @@ class Dashboard:
         try:
             result=self.results.get_nowait()
         except Empty:
-            if not self.expired and monotonic()-self.started_at>=5:
+            if not self.expired and self._deadline():
                 self.expired=True
-                for value in (*self.values.values(),*self.sensor_values.values()):
-                    value.set('Unavailable')
-                self.history.delete(*self.history.get_children())
-                self.history_state.set('History unavailable')
+                self._clear_observation()
                 self.message.set('Observation timed out; awaiting worker completion.')
             self.timer=self.window.after(100,self._poll)
             return
-        if self.expired or monotonic()-self.started_at>=5:
+        if self.expired or self._deadline():
             result=None
         for key,value in self.values.items():
             value.set(result.get(key,'Unavailable') if result else 'Unavailable')
