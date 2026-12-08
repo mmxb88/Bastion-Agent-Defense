@@ -12,6 +12,7 @@ from threading import Thread
 from datetime import datetime,timezone
 from time import monotonic
 from .windows_endpoint_observer import _SENSOR_KEYS
+from .alert_categories import label as category_label
 from .windows_endpoint_observer import observe
 
 _SERVICE={
@@ -53,7 +54,7 @@ def presentation(result):
     if report is not None and report.history is not None:
         fields['history_state']=('Reported retained summaries (not independently authenticated)' if report.history else 'No retained alerts reported')
         fields['history_rows']=tuple((str(a.sequence),a.priority.replace('_',' ').title(),
-            a.visibility.title(),a.triage.replace('_',' ').title()) for a in reversed(report.history))
+            a.visibility.title(),a.triage.replace('_',' ').title(),category_label(a.categories)) for a in reversed(report.history))
     fields['sensor_states']=dict(report.sensors) if report is not None and report.sensors is not None else {}
     return fields
 
@@ -104,8 +105,8 @@ class Dashboard:
         ttk.Label(history_frame,textvariable=self.history_state,wraplength=680).pack(anchor='w')
         table_frame=ttk.Frame(history_frame)
         table_frame.pack(fill='both',expand=True)
-        self.history=ttk.Treeview(table_frame,columns=('sequence','priority','visibility','triage'),show='headings',height=6,selectmode='none')
-        for key,title,width in (('sequence','Sequence',90),('priority','Priority',150),('visibility','Visibility',130),('triage','Triage',150)):
+        self.history=ttk.Treeview(table_frame,columns=('sequence','priority','visibility','triage','categories'),show='headings',height=6,selectmode='none')
+        for key,title,width in (('sequence','Sequence',70),('priority','Priority',120),('visibility','Visibility',100),('triage','Triage',100),('categories','Categories',220)):
             self.history.heading(key,text=title)
             self.history.column(key,width=width,anchor='w')
         scroll=ttk.Scrollbar(table_frame,orient='vertical',command=self.history.yview)
