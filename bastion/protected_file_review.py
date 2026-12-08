@@ -113,6 +113,13 @@ class ProtectedFileMonitor:
                 self._policy_fault=True
         return not self._policy_fault
 
+    def _check_time(self,start,previous):
+        now=self._clock()
+        if (type(now) not in (int,float) or not isfinite(now)
+                or now<previous or now-start>self._duration):
+            raise ValueError('observation timing uncertain')
+        return now
+
     def poll(self):
         with self._lock:
             if not self._check_policy():
@@ -126,7 +133,12 @@ class ProtectedFileMonitor:
                 _regular(self._root,True)
                 if self._root.resolve(strict=True)!=self._root:
                     raise ValueError('root alias')
-                for path,expected in self._paths.items():
+                previous=start
+                for index,(path,expected) in enumerate(self._paths.items()):
+                    # Do not admit another file after a deadline or clock fault.
+                    # Already confirmed findings survive this cycle failure.
+                    if index:
+                        previous=self._check_time(start,previous)
                     try:
                         try:
                             for parent in reversed(path.parents):
@@ -149,11 +161,7 @@ class ProtectedFileMonitor:
                             critical_drift+=int(path in self._critical)
                     except Exception:
                         unavailable+=1
-                end=self._clock()
-                if (type(end) not in (int,float) or not isfinite(end)
-                        or not 0<=end-start<=self._duration):
-                    raise ValueError('observation timing uncertain')
-                self._last=end
+                self._last=self._check_time(start,previous)
             except Exception:
                 self._check_policy()
                 return ProtectedFileReview('unavailable',changed=changed,missing=missing,
