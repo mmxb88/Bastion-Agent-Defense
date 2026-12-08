@@ -23,6 +23,7 @@ class Review:
     security_kinds: tuple = ()
     security_events: int = 0
     signals: tuple = ()
+    security_tier: str = 'routine'
 
 
 class ProcessReview:
@@ -76,7 +77,11 @@ class ProcessReview:
                     or envelope.event.asset != self._asset):
                 return Admission('unauthorized')
             # Verify first; forged/duplicate/out-of-scope events cannot become signals.
-            result = self._telemetry.ingest(envelope,tag)
+            try:
+                result = self._telemetry.ingest(envelope,tag)
+            except Exception:
+                self._fault = 'security_visibility_uncertain'
+                return Admission('review_unavailable',tier='visibility_degraded')
             if result.tier == 'visibility_degraded':
                 self._fault = 'security_visibility_uncertain'
                 return result
@@ -90,7 +95,7 @@ class ProcessReview:
             if len(self._recent) >= self._capacity:
                 self._fault = 'review_capacity'
                 return Admission('review_unavailable',tier='visibility_degraded')
-            self._recent.append((now,envelope.event.kind))
+            self._recent.append((now,envelope.event.kind,result.tier))
             return result
 
     def poll(self):
@@ -110,10 +115,18 @@ class ProcessReview:
             if process.status not in ('starting','routine','review'):
                 self._fault = 'process_visibility_uncertain'
                 return Review(self._fault,process)
-            kinds = tuple(sorted({kind for _,kind in self._recent}))
+            kinds = tuple(sorted({kind for _,kind,_ in self._recent}))
+            tiers = {tier for _,_,tier in self._recent}
+            security_tier = ('urgent_review' if 'urgent_review' in tiers else
+                             'review' if 'review' in tiers else 'routine')
             signals = ('cross_source_cooccurrence',) if process.status == 'review' and kinds else ()
-            return Review('review' if signals else process.status,process,kinds,
-                          len(self._recent),signals)
+            status = process.status
+            if process.status != 'starting':
+                if security_tier == 'urgent_review':
+                    status = 'urgent_review'
+                elif security_tier == 'review' or signals:
+                    status = 'review'
+            return Review(status,process,kinds,len(self._recent),signals,security_tier)
 
     def close(self, timeout=1):
         with self._lock:
