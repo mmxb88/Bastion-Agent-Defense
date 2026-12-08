@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import stat
+from contextlib import contextmanager
 
 _MAX_FILES=20000
 _MAX_BYTES=512*1024*1024
@@ -27,6 +28,71 @@ def _regular(path,directory=False):
 
 def _walk_error(error):
     raise error
+
+
+@contextmanager
+def _open_read(path):
+    """Windows native read handle: no reparse traversal, write or delete sharing.
+
+    Compare handle metadata with the same API before and after the read.
+    Do not compare cached pathname timestamps with Windows CRT fstat timestamps.
+    The trusted-parent requirement still applies.
+    """
+    if os.name!='nt':
+        with path.open('rb') as f:
+            yield f,None
+        return
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+    api=ctypes.WinDLL('kernel32',use_last_error=True)
+    create=api.CreateFileW
+    create.argtypes=[wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,ctypes.c_void_p,
+                     wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE]
+    create.restype=wintypes.HANDLE
+    close=api.CloseHandle
+    close.argtypes=[wintypes.HANDLE]
+    close.restype=wintypes.BOOL
+    class Info(ctypes.Structure):
+        _fields_=[('attrs',wintypes.DWORD),('creation',wintypes.FILETIME),
+                  ('access',wintypes.FILETIME),('write',wintypes.FILETIME),
+                  ('volume',wintypes.DWORD),('high',wintypes.DWORD),
+                  ('low',wintypes.DWORD),('links',wintypes.DWORD),
+                  ('index_high',wintypes.DWORD),('index_low',wintypes.DWORD)]
+    inspect=api.GetFileInformationByHandle
+    inspect.argtypes=[wintypes.HANDLE,ctypes.POINTER(Info)]
+    inspect.restype=wintypes.BOOL
+    handle=create(str(path),0x80000000,1,None,3,0x00200000,None)
+    if not handle or handle==ctypes.c_void_p(-1).value:
+        raise OSError('distribution read handle unavailable')
+    def signature():
+        info=Info()
+        if not inspect(handle,ctypes.byref(info)) or info.attrs&(0x400|0x10) or info.links!=1:
+            raise ValueError('unsupported distribution handle')
+        return (info.volume,info.index_high,info.index_low,
+                (info.high<<32)|info.low,info.write.dwHighDateTime,
+                info.write.dwLowDateTime,info.creation.dwHighDateTime,
+                info.creation.dwLowDateTime)
+    try:
+        before=signature()
+        fd=msvcrt.open_osfhandle(handle,os.O_RDONLY|os.O_BINARY)
+    except BaseException:
+        close(handle)
+        raise
+    try:
+        f=os.fdopen(fd,'rb')
+    except BaseException:
+        os.close(fd)
+        raise
+    with f:
+        yield f,before
+        if signature()!=before:
+            raise ValueError('distribution handle changed during read')
+
+
+def _signature(value):
+    return (value.st_dev,value.st_ino,value.st_size,
+            value.st_mtime_ns,value.st_ctime_ns)
 
 
 def inventory(root):
@@ -55,23 +121,23 @@ def inventory(root):
                 raise ValueError('distribution inventory exceeds limits')
             digest=hashlib.sha256()
             count=0
-            with path.open('rb') as f:
-                def signature(value):
-                    return (value.st_dev,value.st_ino,value.st_size,
-                            value.st_mtime_ns,value.st_ctime_ns)
-                opened=os.fstat(f.fileno())
-                if not stat.S_ISREG(opened.st_mode) or opened.st_nlink!=1 or signature(opened)!=signature(st):
-                    raise ValueError('distribution identity changed before read')
+            with _open_read(path) as (f,native):
+                if native is None:
+                    opened=os.fstat(f.fileno())
+                    if not stat.S_ISREG(opened.st_mode) or opened.st_nlink!=1 or _signature(opened)!=_signature(st):
+                        raise ValueError('distribution identity changed before read')
+                elif native[3]!=st.st_size:
+                    raise ValueError('distribution size changed before read')
                 while chunk:=f.read(65536):
                     count+=len(chunk)
                     if count>st.st_size:
                         raise ValueError('distribution file changed during read')
                     digest.update(chunk)
-                if signature(os.fstat(f.fileno()))!=signature(st):
+                if native is None and _signature(os.fstat(f.fileno()))!=_signature(st):
                     raise ValueError('distribution file changed during read')
-            after=_regular(path)
-            if count!=st.st_size or signature(after)!=signature(st):
-                raise ValueError('distribution file changed during read')
+                after=_regular(path)
+                if count!=st.st_size or _signature(after)!=_signature(st):
+                    raise ValueError('distribution file changed during read')
             entries.append(dict(path=relative,size=count,sha256=digest.hexdigest()))
     if not entries:
         raise ValueError('empty distribution')
