@@ -1,7 +1,7 @@
 # V85 — controlled endpoint defense source candidate
 
-Status: targeted Windows qualification passed; full cross-platform regression
-must be inspected before publication. This document is not a release approval.
+Status: targeted Windows qualification and full Linux regression passed;
+full Windows regression must be inspected before publication. This document is not a release approval.
 
 ## Qualified targeted scope
 
@@ -27,8 +27,9 @@ must be inspected before publication. This document is not a release approval.
 
 [Exact candidate Linux and Windows discovery](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48002629783),
 commit c5485a04db2d37ffbda71c3ff9496b672ed134cd. Both jobs pin all 23
-changed source/test blobs. Inspect test counts, failures, errors and skip
-reasons. No publication until relevant failures are resolved on the final
+changed source/test blobs. Linux: 1018 discovered, 943 passed, 75 native
+Windows/SCM skips, zero failures/errors, 126.620s; Tk display verified.
+Windows: pending. Inspect remaining failures, errors and skip reasons. No publication until relevant failures are resolved on the final
 source tree. Preserve failure evidence and do not weaken assertions merely
 to pass. Do not merge temporary qualification workflows into main.
 
@@ -55,6 +56,7 @@ No permanent endpoint observation SCM integration or production installer.
 
 ## Evidence
 
+- [Full Linux regression](../evidence/v85-full-linux-ci.txt)
 - [Coordinated integrity](../evidence/v85-coordinated-integrity-ci.txt)
 - [Authentication integration](../evidence/v85-integrated-authentication-ci.txt)
 - [Triage](../evidence/v85-triage-ci.txt)
