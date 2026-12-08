@@ -144,7 +144,12 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                 policy=Path(temporary.name)/'protected.json'
                 raw=json.dumps(dict(schema=1,root=str(app),files={'fixture.txt':hashlib.sha256(b'approved').hexdigest()})).encode('utf-8')
                 policy.write_bytes(raw)
+                policy=policy.resolve(strict=True)
                 policy_pin=hashlib.sha256(raw).hexdigest()
+                from bastion.protected_file_policy import load_policy
+                preflight=load_policy(policy,policy_pin).poll()
+                self.assertEqual((preflight.status,preflight.matched),('matched',1),repr(preflight))
+                print('ENDPOINT_PROTECTED_POLICY_ADMIN_PREFLIGHT=OK',flush=True)
                 invoke(*args,'--manifest-sha256',pin,'--protected-policy',str(policy),'--protected-policy-sha256','0'*64,expected=2)
                 self.assertFalse(root.exists())
                 self.assertEqual(command(str(sc),'query',name,check=False).returncode,1060)
