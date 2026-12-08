@@ -48,7 +48,7 @@ def build(stage,output):
         (tree/'packages.manifest.json').write_bytes(raw)
         (tree/'packages.manifest.sha256').write_text(pin+'\n',encoding='ascii')
         (tree/'INSTALL.txt').write_text(
-            'Bastion V0.88 experimental Windows source preview. Not a signed commercial installer.\n'
+            'Bastion V0.89 experimental Windows source preview. Not a signed commercial installer.\n'
             'Use only in an authorized isolated Windows lab. Verify the outer ZIP SHA-256\n'
             'against a trusted release channel before extracting. Use a trusted machine-wide\n'
             'Python 3.11+ compatible with the staged native dependencies.\n'
