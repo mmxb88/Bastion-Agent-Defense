@@ -2,6 +2,14 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
+## Current milestone — V0.81 offline Windows service preview
+
+Experimental defensive infrastructure for authenticated event collection, scoped containment, evidence retention and integrity verification. The Windows preview adds a dedicated-account Service Control Manager host for the persistent synthetic core, user-scoped DPAPI credentials, exclusive cooperative locking and verified shutdown/restart. It is an offline laboratory component, not an endpoint agent or a production installer.
+
+**Qualification:** 720 Linux tests passed (37 native Windows tests skipped); the combined Windows Server 2025 SCM qualification passed with no skips. See [the qualification matrix](docs/v81-release-gate.md), [native evidence](evidence/v81-final-offline-ci.txt) and [Linux evidence](evidence/v81-portable-ci.txt).
+
+**Limits:** no active application worker in the SCM host, continuous live product-sidecar monitoring, remote witness, Windows desktop qualification or demonstrated protection against ARTEX. The service assumes a trusted parent directory and cooperative writers; it is not a defense against privileged compromise. Do not deploy to production. V0.81 denotes a source milestone; package metadata remains `0.77.0a1`, with no new registry distribution.
+
 ## v0.2.0-alpha
 
 - Bounded, thread-safe, process-local rate limiting and WSGI reference enforcement.
@@ -325,3 +333,19 @@ Optional `bastion-windows-owner-check` in an isolated process verifies explicit 
 ## v0.77.0-alpha — persistent synthetic Windows evidence lab
 
 Optional `bastion-windows-evidence init|append|verify STATE` combines strict closed-state ACL/owner checks, a cooperative lock, encrypted vault and witnessed context evidence. 21 selected Windows tests passed. General persistent Windows service remains unsupported. See [guide and limits](docs/windows-evidence-v77.md) and [evidence](evidence/v77-ci.txt).
+
+## V0.78 — interrupted Windows evidence operations
+
+Four native tests passed, covering process lock release, committed evidence survival and refusal of incomplete state. [Evidence](evidence/v78-ci.txt).
+
+## V0.79 — persistent Windows core admission
+
+Four native tests passed, covering persistence across processes and refusal of missing history, residual sidecars and invalid credentials. [Evidence](evidence/v79-ci.txt).
+
+## V0.80 — offline Windows administration
+
+Four native tests passed, covering authenticated containment and release, protected sample actors, replay refusal after reopening stores and preservation on invalid credentials or missing witness. [Evidence](evidence/v80-ci.txt).
+
+## V0.81 — restricted offline Windows SCM preview
+
+Dedicated virtual service identity, protected DPAPI credentials, authenticated persistent core, exclusive cooperative writer, explicit SCM failure for a missing credential, and recovery after abrupt termination of an idle service. Synthetic SQLite ownership and ACLs were verified while DB, rollback journal, WAL and SHM existed. The full active-service contract remains incomplete. [Qualification and limits](docs/v81-release-gate.md).
