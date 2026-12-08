@@ -1,7 +1,7 @@
 """Candidate offline persistent-core lease for a dedicated SCM process.
 
 No listener, service installer or token mutation.
-The native admission path is not yet qualified for service identities.
+V81 offline path qualified in native SCM lab; V82 remote path is a candidate.
 """
 from contextlib import contextmanager
 from pathlib import Path
@@ -43,8 +43,27 @@ class CoreLease:
         return True
 
 
-@contextmanager
 def open_windows_core(root, expected_sid, secret_provider, *, progress=lambda: None):
+    """V81 offline path; never initialize or alter token owner."""
+    return _open_windows_core(root, expected_sid, secret_provider, progress=progress,
+                              remote=None)
+
+
+def open_windows_core_remote(root, expected_sid, secret_provider, remote, *,
+                             progress=lambda: None):
+    """V82 explicit remote-required path; never fall back to the offline profile."""
+    from .remote_witness_client import WitnessClient
+    from .local_admin import STREAM
+    from .demo import INSTANCE
+    if (type(remote) is not WitnessClient or remote._instance != INSTANCE
+            or remote._stream != STREAM):
+        raise ValueError('required remote witness configuration missing or invalid')
+    return _open_windows_core(root, expected_sid, secret_provider, progress=progress,
+                              remote=remote)
+
+
+@contextmanager
+def _open_windows_core(root, expected_sid, secret_provider, *, progress, remote):
     """Existing synthetic V80 state only; never initialize or alter token owner."""
     import ctypes
     from ctypes import wintypes
@@ -55,7 +74,7 @@ def open_windows_core(root, expected_sid, secret_provider, *, progress=lambda: N
     from .windows_evidence import locked
     from .credential_vault import validate_password
     from .local_service import _components
-    from .local_admin import components
+    from .local_admin import components, remote_components
     from .containment import Scope
     from .demo import ASSET, horizon
 
@@ -87,19 +106,28 @@ def open_windows_core(root, expected_sid, secret_provider, *, progress=lambda: N
         finally:
             del password
         progress()
+        # Refuse stale administrative state before constructing the other
+        # persistent components; the remote profile has no offline fallback.
+        if remote is not None:
+            remote_components(root, keys, remote, windows_lab=True)
+            progress()
         store, backend, evidence = _components(root, keys)
         progress()
 
         def verify():
             _admit(root)
             progress()
+            if remote is not None:
+                remote_components(root, keys, remote, windows_lab=True)
+                progress()
             restored = horizon()
             store.prepare(restored, allow_empty=False)
             evidence.verify()
             progress()
             # Constructing the administrative journal checks its exact anchor
             # and refuses unfinished intents; never recreate absent stores.
-            components(root, keys, windows_lab=True)
+            if remote is None:
+                components(root, keys, windows_lab=True)
             if backend.check(Scope(ASSET, 'allowed')).status != 'clear':
                 raise RuntimeError('protected actor state uncertain')
             if backend.check(Scope(ASSET, 'contained')).status not in ('clear', 'contained'):
@@ -128,4 +156,14 @@ def run_core_scm(name, root, expected_sid, secret_provider):
         notify[0] = callback
     lease = CoreLease(lambda: open_windows_core(root, expected_sid, secret_provider,
                                                progress=lambda: notify[0]()))
+    return run_scm(name, lease.admit, lease.shutdown, bind_progress=bind)
+
+def run_core_scm_remote(name, root, expected_sid, secret_provider, remote):
+    """Explicit V82 remote-required SCM profile, no legacy fallback."""
+    from .windows_scm import run_scm
+    notify = [lambda: None]
+    def bind(callback):
+        notify[0] = callback
+    lease = CoreLease(lambda: open_windows_core_remote(
+        root, expected_sid, secret_provider, remote, progress=lambda: notify[0]()))
     return run_scm(name, lease.admit, lease.shutdown, bind_progress=bind)

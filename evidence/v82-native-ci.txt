@@ -1,0 +1,23 @@
+V82 native required remote witness core lease
+Initial candidate: f9760f35518d7c818bf5a21a29492aeec06fb93a
+Initial run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47961289629
+Job: 147124040180
+3/4 passed; test fixture read the locked byte while lease held,
+causing PermissionError and temporary directory cleanup failure.
+Corrected fixture: c78f9215a33fb989b3908778b4ef0ca66007c8b9
+Corrected candidate: 67aed5ae33845c01b047e9e59cde17bf8ce68807
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47965143405
+Job: 147137043433
+Windows Server 2025 (10.0.26100), AMD64, CPython 3.12.10.
+1 native integration test, 107.210 seconds, OK, zero skips.
+Production blobs unchanged between the two runs.
+Initial pass: DPAPI round trip and binding, legacy native core lease,
+mandatory remote profile rejection before native entry.
+Corrected native pass: outage refusal with unchanged files; admitted clean
+cycle and generation advance; signed remote divergence during lease;
+failed shutdown with unchanged protected bytes and generation; lock
+released; repeated admission refused, retained witness checkpoint.
+In-process signed witness exchange with separate synthetic database;
+not HTTPS through actual SCM, not a separate service account or machine.
+The profile choice and key pin must remain outside rollbackable state.
+No active monitoring or ARTEX efficacy claim.

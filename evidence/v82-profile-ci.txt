@@ -1,0 +1,16 @@
+V82 native remote-required Windows profile qualification
+Qualified commit: be63a1c0e11d9b976e448faf681bbb2e6f307e3e
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47966119236
+Job: 147140266302
+Windows Server 2025 (10.0.26100), AMD64, CPython 3.12.10.
+4 tests in 14.843 seconds, OK, zero skips.
+12 required source blobs verified by workflow.
+Profile: eda768ebf68c15c09035ffa1288255ed02b8e446
+Host: 367c81fb20e2c6f173a680e2fa241ad6b4eed32a
+Tests: d69eb262f4d8b64cfff0cf817d3615b0e24e9205
+Native user-scoped DPAPI, purpose and service name separation,
+explicit witness public key, genuine TLS loopback read and advance,
+wrong pin refused, no automatic provisioning or legacy fallback.
+Native test used isolated runner identity with default owner aligned.
+Host entry-point tests use mocks, not a real SCM service registration.
+No independent machine, production deployment or active defense proved.
