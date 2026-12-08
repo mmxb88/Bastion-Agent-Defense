@@ -187,9 +187,15 @@ class EndpointReview:
                         signals.append('three_source_cooccurrence')
                 if process.security_events:
                     signals.append('network_security_cooccurrence')
+            partial_review=(process.status=='process_visibility_uncertain'
+                            and process.process is not None
+                            and process.process.status=='visibility_uncertain'
+                            and bool(process.process.signals))
+            if partial_review:
+                signals.append('process_partial_observations_review')
             if process.status=='urgent_review' or process.security_tier=='urgent_review':
                 priority='urgent_review'
-            elif process.status=='review' or process.security_tier=='review' or network.status=='review':
+            elif partial_review or process.status=='review' or process.security_tier=='review' or network.status=='review':
                 priority='review'
             else:
                 priority='routine' if visibility=='healthy' else 'undetermined'
