@@ -29,6 +29,7 @@ class ProtectedFileReview:
     changed:int=0
     missing:int=0
     unavailable:int=0
+    policy_fault:bool=False
 
 
 def _path(root,name):
@@ -56,10 +57,11 @@ def _digest(path,remaining):
                 raise ValueError('protected file identity uncertain')
         elif native[3]!=st.st_size:
             raise ValueError('protected file size uncertain')
-        while chunk:=f.read(65536):
+        while count<st.st_size:
+            chunk=f.read(min(65536,st.st_size-count))
+            if not chunk:
+                break
             count+=len(chunk)
-            if count>st.st_size:
-                raise ValueError('protected file grew during observation')
             digest.update(chunk)
         if native is None and _signature(os.fstat(f.fileno()))!=_signature(st):
             raise ValueError('protected file changed during observation')
@@ -69,12 +71,13 @@ def _digest(path,remaining):
 
 
 class ProtectedFileMonitor:
-    def __init__(self,root,expected,*,clock=perf_counter,max_duration=10):
+    def __init__(self,root,expected,*,clock=perf_counter,max_duration=10,policy_check=None):
         root=Path(root)
         if not root.is_absolute() or root.resolve(strict=True)!=root:
             raise ValueError('absolute unaliased trusted root required')
         _regular(root,True)
         if (type(expected) is not dict or not 1<=len(expected)<=_MAX_FILES
+                or (policy_check is not None and not callable(policy_check))
                 or not callable(clock) or type(max_duration) not in (int,float)
                 or not isfinite(max_duration) or not .01<=max_duration<=60):
             raise ValueError('invalid protected-file policy')
@@ -90,9 +93,24 @@ class ProtectedFileMonitor:
         self._clock,self._duration=clock,max_duration
         self._lock=Lock()
         self._last=None
+        self._policy_check=policy_check
+        self._policy_fault=False
+
+    def _check_policy(self):
+        if self._policy_fault:
+            return False
+        if self._policy_check is not None:
+            try:
+                if self._policy_check() is not True:
+                    raise ValueError('policy check refused')
+            except Exception:
+                self._policy_fault=True
+        return not self._policy_fault
 
     def poll(self):
         with self._lock:
+            if not self._check_policy():
+                return ProtectedFileReview('unavailable',unavailable=len(self._paths),policy_fault=True)
             matched=changed=missing=unavailable=total=0
             try:
                 start=self._clock()
@@ -112,10 +130,11 @@ class ProtectedFileMonitor:
                         except FileNotFoundError:
                             missing+=1
                             continue
-                        if total+st.st_size>_MAX_TOTAL:
+                        if st.st_size>_MAX_FILE or total+st.st_size>_MAX_TOTAL:
                             raise ValueError('total protected-file budget exceeded')
-                        actual,size=_digest(path,_MAX_TOTAL-total)
-                        total+=size
+                        # Charge the reservation even if a later read fails.
+                        total+=st.st_size
+                        actual,size=_digest(path,st.st_size)
                         if actual==expected:
                             matched+=1
                         else:
@@ -128,6 +147,10 @@ class ProtectedFileMonitor:
                     raise ValueError('observation timing uncertain')
                 self._last=end
             except Exception:
-                return ProtectedFileReview('unavailable',unavailable=len(self._paths))
+                self._check_policy()
+                return ProtectedFileReview('unavailable',unavailable=len(self._paths),policy_fault=self._policy_fault)
+            if not self._check_policy():
+                return ProtectedFileReview('unavailable',changed=changed,missing=missing,
+                    unavailable=len(self._paths)-changed-missing,policy_fault=True)
             status='unavailable' if unavailable else 'review' if changed or missing else 'matched'
             return ProtectedFileReview(status,matched,changed,missing,unavailable)
