@@ -88,8 +88,7 @@ class EndpointJournalCrashTests(unittest.TestCase):
         try:
             reader.start()
             self.assertTrue(ready.wait(15),'child boundary timeout')
-            self.assertEqual(lines,[b'BOUNDARY_READY\n'] if sys.platform!='win32'
-                             else [lines[0]],'child readiness missing')
+            self.assertEqual(len(lines),1,'child readiness missing')
             self.assertEqual(lines[0].strip(),b'BOUNDARY_READY')
             self.assertIsNone(child.poll())
             child.kill()
