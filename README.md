@@ -2,13 +2,13 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## V0.89 — Critical configuration integrity (candidate)
+## V0.89 — Critical configuration integrity (qualified alpha preview)
 
 Bastion now distinguishes ordinary monitored files from administrator-designated critical configurations using an independently pinned policy. Confirmed changes or deletion of critical files generate urgent review and retained evidence, including changes that persist across a service restart. Schema 1 policies remain compatible.
 
 - Confirmed loss of a nested directory is reported as missing selected files; unsupported path shapes remain unavailable observations.
 - Confirmed anomalies are preserved when a later observation timing or policy fault occurs.
-- The exact Windows x64 CPython 3.12 candidate passed three native installation and integrity scenarios. Linux full regression and clean source tree verification passed; Windows full regression and permanent publication remain pending.
+- The exact Windows x64 CPython 3.12 candidate passed three native installation and integrity scenarios. Full Linux and Windows regression passed (1,124 and 1,110 tests respectively; 95 and 109 conditional skips, zero failures). [V0.89 distribution and checksums](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.89.0-alpha.1) are the designated permanent release location.
 
 [Qualification evidence and limitations](docs/v89-release-gate.md). This is an unsigned read-only observation alpha, not automatic remediation, kernel-level protection or proof of ARTEX-specific effectiveness. The previous [V0.88 release](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.88.0-alpha.1) remains available.
 
