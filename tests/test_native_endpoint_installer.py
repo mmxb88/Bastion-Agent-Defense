@@ -1,0 +1,76 @@
+"""Explicit disposable VM opt-in; never install on the user's machine."""
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import unittest
+from test_native_scm_smoke import command
+
+
+@unittest.skipUnless(sys.platform=='win32' and os.environ.get('GITHUB_ACTIONS')=='true'
+                     and os.environ.get('BASTION_ENDPOINT_INSTALL_LAB')=='1',
+                     'explicit disposable Windows CI opt-in required')
+class NativeEndpointInstallerTests(unittest.TestCase):
+    def test_install_restart_unregister_preserving_root(self):
+        system=Path(os.environ['SystemRoot'])/'System32'
+        sc=system/'sc.exe'
+        ps=system/'WindowsPowerShell'/'v1.0'/'powershell.exe'
+        name='BastionEndpoint'
+        root=Path(os.environ['ProgramData']).resolve()/'BastionEndpoint'
+        installer=Path(__file__).resolve().parents[1]/'deploy'/'windows'/'install_endpoint.py'
+        stage=Path(os.environ['BASTION_SCM_STAGE']).resolve(strict=True)
+        def descriptor():
+            return command(str(ps),'-NoProfile','-NonInteractive','-Command',
+               "$ErrorActionPreference='Stop'; (Get-WinEvent -ListLog Security).SecurityDescriptor").stdout.strip()
+        original=descriptor()
+        self.assertFalse(root.exists())
+        self.assertEqual(command(str(sc),'query',name,check=False).returncode,1060)
+        def invoke(*args):
+            proc=subprocess.run([sys.executable,'-B',str(installer),*args],
+                                stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=300)
+            self.assertEqual(proc.returncode,0,proc.stdout+proc.stderr)
+        def wait_for(target):
+            deadline=time.monotonic()+180
+            while time.monotonic()<deadline:
+                result=command(str(sc),'query',name)
+                values=[re.search(r'(?m)^\s*'+key+r'\s*:\s*(\d+)',result.stdout)
+                        for key in ('STATE','WIN32_EXIT_CODE','SERVICE_EXIT_CODE')]
+                self.assertTrue(all(values))
+                current=tuple(int(x.group(1)) for x in values)
+                if current[0]==target:
+                    self.assertEqual(current[1:],(0,0))
+                    return
+                if target==4 and current[0]==1:
+                    self.fail('service admission refused')
+                time.sleep(.25)
+            self.fail('service state deadline exceeded')
+        try:
+            invoke('install','--staged-packages',str(stage),'--confirm-trusted-staging','--auto-start')
+            wait_for(4)
+            config=command(str(sc),'qc',name).stdout
+            self.assertRegex(config,r'(?m)^\s*START_TYPE\s*:\s*2\b')
+            self.assertIn('NT SERVICE\\'+name,config)
+            print('ENDPOINT_INSTALL_NATIVE=OK',flush=True)
+            command(str(sc),'stop',name)
+            wait_for(1)
+            command(str(sc),'start',name)
+            wait_for(4)
+            print('ENDPOINT_INSTALL_RESTART=OK',flush=True)
+            invoke('unregister')
+            self.assertEqual(command(str(sc),'query',name,check=False).returncode,1060)
+            self.assertEqual(descriptor(),original)
+            self.assertTrue(root.is_dir())
+            self.assertTrue((root/'data').is_dir())
+            self.assertTrue((root/'installation.json').is_file())
+            print('ENDPOINT_UNREGISTER_ROOT_RETAINED=OK',flush=True)
+        finally:
+            # Fixture cleanup only; preserve protected data and let the VM expire.
+            if command(str(sc),'query',name,check=False).returncode==0:
+                command(str(sc),'config',name,'start=','disabled',check=False)
+                command(str(sc),'stop',name,check=False)
+                command(str(sc),'delete',name,check=False)
+            if descriptor()!=original:
+                command(str(system/'wevtutil.exe'),'sl','Security','/ca:'+original)
+            self.assertEqual(descriptor(),original)
