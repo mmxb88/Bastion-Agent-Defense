@@ -30,6 +30,7 @@ class ProtectedFileReview:
     missing:int=0
     unavailable:int=0
     policy_fault:bool=False
+    critical_drift:int=0
 
 
 def _path(root,name):
@@ -71,7 +72,7 @@ def _digest(path,remaining):
 
 
 class ProtectedFileMonitor:
-    def __init__(self,root,expected,*,clock=perf_counter,max_duration=10,policy_check=None):
+    def __init__(self,root,expected,*,clock=perf_counter,max_duration=10,policy_check=None,critical_files=()):
         root=Path(root)
         if not root.is_absolute() or root.resolve(strict=True)!=root:
             raise ValueError('absolute unaliased trusted root required')
@@ -89,6 +90,11 @@ class ProtectedFileMonitor:
                 raise ValueError('invalid or duplicate protected-file pin')
             seen.add(name.casefold())
             paths[path]=digest
+        if (type(critical_files) not in (list,tuple) or len(critical_files)>len(expected)
+                or any(type(name) is not str or name not in expected for name in critical_files)
+                or len(set(critical_files))!=len(critical_files)):
+            raise ValueError('invalid critical-file selection')
+        self._critical=frozenset(_path(root,name) for name in critical_files)
         self._root,self._paths=root,paths
         self._clock,self._duration=clock,max_duration
         self._lock=Lock()
@@ -111,7 +117,7 @@ class ProtectedFileMonitor:
         with self._lock:
             if not self._check_policy():
                 return ProtectedFileReview('unavailable',unavailable=len(self._paths),policy_fault=True)
-            matched=changed=missing=unavailable=total=0
+            matched=changed=missing=unavailable=total=critical_drift=0
             try:
                 start=self._clock()
                 if (type(start) not in (float,int) or not isfinite(start) or start<0
@@ -129,6 +135,7 @@ class ProtectedFileMonitor:
                             st=_regular(path)
                         except FileNotFoundError:
                             missing+=1
+                            critical_drift+=int(path in self._critical)
                             continue
                         if st.st_size>_MAX_FILE or total+st.st_size>_MAX_TOTAL:
                             raise ValueError('total protected-file budget exceeded')
@@ -139,6 +146,7 @@ class ProtectedFileMonitor:
                             matched+=1
                         else:
                             changed+=1
+                            critical_drift+=int(path in self._critical)
                     except Exception:
                         unavailable+=1
                 end=self._clock()
@@ -148,9 +156,13 @@ class ProtectedFileMonitor:
                 self._last=end
             except Exception:
                 self._check_policy()
-                return ProtectedFileReview('unavailable',unavailable=len(self._paths),policy_fault=self._policy_fault)
+                return ProtectedFileReview('unavailable',changed=changed,missing=missing,
+                    unavailable=len(self._paths)-changed-missing,policy_fault=self._policy_fault,
+                    critical_drift=critical_drift)
             if not self._check_policy():
                 return ProtectedFileReview('unavailable',changed=changed,missing=missing,
-                    unavailable=len(self._paths)-changed-missing,policy_fault=True)
+                    unavailable=len(self._paths)-changed-missing,policy_fault=True,
+                    critical_drift=critical_drift)
             status='unavailable' if unavailable else 'review' if changed or missing else 'matched'
-            return ProtectedFileReview(status,matched,changed,missing,unavailable)
+            return ProtectedFileReview(status,matched,changed,missing,unavailable,
+                                       critical_drift=critical_drift)
