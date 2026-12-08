@@ -85,26 +85,32 @@ class PersistentEndpointService:
         return True
 
 
-def run_persistent_scm(name,state,secret_root,sid,asset,report,*,
-                       review_interval=5,process_interval=1,startup_timeout=30):
+def persistent_service(name,state,secret_root,sid,asset,report,*,
+                       process_interval=1,startup_timeout=30):
     """Run the pre-provisioned local-witness profile under SCM.
 
     Native TCP observation is scoped to this service process, not the host.
     The collector credential is reserved for a trusted future ingestion adapter.
     No key or event input is exposed by this entry point.
     """
-    from .windows_scm import run_scm
-    if (type(review_interval) not in (int,float) or not isfinite(review_interval)
-            or not .5<=review_interval<=10):
-        raise ValueError('invalid persistent service interval')
     def builder(journal,keys):
         collectors={'endpoint-local':Collector(keys.telemetry,frozenset({asset}),
                                                 frozenset({'decoy_access'}))}
         return build_review(asset,collectors,audience=name,expected_sid=sid,
                             pid=os.getpid(),journal=journal,
                             process_interval=process_interval)
-    service=PersistentEndpointService(
+    return PersistentEndpointService(
         lambda:open_state(state,secret_root,sid,name,asset),builder,report,
         startup_timeout=startup_timeout)
+
+
+def run_persistent_scm(name,state,secret_root,sid,asset,report,*,
+                       review_interval=5,process_interval=1,startup_timeout=30):
+    from .windows_scm import run_scm
+    if (type(review_interval) not in (int,float) or not isfinite(review_interval)
+            or not .5<=review_interval<=10):
+        raise ValueError('invalid persistent service interval')
+    service=persistent_service(name,state,secret_root,sid,asset,report,
+                               process_interval=process_interval,startup_timeout=startup_timeout)
     return run_scm(name,service.admit,service.shutdown,idle=service.inspect,
                    interval=review_interval)
