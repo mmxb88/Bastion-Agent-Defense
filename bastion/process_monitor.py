@@ -37,7 +37,7 @@ class ProcessMonitor:
         self._max_batches, self._max_pending = max_batches, max_pending
         self._queue, self._pending = deque(), 0
         self._lock, self._stop = Lock(), Event()
-        self._thread = None
+        self._thread = self._watchdog = None
         self._status, self._last, self._samples = 'new', None, 0
 
     @property
@@ -58,8 +58,10 @@ class ProcessMonitor:
             self._thread = Thread(target=self._run, name='bastion-process-monitor', daemon=True)
             try:
                 self._thread.start()
+                self._watchdog = Thread(target=self._watch, name='bastion-process-watchdog', daemon=True)
+                self._watchdog.start()
             except BaseException:
-                self._thread = None
+                # Retain any successfully started worker for bounded cleanup.
                 self._fail('source_unavailable')
                 raise
 
@@ -97,6 +99,26 @@ class ProcessMonitor:
         finally:
             self._stop.set()
 
+    def _watch(self):
+        """Latch loss of coverage even when no consumer calls drain."""
+        cadence=min(self._interval,self._gap/4,1)
+        try:
+            while not self._stop.wait(cadence):
+                with self._lock:
+                    if self._stop.is_set():
+                        return
+                    if self._status in ('starting','healthy'):
+                        if monotonic()-self._last>self._gap:
+                            self._fail('sample_gap')
+                            return
+                        if not self._thread.is_alive():
+                            self._fail('source_unavailable')
+                            return
+        except BaseException:
+            with self._lock:
+                if not self._stop.is_set():
+                    self._fail('source_unavailable')
+
     def drain(self):
         """Return accepted changes once, along with current visibility status."""
         with self._lock:
@@ -115,13 +137,15 @@ class ProcessMonitor:
             raise ValueError('invalid close timeout')
         self._stop.set()
         with self._lock:
-            thread = self._thread
-        if thread is not None:
-            thread.join(timeout)
-            if thread.is_alive():
-                with self._lock:
-                    self._fail('stop_timeout')
-                return False
+            threads = (self._thread,self._watchdog)
+        deadline=monotonic()+timeout
+        for thread in threads:
+            if thread is not None and thread.ident is not None:
+                thread.join(max(0,deadline-monotonic()))
+        if any(thread is not None and thread.is_alive() for thread in threads):
+            with self._lock:
+                self._fail('stop_timeout')
+            return False
         with self._lock:
             if self._status in ('new', 'starting', 'healthy'):
                 self._status = 'stopped'
