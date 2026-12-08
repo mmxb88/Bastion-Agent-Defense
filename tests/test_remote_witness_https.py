@@ -24,7 +24,7 @@ class HTTPSWitnessTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name)
+        root = Path(tmp.name).resolve()
         self.client = Ed25519PrivateKey.generate()
         self.signer = Ed25519PrivateKey.generate()
         key = Ed25519PrivateKey.generate()
