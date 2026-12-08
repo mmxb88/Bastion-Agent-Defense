@@ -1,0 +1,7 @@
+V84 native identity-bracketed TCP observation
+Commit f45ce49f36b345d5a520e884c64c217cce3224aa
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47986684478
+Job 147208731172
+72 tests passed, zero skips, 0.709s, Windows Server 2025 AMD64.
+NATIVE_CHILD_TCP_CANDIDATE=OK
+Actual controlled child loopback connection observed. Before/after identity queries agree; synthetic PID reuse, timing, inventory and source failures refused. Association remains a candidate, not proof of socket ownership or authorization for containment.
