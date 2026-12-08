@@ -66,7 +66,7 @@ def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None)
             roots=_locations((storage,secrets,reports),new=True)
             if code_pin is not None and _installed_monitor(roots,code_pin).poll().status!='matched':
                 raise RuntimeError('installed code integrity refused')
-            state.provision(roots[0],roots[1],sid,name,asset)
+            state.provision(roots[0],roots[1],sid,name,asset,**({'reference':True} if code_pin is not None else {}))
             if reader is None:
                 status.provision(roots[2])
             else:
@@ -82,6 +82,7 @@ def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None)
         options={'history':True}
         if code_pin is not None:
             options['integrity_monitor']=_installed_monitor(roots,code_pin)
+            options['reference']=True
         service=persistent_service(name,roots[0],roots[1],sid,asset,sink,**options)
         if service.admit() is not True:
             raise RuntimeError('endpoint admission refused')
