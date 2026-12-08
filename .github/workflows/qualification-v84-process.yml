@@ -1,4 +1,4 @@
-name: One-off V84 native multisource process review
+name: One-off V84 timestamped multisource process review
 on:
   push:
     branches: [candidate-v84-process-sensor]
@@ -25,24 +25,25 @@ jobs:
           if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_process_sensor.py) -ne 'fd265e9b9ec725f8388e6ef1e9451411c683bd40') { throw 'source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_windows_process_sensor.py) -ne '29afcb80a0c2573c759deb19c9f6f905fc402ac9') { throw 'test mismatch' }
-          if ((git -C source rev-parse HEAD:bastion/process_changes.py) -ne '89cef28dc408ebe29d87a9e3c6b61cbb89f764d9') { throw 'change source mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/process_changes.py) -ne 'b4d0d8ca479ff6fc3546d18761145144b2f47c9d') { throw 'change source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_process_changes.py) -ne '892ccedf0ec07693e7a22ef5048270b9440e9219') { throw 'change test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_process_identity.py) -ne '54d1218be8268cd6dc2b35b98848c51b9e9dd987') { throw 'identity source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_windows_process_identity.py) -ne '1594f66b63be40a7b247d69b4938c51ae5e53b15') { throw 'identity test mismatch' }
-          if ((git -C source rev-parse HEAD:bastion/process_monitor.py) -ne '4b9b364cbb05193bae7d36cc53ca375c03f30f0b') { throw 'monitor source mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/process_monitor.py) -ne '088c2b779b29f3cb7c52e86364885a053ec6af14') { throw 'monitor source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_process_monitor.py) -ne 'adca43cda68918a231d03acd95b891069a2c7e64') { throw 'monitor test mismatch' }
-          if ((git -C source rev-parse HEAD:bastion/process_behavior.py) -ne '48701c9e8bf1450643669d4a362e678120c556a2') { throw 'behavior source mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_process_behavior.py) -ne '949ff00268c6fdb28290d1ed8453497c4914be3d') { throw 'behavior test mismatch' }
-          if ((git -C source rev-parse HEAD:bastion/process_review.py) -ne 'd7fba20f4bc549e57eb027073c283a605d47c3d1') { throw 'review source mismatch' }
-          if ((git -C source rev-parse HEAD:tests/test_process_review.py) -ne 'ffccc710e6eeaab9967d68d169d038977f54c266') { throw 'review test mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/process_behavior.py) -ne 'f4b1bc193ec4609d072998de8fc01a98434b6e26') { throw 'behavior source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_process_behavior.py) -ne '7f9bf30a55115eda151f9f9c2ebf5120e68e365d') { throw 'behavior test mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/process_review.py) -ne 'a4cdd6f2d661462dbf6aa1f9ed56dd548213217e') { throw 'review source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_process_review.py) -ne '4b1f34bcaa3f49ae8c1af020379e88159ddccd8c') { throw 'review test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/telemetry.py) -ne '80f3c86027c2748a9d5ad1dcc09ae2cc2c5844cc') { throw 'telemetry source mismatch' }
           if ((git -C source rev-parse HEAD:bastion/correlation.py) -ne '23b0e229786f85e5dc02a882e87ec3ccfb5374ad') { throw 'correlation source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_telemetry.py) -ne 'f30bde9489769930256e1ab5e8ff1a67fac8d8ae') { throw 'telemetry test mismatch' }
-      - name: Native multisource review and telemetry qualification
+          if ((git -C source rev-parse HEAD:tests/test_process_calibration.py) -ne '1f297e3771c77cd7d33e72ffe0b5fa646ecc75eb') { throw 'calibration test mismatch' }
+      - name: Native timestamped multisource review qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V84_PROCESS_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_process_sensor','test_process_changes','test_windows_process_identity','test_process_monitor','test_process_behavior','test_process_review','test_telemetry']); assert s.countTestCases()==49; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==49 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_process_sensor','test_process_changes','test_windows_process_identity','test_process_monitor','test_process_behavior','test_process_review','test_telemetry','test_process_calibration']); assert s.countTestCases()==57; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==57 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
