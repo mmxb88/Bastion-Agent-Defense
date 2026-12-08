@@ -123,7 +123,10 @@ def _open_windows_core(root, expected_sid, secret_provider, *, progress, remote,
         store, backend, evidence = _components(root, keys)
         progress()
 
+        observation_clock = 0
+
         def verify():
+            nonlocal observation_clock
             _admit(root)
             progress()
             if remote is not None:
@@ -137,9 +140,16 @@ def _open_windows_core(root, expected_sid, secret_provider, *, progress, remote,
             # and refuses unfinished intents; never recreate absent stores.
             if remote is None:
                 components(root, keys, windows_lab=True)
-            if backend.check(Scope(ASSET, 'allowed')).status != 'clear':
+            scopes = (Scope(ASSET, 'allowed'), Scope(ASSET, 'contained'))
+            if bind_idle is not None:
+                # A health probe must not update durable clock/expiry state.
+                observation_clock, (allowed, contained) = backend.observe(
+                    scopes, previous=observation_clock)
+            else:
+                allowed, contained = (backend.check(s) for s in scopes)
+            if allowed.status != 'clear':
                 raise RuntimeError('protected actor state uncertain')
-            if backend.check(Scope(ASSET, 'contained')).status not in ('clear', 'contained'):
+            if contained.status not in ('clear', 'contained'):
                 raise RuntimeError('containment state uncertain')
             _admit(root)
             progress()
