@@ -1,0 +1,49 @@
+name: V88 clean release tree verification
+on:
+  push:
+    branches: [candidate-v88-protected-applications]
+    paths:
+      - '.github/workflows/qualification-v88-clean-tree.yml'
+permissions:
+  contents: read
+jobs:
+  tree:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify complete tracked tree against qualified inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git 6f71abaf51c480eceb7893796af8fd1ab63ee93e 22bf4199d3d20e585008bdb8eeef8819593d0c34 2a1ef614831a35ee21b474d09d70e464997445ba
+          cd source
+          python - <<'PY'
+          import subprocess
+          def tree(ref):
+              data=subprocess.check_output(['git','ls-tree','-rz',ref])
+              result={}
+              for row in data.split(b'\0'):
+                  if row:
+                      meta,path=row.split(b'\t',1)
+                      result[path.decode('utf-8')]=meta
+              return result
+          original=tree('6f71abaf51c480eceb7893796af8fd1ab63ee93e')
+          linux=tree('22bf4199d3d20e585008bdb8eeef8819593d0c34')
+          release=tree('2a1ef614831a35ee21b474d09d70e464997445ba')
+          expected=dict(original)
+          removed=['.github/workflows/qualification-v88-installed-operator.yml','.github/workflows/qualification-v88-protected-applications.yml','.github/workflows/qualification-v88-release-gate.yml']
+          for path in removed:
+              del expected[path]
+          fixture='tests/test_local_gui.py'
+          assert linux[fixture].split()[-1]==b'd0d952bf11a549ddefc322ff35c2686a0cc81575'
+          expected[fixture]=linux[fixture]
+          docs={'README.md','docs/v88-release-gate.md'}
+          for path in docs:
+              expected[path]=release[path]
+          assert set(expected)==set(release), (sorted(set(expected)-set(release)),sorted(set(release)-set(expected)))
+          mismatch=[path for path in expected if expected[path]!=release[path]]
+          assert not mismatch,mismatch
+          assert not any(path.startswith('.github/workflows/qualification-v88-') for path in release)
+          print('RELEASE_TREE_VERIFIED entries=%d exact_qualified_entries=%d reviewed_docs=%d' %(len(release),len(release)-len(docs),len(docs)))
+          PY
