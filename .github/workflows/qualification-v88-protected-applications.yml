@@ -44,22 +44,23 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/witness.py) -ne '704099967220cd2513aa8dc469fc1908d94c3810') { throw 'blob mismatch bastion/witness.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_state.py) -ne 'e8128541ec1b9aead90564b3943153991bdd5f27') { throw 'blob mismatch bastion/windows_endpoint_state.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '71fb6779ef9a29b88a1589440771fd7b4a01d3bd') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_install_plan.py) -ne '4c8ab3d98285078059e0eb54b5ecaad913581944') { throw 'blob mismatch bastion/windows_install_plan.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne '806ffe5a2be000ecec253a8b642c469abcb70414') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
-          if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne '25a102c8050652475de193383932a479d02d7234') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_install_plan.py) -ne '748fac3b4b4ad5cec348df01542c20c5ba7bdc6f') { throw 'blob mismatch bastion/windows_install_plan.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne 'de7e732d907c81b448bdd534dbc20dfe4d2509e5') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne 'c5d3de97b1a21047a21841e405118bc7dffbc810') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_install_plan.py) -ne 'e30f3f3d0a953fe504b811015839b5c1324df1cd') { throw 'blob mismatch tests/test_windows_install_plan.py' }
           if ((git -C source rev-parse HEAD:bastion/protected_file_review.py) -ne '5e7aaef8fc5f544ccfe091a4f1133d28176f0cc7') { throw 'blob mismatch bastion/protected_file_review.py' }
           if ((git -C source rev-parse HEAD:tests/test_protected_file_review.py) -ne '7f1a59742b1976593ef442fdd394415e5184e0ee') { throw 'blob mismatch tests/test_protected_file_review.py' }
           if ((git -C source rev-parse HEAD:bastion/distribution_manifest.py) -ne 'd30bb56e1c0c0fb59fb942531e66ba10dc84c5a2') { throw 'blob mismatch bastion/distribution_manifest.py' }
           if ((git -C source rev-parse HEAD:tests/test_alert_categories.py) -ne '27fe7af3c9d0d6bafa0a7fb9088b38947820fdaa') { throw 'blob mismatch tests/test_alert_categories.py' }
-          if ((git -C source rev-parse HEAD:bastion/protected_file_policy.py) -ne '1683f769ddc7e8dc2613e487770eeabc88cfdf8f') { throw 'blob mismatch bastion/protected_file_policy.py' }
-          if ((git -C source rev-parse HEAD:tests/test_protected_file_policy.py) -ne '6585b1a10dfe36ab5bff8a99e09a792f01b06207') { throw 'blob mismatch tests/test_protected_file_policy.py' }
+          if ((git -C source rev-parse HEAD:bastion/protected_file_policy.py) -ne 'cb84681a2cda1b90ff678c28bb3b4b63e68a3cfc') { throw 'blob mismatch bastion/protected_file_policy.py' }
+          if ((git -C source rev-parse HEAD:tests/test_protected_file_policy.py) -ne '49b7a5afd57a97cb1d58d4100b52d63c50123d00') { throw 'blob mismatch tests/test_protected_file_policy.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '45dfff4de78ab0da645d1d9201bf7e9e28ac2034') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/build_preview.py) -ne 'dac44d8fa85ddd229083d3e3d9f15b056c0e7e2a') { throw 'blob mismatch deploy/windows/build_preview.py' }
       - name: Native persistence and integrated endpoint review
         working-directory: source
         run: |
           python -m pip install --disable-pip-version-check .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD;$PWD\tests"
-          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_persistence_review','test_windows_service_review','test_windows_task_review','test_persistence_integration','test_windows_endpoint_profile','test_endpoint_review','test_host_network_integration','test_persistence_baseline','test_anchored_persistence','test_windows_install_plan','test_protected_file_review','test_alert_categories','test_protected_file_policy']); assert not loader.errors and s.countTestCases()==95; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==95 and not r.skipped"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_persistence_review','test_windows_service_review','test_windows_task_review','test_persistence_integration','test_windows_endpoint_profile','test_endpoint_review','test_host_network_integration','test_persistence_baseline','test_anchored_persistence','test_windows_install_plan','test_protected_file_review','test_alert_categories','test_protected_file_policy']); assert not loader.errors and s.countTestCases()==97; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==97 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
