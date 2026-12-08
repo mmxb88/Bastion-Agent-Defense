@@ -31,6 +31,7 @@ class InstallPlan:
     reader:str|None=None
     code_pin:str|None=None
     auto_start:bool=False
+    protected_pin:str|None=None
 
     def __post_init__(self):
         root,interpreter=_path(self.root),_path(self.interpreter)
@@ -44,6 +45,9 @@ class InstallPlan:
             raise ValueError('fixed service name required')
         if self.code_pin is not None and (type(self.code_pin) is not str or not re.fullmatch(r'[0-9a-f]{64}',self.code_pin)):
             raise ValueError('invalid installed code pin')
+        if self.protected_pin is not None and (self.code_pin is None
+                or type(self.protected_pin) is not str or not re.fullmatch(r'[0-9a-f]{64}',self.protected_pin)):
+            raise ValueError('invalid protected file policy pin')
         if self.reader is not None:
             from .windows_status_access import validate
             validate(self.reader,self.sid)
@@ -68,6 +72,8 @@ class InstallPlan:
             args.extend(('--installed-code-sha256',self.code_pin))
         if self.code_pin is not None and self.auto_start:
             args.append('--installed-auto-start')
+        if self.protected_pin is not None:
+            args.extend(('--protected-policy-sha256',self.protected_pin))
         return list2cmdline(args)
 
     def register(self):
