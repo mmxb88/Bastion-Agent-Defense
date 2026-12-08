@@ -13,6 +13,7 @@ class Changes:
     disappeared: tuple = ()
     changed: tuple = ()
     elapsed: float = 0.0
+    observed_at: float | None = None
 
 
 class ProcessChanges:
@@ -58,7 +59,7 @@ class ProcessChanges:
                 return Changes(self._fault)
             if self._baseline is None:
                 self._baseline, self._last = current, now
-                return Changes('baseline')
+                return Changes('baseline', observed_at=now)
             elapsed = now - self._last
             if elapsed > self._max_gap:
                 self._fault = 'sample_gap'
@@ -69,4 +70,4 @@ class ProcessChanges:
             changed = tuple((old[p], current[p]) for p in sorted(old.keys() & current.keys())
                             if old[p] != current[p])
             self._baseline, self._last = current, now
-            return Changes('observed', appeared, disappeared, changed, elapsed)
+            return Changes('observed', appeared, disappeared, changed, elapsed, now)
