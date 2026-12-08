@@ -55,8 +55,8 @@ class ProcessMonitor:
             if self._thread is not None or self._stop.is_set():
                 raise RuntimeError('monitor cannot restart')
             self._status, self._last = 'starting', monotonic()
-            self._thread = Thread(target=self._run, name='bastion-process-monitor', daemon=True)
             try:
+                self._thread = Thread(target=self._run, name='bastion-process-monitor', daemon=True)
                 self._thread.start()
                 self._watchdog = Thread(target=self._watch, name='bastion-process-watchdog', daemon=True)
                 self._watchdog.start()
