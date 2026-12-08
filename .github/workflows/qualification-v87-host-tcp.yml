@@ -1,0 +1,36 @@
+name: V87 host TCP dual-stack review
+on:
+  push:
+    branches: [candidate-v87-endpoint-dashboard]
+    paths:
+      - '.github/workflows/qualification-v87-host-tcp.yml'
+permissions:
+  contents: read
+jobs:
+  host-tcp:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_host_tcp_review.py) -ne '442986ff22f7fa7d6f9ec2ccd50d1a07fb22b34c') { throw 'blob mismatch bastion/windows_host_tcp_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_host_tcp_review.py) -ne 'ff12f7810895b8e3ee0292b32d91adffda9e2128') { throw 'blob mismatch tests/test_windows_host_tcp_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_tcp_sensor.py) -ne '6f6925b4d0d2e172c4160536701e80fc23362048') { throw 'blob mismatch bastion/windows_tcp_sensor.py' }
+      - name: Native IPv4 and IPv6 observation
+        working-directory: source
+        run: |
+          python -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD;$PWD\tests"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_windows_host_tcp_review'); assert not loader.errors and s.countTestCases()==8; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==8 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
