@@ -30,6 +30,7 @@ class InstallPlan:
     name:str=SERVICE
     reader:str|None=None
     code_pin:str|None=None
+    auto_start:bool=False
 
     def __post_init__(self):
         root,interpreter=_path(self.root),_path(self.interpreter)
@@ -37,6 +38,8 @@ class InstallPlan:
             raise ValueError('invalid installation paths')
         if not re.fullmatch(r'S-1-5-80-(?:[0-9]{1,10}-){4}[0-9]{1,10}',self.sid):
             raise ValueError('dedicated virtual SID required')
+        if type(self.auto_start) is not bool:
+            raise ValueError('invalid startup policy')
         if self.name!=SERVICE:
             raise ValueError('fixed service name required')
         if self.code_pin is not None and (type(self.code_pin) is not str or not re.fullmatch(r'[0-9a-f]{64}',self.code_pin)):
@@ -63,6 +66,8 @@ class InstallPlan:
             args.extend(('--status-reader-sid',self.reader))
         if self.code_pin is not None:
             args.extend(('--installed-code-sha256',self.code_pin))
+        if self.code_pin is not None and self.auto_start:
+            args.append('--installed-auto-start')
         return list2cmdline(args)
 
     def register(self):
@@ -70,7 +75,8 @@ class InstallPlan:
                 'start=','demand','type=','own','obj=','NT SERVICE\\'+self.name)
 
     def activate(self):
-        return ('config',self.name,'binPath=',self.image('run'),'start=','demand')
+        return ('config',self.name,'binPath=',self.image('run'),'start=',
+                'auto' if self.auto_start else 'demand')
 
     def automatic(self):
         return ('config',self.name,'start=','auto')
