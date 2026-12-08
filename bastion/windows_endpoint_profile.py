@@ -30,7 +30,7 @@ def _require_service_identity(expected_sid):
 
 
 def build_review(asset,collectors,*,audience,expected_sid,pid,journal,
-                 process_interval=1,integrity_monitor=None,persistence_reference=None):
+                 process_interval=1,integrity_monitor=None,persistence_reference=None,protected_files=None):
     """Native process inventory, selected TCP, dual-stack host TCP and Security snapshots.
 
     No privilege grant is attempted. Authentication access refusal is reported
@@ -45,7 +45,8 @@ def build_review(asset,collectors,*,audience,expected_sid,pid,journal,
                           identity=identity,journal=journal,
                           authentication_monitor=AuthenticationMonitor(),
                           host_tcp_source=sample_host_tcp,integrity_monitor=integrity_monitor,
-                          persistence_sensors=PersistenceSensors(reference=persistence_reference))
+                          persistence_sensors=PersistenceSensors(reference=persistence_reference),
+                          **({'protected_files':protected_files} if protected_files is not None else {}))
 
 
 def run_profile(name,asset,collectors,*,audience,expected_sid,pid,journal,report,
