@@ -24,7 +24,7 @@ def _unique(pairs):
     return result
 
 
-def decode_policy(raw,pin):
+def decode_policy(raw,pin,*,policy_check=None):
     if (type(raw) is not bytes or not 1<=len(raw)<=MAX_POLICY
             or type(pin) is not str or not re.fullmatch(r'[0-9a-f]{64}',pin)
             or sha256(raw).hexdigest()!=pin):
@@ -44,10 +44,10 @@ def decode_policy(raw,pin):
         if not re.fullmatch(r'[A-Za-z]:',win.drive):
             raise ValueError('local drive required')
     # Monitor validates path grammar, digest format, collisions and root shape.
-    return ProtectedFileMonitor(root,data['files'])
+    return ProtectedFileMonitor(root,data['files'],policy_check=policy_check)
 
 
-def read_policy(path,pin):
+def _read_pinned_bytes(path,pin):
     path=Path(path)
     if not path.is_absolute() or path.resolve(strict=True)!=path:
         raise ValueError('unaliased policy path required')
@@ -64,9 +64,20 @@ def read_policy(path,pin):
             raise ValueError('policy changed during read')
         if native is None and _signature(os.fstat(f.fileno()))!=_signature(st):
             raise ValueError('policy changed during read')
+    if type(pin) is not str or not re.fullmatch(r'[0-9a-f]{64}',pin) or sha256(raw).hexdigest()!=pin:
+        raise ValueError('protected policy pin refused')
+    return raw
+
+
+def read_policy(path,pin):
+    raw=_read_pinned_bytes(path,pin)
     decode_policy(raw,pin)
     return raw
 
 
 def load_policy(path,pin):
-    return decode_policy(read_policy(path,pin),pin)
+    path=Path(path)
+    raw=_read_pinned_bytes(path,pin)
+    def check():
+        return _read_pinned_bytes(path,pin)==raw
+    return decode_policy(raw,pin,policy_check=check)
