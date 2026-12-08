@@ -14,6 +14,7 @@ from . import windows_endpoint_keys as secrets
 
 _STREAM='endpoint-v86'
 _FILES={'lock','audit.db','primary.db','witness.db'}
+_REFERENCE_FILES={'persistence.json','persistence-primary.db','persistence-witness.db'}
 
 
 def _roots(state,secret_root,*,new=False):
@@ -31,13 +32,14 @@ def _roots(state,secret_root,*,new=False):
     return state,secret_root
 
 
-def _check(state):
+def _check(state,*,reference=False):
     from .windows_storage import check_root
     from .windows_evidence import _private
     check_root(state)
-    if {p.name for p in state.iterdir()}!=_FILES:
+    expected=_FILES|_REFERENCE_FILES if reference else _FILES
+    if {p.name for p in state.iterdir()}!=expected:
         raise ValueError('unexpected or incomplete endpoint state')
-    for name in sorted(_FILES):
+    for name in sorted(expected):
         _private(state,state/name)
     if (state/'lock').stat().st_size!=1:
         raise ValueError('invalid endpoint lock')
@@ -54,7 +56,28 @@ def _journal(state,keys,asset,*,initialize=False):
     return EndpointJournal.witnessed(audit,primary,witness,asset=asset)
 
 
-def provision(state,secret_root,sid,name,asset):
+def _reference_parts(state,keys,asset,*,initialize=False):
+    from .anchored_persistence import open_anchors
+    from .persistence_baseline import PersistenceBaseline
+    baseline=PersistenceBaseline(keys.audit,asset)
+    anchors=open_anchors(state/'persistence-primary.db',state/'persistence-witness.db',
+                         keys.primary,keys.witness,installation=asset,initialize=initialize)
+    return baseline,anchors
+
+
+def load_reference(state,keys,asset):
+    from .anchored_persistence import AnchoredPersistenceBaseline
+    from .windows_evidence import _private
+    state=Path(state)
+    for name in _REFERENCE_FILES:
+        _private(state,state/name)
+    baseline,anchors=_reference_parts(state,keys,asset)
+    with (state/'persistence.json').open('rb') as f:
+        raw=f.read(1025)
+    return AnchoredPersistenceBaseline(baseline,anchors,raw)
+
+
+def provision(state,secret_root,sid,name,asset,*,reference=False):
     """Explicit first-time operation; partial failures require manual review."""
     from .windows_storage import create_root
     from .windows_evidence import _write,locked
@@ -66,25 +89,39 @@ def provision(state,secret_root,sid,name,asset):
     _write(state,'lock',b'0')
     with locked(state):
         journal=_journal(state,keys,asset,initialize=True)
-        _check(state)
+        if reference:
+            from .persistence_review import PersistenceSensors
+            from .anchored_persistence import pin_once
+            sensors=PersistenceSensors()
+            if sensors.poll().status!='limited':
+                raise RuntimeError('initial persistence observation unavailable')
+            baseline,anchors=_reference_parts(state,keys,asset,initialize=True)
+            raw=pin_once(baseline,anchors,sensors.snapshots())
+            _write(state,'persistence.json',raw)
+            load_reference(state,keys,asset)
+        _check(state,reference=reference)
         if journal.latest() is not None:
             raise RuntimeError('unexpected initial evidence')
 
 
 @contextmanager
-def open_state(state,secret_root,sid,name,asset):
+def open_state(state,secret_root,sid,name,asset,*,reference=False):
     """Hold the exclusive cooperative writer lease across the service lifetime."""
     from .windows_evidence import locked
     _require_service_identity(sid)
     state,secret_root=_roots(state,secret_root)
-    _check(state)
+    _check(state,reference=reference)
     with locked(state):
-        _check(state)
+        _check(state,reference=reference)
         keys=secrets.load(secret_root,sid,name,asset)
         journal=_journal(state,keys,asset)
+        if reference:
+            load_reference(state,keys,asset)
         yield journal,keys
         # Verify only on a normal exit. A fault is not a clean-stop checkpoint.
-        _check(state)
+        _check(state,reference=reference)
         journal.latest()
+        if reference:
+            load_reference(state,keys,asset)
         if secrets.load(secret_root,sid,name,asset)!=keys:
             raise RuntimeError('endpoint keys changed')
