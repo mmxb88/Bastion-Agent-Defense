@@ -36,7 +36,7 @@ jobs:
           if ((git -C source rev-parse HEAD:deploy/windows/build_preview.py) -ne 'dac44d8fa85ddd229083d3e3d9f15b056c0e7e2a') { throw 'blob mismatch deploy/windows/build_preview.py' }
           if ((git -C source rev-parse HEAD:tests/scm_installed_operator.py) -ne 'fbcc0e149820e6177b448fafa35a71eb52431d5a') { throw 'blob mismatch tests/scm_installed_operator.py' }
           if ((git -C source rev-parse HEAD:tests/scm_status_operator_host.py) -ne '6d4188891553f8359186ba7656cf7807184a171f') { throw 'blob mismatch tests/scm_status_operator_host.py' }
-          if ((git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py) -ne '5124a7f3034b2ccaa4da53753cf2759fe2be30be') { throw 'blob mismatch tests/test_native_endpoint_installer.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py) -ne 'd40f2f1988f61e404b1956361ca37bd0039e2e17') { throw 'blob mismatch tests/test_native_endpoint_installer.py' }
           if ((git -C source rev-parse HEAD:bastion/distribution_manifest.py) -ne 'd30bb56e1c0c0fb59fb942531e66ba10dc84c5a2') { throw 'blob mismatch bastion/distribution_manifest.py' }
           if ((git -C source rev-parse HEAD:bastion/file_integrity_review.py) -ne '6f6ffb14ab5be0411711472a09f386b73b5626d1') { throw 'blob mismatch bastion/file_integrity_review.py' }
           if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne 'e09d99437b354a8045f5a6fd5cf6efaf079e71c2') { throw 'blob mismatch bastion/endpoint_review.py' }
@@ -60,11 +60,14 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/protected_file_policy.py) -ne '746796fce4e81d2f9730112a2ece5be70cb1bcde') { throw 'blob mismatch bastion/protected_file_policy.py' }
           if ((git -C source rev-parse HEAD:bastion/protected_file_review.py) -ne 'd8f727208750051931cea5223ba21a6d3e0356e6') { throw 'blob mismatch bastion/protected_file_review.py' }
           if ((git -C source rev-parse HEAD:tests/test_protected_file_policy.py) -ne '8a12115aa7f03ca4472456bfeb7c66da82243317') { throw 'blob mismatch tests/test_protected_file_policy.py' }
+          if ((git -C source rev-parse HEAD:pyproject.toml) -ne '30b5548f2f5a0e5291fd39143d9a766ded240d50') { throw 'blob mismatch pyproject.toml' }
       - name: Build two identical archives from same staged bytes
         working-directory: source
         run: |
           $stage = "$env:RUNNER_TEMP\bastion-v88-packages"
           python -B -m pip install --disable-pip-version-check --no-compile --target "$stage" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -c "from importlib.metadata import distributions; import sys; ds=[d for d in distributions(path=[sys.argv[1]]) if d.metadata['Name']=='bastion-agent-defense']; assert len(ds)==1 and ds[0].version=='0.88.0a1'; print('ENDPOINT_PACKAGE_VERSION=0.88.0a1')" "$stage"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $out = "$env:RUNNER_TEMP\bastion-preview"
           New-Item -ItemType Directory -Path $out | Out-Null
