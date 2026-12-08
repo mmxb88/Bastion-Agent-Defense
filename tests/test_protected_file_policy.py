@@ -102,3 +102,22 @@ class ProtectedPolicyTests(unittest.TestCase):
         p=InstallPlan(*args,code_pin='b'*64,protected_pin='a'*64)
         for mode in ('provision','run'):
             self.assertIn('--protected-policy-sha256 '+'a'*64,p.image(mode))
+
+    def test_live_policy_replacement_latches(self):
+        raw,pin=self.encode()
+        self.path.write_bytes(raw)
+        monitor=load_policy(self.path,pin)
+        self.assertEqual(monitor.poll().status,'matched')
+        self.path.write_bytes(raw+b' ')
+        self.assertTrue(monitor.poll().policy_fault)
+        self.path.write_bytes(raw)
+        self.assertTrue(monitor.poll().policy_fault)
+        self.assertEqual(load_policy(self.path,pin).poll().status,'matched')
+
+    def test_live_policy_deletion_is_not_reenrollment(self):
+        raw,pin=self.encode()
+        self.path.write_bytes(raw)
+        monitor=load_policy(self.path,pin)
+        self.path.unlink()
+        self.assertTrue(monitor.poll().policy_fault)
+        self.assertFalse(self.path.exists())
