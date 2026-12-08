@@ -1,5 +1,7 @@
 """Explicit disposable VM opt-in; never install on the user's machine."""
 import os
+import hashlib
+import tempfile
 from pathlib import Path
 import re
 import subprocess
@@ -7,6 +9,7 @@ import sys
 import time
 import unittest
 from test_native_scm_smoke import command
+from bastion.distribution_manifest import inventory
 
 
 @unittest.skipUnless(sys.platform=='win32' and os.environ.get('GITHUB_ACTIONS')=='true'
@@ -27,10 +30,15 @@ class NativeEndpointInstallerTests(unittest.TestCase):
         original=descriptor()
         self.assertFalse(root.exists())
         self.assertEqual(command(str(sc),'query',name,check=False).returncode,1060)
-        def invoke(*args):
+        temporary=tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        manifest=Path(temporary.name)/'manifest.json'
+        manifest.write_bytes(inventory(stage))
+        pin=hashlib.sha256(manifest.read_bytes()).hexdigest()
+        def invoke(*args,expected=0):
             proc=subprocess.run([sys.executable,'-B',str(installer),*args],
                                 stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=300)
-            self.assertEqual(proc.returncode,0,proc.stdout+proc.stderr)
+            self.assertEqual(proc.returncode,expected,proc.stdout+proc.stderr)
         def wait_for(target):
             deadline=time.monotonic()+180
             while time.monotonic()<deadline:
@@ -47,7 +55,25 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                 time.sleep(.25)
             self.fail('service state deadline exceeded')
         try:
-            invoke('install','--staged-packages',str(stage),'--confirm-trusted-staging','--auto-start')
+            args=('install','--staged-packages',str(stage),'--manifest',str(manifest),
+                  '--confirm-trusted-staging','--auto-start')
+            invoke(*args,'--manifest-sha256','0'*64,expected=2)
+            self.assertFalse(root.exists())
+            self.assertEqual(command(str(sc),'query',name,check=False).returncode,1060)
+            self.assertEqual(descriptor(),original)
+            print('ENDPOINT_INSTALL_WRONG_PIN_REFUSED=OK',flush=True)
+            extra=stage/'unexpected-fixture.txt'
+            with extra.open('xb') as f:
+                f.write(b'disposable fixture')
+            try:
+                invoke(*args,'--manifest-sha256',pin,expected=2)
+                self.assertFalse(root.exists())
+                self.assertEqual(command(str(sc),'query',name,check=False).returncode,1060)
+                self.assertEqual(descriptor(),original)
+            finally:
+                extra.unlink()
+            print('ENDPOINT_INSTALL_TAMPER_REFUSED=OK',flush=True)
+            invoke(*args,'--manifest-sha256',pin)
             wait_for(4)
             config=command(str(sc),'qc',name).stdout
             self.assertRegex(config,r'(?m)^\s*START_TYPE\s*:\s*2\b')
