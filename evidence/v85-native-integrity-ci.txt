@@ -1,0 +1,10 @@
+V85 native integrity qualification
+Commit 932778e35f2c6872fd10cf676c66441cef2247ec
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47993421172
+Job 147230890367
+Windows Server 2025 AMD64 CPython 3.12.10; exact candidate and 14 pinned blobs verified.
+59 passed, zero skips, 4.003s.
+NATIVE_JOB_LIMIT_MISMATCH=OK
+NATIVE_IDLE_JOB_READBACK_FAULT=OK
+Membership query failure and owned worker exit tests passed.
+Scope: native readback and retained worker membership for fixed owned benign job. No administrator/kernel adversary resistance or real attack efficacy qualified.
