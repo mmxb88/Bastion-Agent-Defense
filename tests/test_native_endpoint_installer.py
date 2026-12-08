@@ -22,8 +22,14 @@ class NativeEndpointInstallerTests(unittest.TestCase):
         ps=system/'WindowsPowerShell'/'v1.0'/'powershell.exe'
         name='BastionEndpoint'
         root=Path(os.environ['ProgramData']).resolve()/'BastionEndpoint'
-        installer=Path(__file__).resolve().parents[1]/'deploy'/'windows'/'install_endpoint.py'
-        stage=Path(os.environ['BASTION_SCM_STAGE']).resolve(strict=True)
+        preview=os.environ.get('BASTION_INSTALL_PREVIEW')
+        if preview:
+            package=Path(preview).resolve(strict=True)
+            installer=package/'deploy'/'windows'/'install_endpoint.py'
+            stage=package/'packages'
+        else:
+            installer=Path(__file__).resolve().parents[1]/'deploy'/'windows'/'install_endpoint.py'
+            stage=Path(os.environ['BASTION_SCM_STAGE']).resolve(strict=True)
         def descriptor():
             return command(str(ps),'-NoProfile','-NonInteractive','-Command',
                "$ErrorActionPreference='Stop'; (Get-WinEvent -ListLog Security).SecurityDescriptor").stdout.strip()
@@ -33,8 +39,14 @@ class NativeEndpointInstallerTests(unittest.TestCase):
         temporary=tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         manifest=Path(temporary.name)/'manifest.json'
-        manifest.write_bytes(inventory(stage))
-        pin=hashlib.sha256(manifest.read_bytes()).hexdigest()
+        if preview:
+            manifest.write_bytes((package/'packages.manifest.json').read_bytes())
+            pin=(package/'packages.manifest.sha256').read_text(encoding='ascii').strip()
+            self.assertEqual(manifest.read_bytes(),inventory(stage))
+            self.assertEqual(pin,hashlib.sha256(manifest.read_bytes()).hexdigest())
+        else:
+            manifest.write_bytes(inventory(stage))
+            pin=hashlib.sha256(manifest.read_bytes()).hexdigest()
         def invoke(*args,expected=0):
             proc=subprocess.run([sys.executable,'-B',str(installer),*args],
                                 stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=300)
@@ -91,6 +103,8 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             self.assertTrue((root/'data').is_dir())
             self.assertTrue((root/'installation.json').is_file())
             print('ENDPOINT_UNREGISTER_ROOT_RETAINED=OK',flush=True)
+            if preview:
+                print('ENDPOINT_EXTRACTED_PREVIEW_QUALIFIED=OK',flush=True)
         finally:
             # Fixture cleanup only; preserve protected data and let the VM expire.
             if command(str(sc),'query',name,check=False).returncode==0:
