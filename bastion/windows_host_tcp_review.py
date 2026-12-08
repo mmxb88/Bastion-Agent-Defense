@@ -35,13 +35,14 @@ def sample(*,source=tcp_inventory,clock=perf_counter,capacity=MAX_ENDPOINTS,
                 raise ValueError('invalid sample clock')
             return value
         start=stamp()
+        previous=start
         counts=[]
         listeners=0
         peers={}
         for family in (4,6):
             rows=source(family=family,capacity=capacity)
             end=stamp()
-            if end<start or end-start>max_duration:
+            if end<previous or end-start>max_duration:
                 return HostTcpReview('timing_uncertain')
             start_family=end
             if type(rows) is not tuple or len(rows)>capacity:
@@ -72,7 +73,7 @@ def sample(*,source=tcp_inventory,clock=perf_counter,capacity=MAX_ENDPOINTS,
                 if type(row.local_port) is not int or not 1<=row.local_port<=65535:
                     raise ValueError('invalid local port')
                 if row.state==2:
-                    if row.remote_address is not None or row.remote_port is not None or row.remote_scope!=0:
+                    if row.remote_address is not None or row.remote_port is not None or type(row.remote_scope) is not int or row.remote_scope!=0:
                         raise ValueError('invalid listener')
                     listeners+=1
                     continue
