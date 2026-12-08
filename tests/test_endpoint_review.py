@@ -147,3 +147,70 @@ class NativeEndpointTests(unittest.TestCase):
                 child.wait(timeout=10)
         self.assertTrue(session.close(2))
         print('NATIVE_ENDPOINT_THREE_SOURCE_REVIEW=OK',flush=True)
+
+
+class AuthenticationEndpointTests(unittest.TestCase):
+    def setUp(self):
+        from bastion.authentication_review import AuthenticationMonitor
+        from bastion.windows_security_log import AuthenticationEvent,SecuritySnapshot
+        self.Event,self.Snapshot=AuthenticationEvent,SecuritySnapshot
+        self.snapshot=SecuritySnapshot('ok')
+        self.listener=False
+        self.release=Event()
+        identity=ProcessIdentity(42,100)
+        a=ProcessSample(42,1,'lab.exe')
+        b=ProcessSample(43,42,'child.exe')
+        monitor=ProcessMonitor(interval=.01,observation_clock=perf_counter,
+            source=lambda:(a,b) if self.release.is_set() else (a,))
+        auth=AuthenticationMonitor(clock=lambda:100,threshold=1,
+            source=lambda **kw:self.snapshot)
+        self.session=session_for(monitor,identity,identity_source=lambda pid:identity,
+            tcp_source=lambda **kw:(TcpEndpoint(4,'127.0.0.1',1234,None,None,2,42),)
+                if self.listener else (),authentication_monitor=auth)
+        self.addCleanup(self.session.close)
+        self.session.start()
+        self.wait_limited(lambda r:r.visibility=='limited')
+
+    def wait_limited(self,predicate):
+        deadline=perf_counter()+5
+        while perf_counter()<deadline:
+            result=self.session.poll()
+            if predicate(result):
+                return result
+            sleep(.02)
+        self.fail('condition not reached')
+
+    def failure(self):
+        self.snapshot=self.Snapshot('ok',(self.Event(1,4625,'1970-01-01T00:01:39Z'),))
+
+    def test_empty_log_is_limited_not_routine(self):
+        report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority),('limited','undetermined'))
+        self.assertEqual(report.authentication.failures,0)
+
+    def test_combined_signals_without_attribution(self):
+        self.release.set()
+        self.wait_limited(lambda r:r.process.process is not None and r.process.process.status=='review')
+        self.listener=True
+        self.failure()
+        report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority),('limited','review'))
+        self.assertIn('authentication_failure_review',report.signals)
+        self.assertIn('process_authentication_review',report.signals)
+        self.assertIn('network_authentication_review',report.signals)
+        self.assertEqual(report.process.security_events,0)
+
+    def test_log_fault_preserves_urgent_signed_event(self):
+        e=envelope('decoy_access')
+        self.assertEqual(self.session.ingest(e,sign(e,KEY)).tier,'urgent_review')
+        self.snapshot=self.Snapshot('unavailable')
+        report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority),('degraded','urgent_review'))
+        self.assertIn('authentication_visibility_degraded',report.signals)
+        self.snapshot=self.Snapshot('ok')
+        self.assertEqual(self.session.poll().visibility,'degraded')
+
+    def test_log_fault_not_routine(self):
+        self.snapshot=self.Snapshot('unavailable')
+        report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority),('degraded','undetermined'))
