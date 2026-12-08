@@ -20,6 +20,7 @@ def main():
     counts=Counter()
     lock=Lock()
     execute=DurableContainment._execute
+    transaction=DurableContainment._execute_transaction
     decide=Engine.decide
     inspect=Watchdog.inspect
     def record(key):
@@ -46,7 +47,7 @@ def main():
                 record('durable_refusal_line:'+str(frame.f_lineno))
             return local_trace
         def trace(frame,event,arg):
-            return local_trace if frame.f_code is execute.__code__ else None
+            return local_trace if frame.f_code in (execute.__code__,transaction.__code__) else None
         try:
             sys.settrace(trace)
             result=execute(self,*args,**kwargs)
