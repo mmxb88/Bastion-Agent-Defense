@@ -20,7 +20,7 @@ jobs:
           git -C source checkout --detach FETCH_HEAD
           test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
           actual=$(git -C source rev-parse HEAD:bastion/active_gate.py)
-          if [ "$actual" != '46a890d199729af08adcbb1d2ef191a35aa358f8' ]; then echo 'Blob mismatch: bastion/active_gate.py'; exit 1; fi
+          if [ "$actual" != 'b5e728eb205cc36598a1d31397d3e19e5ee94242' ]; then echo 'Blob mismatch: bastion/active_gate.py'; exit 1; fi
           echo 'Verified: bastion/active_gate.py'
           actual=$(git -C source rev-parse HEAD:tests/test_active_gate.py)
           if [ "$actual" != '2cbf55a45ec3d5be3ab92197c3939bdd60c5124b' ]; then echo 'Blob mismatch: tests/test_active_gate.py'; exit 1; fi
@@ -40,6 +40,12 @@ jobs:
           actual=$(git -C source rev-parse HEAD:bastion/visibility.py)
           if [ "$actual" != '1d25edec8e3c453b1bbedb5d6fc6175d3c4d5aee' ]; then echo 'Blob mismatch: bastion/visibility.py'; exit 1; fi
           echo 'Verified: bastion/visibility.py'
+          actual=$(git -C source rev-parse HEAD:bastion/active_monitor.py)
+          if [ "$actual" != '8ca60d9c90b3bcc5ab790bf2fd18c3e5baff41cf' ]; then echo 'Blob mismatch: bastion/active_monitor.py'; exit 1; fi
+          echo 'Verified: bastion/active_monitor.py'
+          actual=$(git -C source rev-parse HEAD:tests/test_active_monitor.py)
+          if [ "$actual" != 'fd05d0f131a903b9f3146f42d4e44a22d9c12e18' ]; then echo 'Blob mismatch: tests/test_active_monitor.py'; exit 1; fi
+          echo 'Verified: tests/test_active_monitor.py'
       - name: Qualify actual HTTP admission and runtime regressions
         working-directory: source
         shell: bash
@@ -51,8 +57,8 @@ jobs:
           PYTHONPATH=tests python -W error - <<'PY'
           import unittest, platform, sys
           print("V83_PLATFORM",sys.version,platform.platform())
-          suite=unittest.defaultTestLoader.loadTestsFromNames(['test_active_gate.ActiveRuntimeTests','test_runtime.RuntimeTests'])
-          assert suite.countTestCases()==16
+          suite=unittest.defaultTestLoader.loadTestsFromNames(['test_active_gate.ActiveRuntimeTests','test_runtime.RuntimeTests','test_active_monitor.MonitorTests'])
+          assert suite.countTestCases()==21
           result=unittest.TextTestRunner(verbosity=2).run(suite)
-          assert result.wasSuccessful() and result.testsRun==16 and not result.skipped
+          assert result.wasSuccessful() and result.testsRun==21 and not result.skipped
           PY
