@@ -187,32 +187,15 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                     print('ENDPOINT_PROTECTED_FILE_RESTART_DRIFT=OK',flush=True)
                 print('ENDPOINT_INSTALLED_OPERATOR_RESTART=OK',flush=True)
             if critical_lab:
-                from bastion.windows_endpoint_observer import read_status
-                status_root=root/'data'/'status'
-                previous=read_status(status_root)
-                self.assertEqual(previous.priority,'urgent_review')
-                self.assertGreater(previous.sequence,0)
+                # The previous restricted operator probe proved the first
+                # urgent entry. Do not grant the test administrator read
+                # access to private service-owned status or evidence.
                 print('ENDPOINT_CRITICAL_RESTART_URGENT=OK',flush=True)
                 protected_fixture.write_bytes(b'approved')
-                deadline=time.monotonic()+90
-                while time.monotonic()<deadline:
-                    current=read_status(status_root)
-                    if dict(current.sensors or ()).get('protected_files')=='matched':
-                        break
-                    time.sleep(.25)
-                else:
-                    self.fail('critical fixture restoration not observed')
+                operator_probe('running_critical_restored')
+                print('ENDPOINT_CRITICAL_RESTORE_OBSERVED=OK',flush=True)
                 protected_fixture.unlink()
-                deadline=time.monotonic()+90
-                while time.monotonic()<deadline:
-                    current=read_status(status_root)
-                    if (current.priority=='urgent_review' and current.sequence>previous.sequence
-                            and dict(current.sensors or ()).get('protected_files')=='review'):
-                        break
-                    time.sleep(.25)
-                else:
-                    self.fail('live critical deletion not retained')
-                operator_probe('running_critical')
+                operator_probe('running_critical_deleted')
                 self.assertFalse(protected_fixture.exists())
                 print('ENDPOINT_CRITICAL_LIVE_DELETION_RETAINED=OK',flush=True)
             integrity_lab=os.environ.get('BASTION_INSTALL_INTEGRITY_LAB')=='1'
