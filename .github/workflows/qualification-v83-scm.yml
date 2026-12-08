@@ -28,7 +28,7 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_native_scm_monitored.py) -ne 'fc5a897fb0a5830bb9c10e1ca4df9b1fe1796e95') { throw 'tests/test_native_scm_monitored.py blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_native_scm_smoke.py) -ne '39d30196b545b7d6a8ebd760c05b1ab7ac9aa7a0') { throw 'tests/test_native_scm_smoke.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne '9a0fda98d0f648b47df05b5612c8f7bef9034755') { throw 'bastion/windows_scm.py blob mismatch' }
-          if ((git -C source rev-parse HEAD:bastion/service_core.py) -ne '266b74016aaa908d9fa0f5ed42ac8bb326111a3f') { throw 'bastion/service_core.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/service_core.py) -ne '9c80fd2789f70e0ae5c9a176beb874784b03bc76') { throw 'bastion/service_core.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_remote_host.py) -ne '0a75420b6d0faaacbe4665743e174c30dd650c6c') { throw 'bastion/windows_remote_host.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_remote_profile.py) -ne 'eda768ebf68c15c09035ffa1288255ed02b8e446') { throw 'bastion/windows_remote_profile.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_service_secret.py) -ne '7c52e30b977914c87531f28a2653936b87ab9399') { throw 'bastion/windows_service_secret.py blob mismatch' }
@@ -39,6 +39,8 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/remote_witness_store.py) -ne '234d8c4d7266bcd71066092f08b668b3e28558a2') { throw 'bastion/remote_witness_store.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/remote_witness_https.py) -ne '920160087cfe0e10f0646ce276e9f41e25375695') { throw 'bastion/remote_witness_https.py blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/remote_witness_server.py) -ne '4324bc69498a88a648d7940879d93f73d3f07c6a') { throw 'bastion/remote_witness_server.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/durable.py) -ne 'e78151e04aa0aa576e99ceaf6e0e93c986f7726f') { throw 'bastion/durable.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_durable.py) -ne '675d3ccb10b07f5a583e886fa4b4ce8b545d23c2') { throw 'tests/test_durable.py blob mismatch' }
       - name: Qualify native autonomous monitored SCM stop
         working-directory: source
         env:
@@ -50,6 +52,8 @@ jobs:
           python -m pip install --disable-pip-version-check --target "$env:BASTION_SCM_STAGE" .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
+          python -W error -m unittest discover -s tests -p test_durable.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Set-Location $env:RUNNER_TEMP
           python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromName('test_native_scm_monitored.MonitoredScmTests'); assert s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
