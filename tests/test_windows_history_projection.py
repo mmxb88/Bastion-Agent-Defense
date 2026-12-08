@@ -3,6 +3,8 @@ import sys
 import tempfile
 import time
 import unittest
+from contextlib import contextmanager
+from unittest.mock import patch,Mock
 from pathlib import Path
 from bastion.endpoint_journal import RetainedAlert
 from bastion.endpoint_review import EndpointReport
@@ -84,3 +86,27 @@ class NativeProjectionTests(unittest.TestCase):
             finally:
                 window.destroy()
         print('ENDPOINT_HISTORY_ATOMIC_TK=OK',flush=True)
+
+class HostHistoryTests(unittest.TestCase):
+    def test_verified_history_bound_to_admitted_journal(self):
+        from bastion import windows_endpoint_host as host
+        journal=Mock()
+        journal.recent.return_value=(alert(1),)
+        @contextmanager
+        def opened():
+            yield journal,Mock(telemetry=b't'*32)
+        sink=Mock(return_value=True)
+        with patch.object(host,'open_state',return_value=opened()),patch.object(host,'build_review'),patch.object(host,'EndpointService') as svc:
+            svc.return_value.admit.return_value=True
+            service=host.persistent_service('BastionLab','state','keys','sid','lab',sink,history=True)
+            self.assertTrue(service.admit())
+            deliver=svc.call_args.args[1]
+            self.assertTrue(deliver(report(1)))
+            sink.assert_called_once_with(report(1),history=(alert(1),))
+            journal.recent.side_effect=RuntimeError('uncertain')
+            self.assertFalse(deliver(report(1)))
+            refused=sink.call_args.args[0]
+            self.assertEqual((refused.visibility,refused.evidence),('degraded','unavailable'))
+            self.assertEqual(sink.call_args.kwargs,{})
+            svc.return_value.shutdown.return_value=True
+            self.assertTrue(service.shutdown())
