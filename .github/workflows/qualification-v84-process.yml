@@ -1,4 +1,4 @@
-name: One-off V84 native process observation and periodic monitor
+name: One-off V84 native multisource process review
 on:
   push:
     branches: [candidate-v84-process-sensor]
@@ -31,11 +31,18 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_windows_process_identity.py) -ne '1594f66b63be40a7b247d69b4938c51ae5e53b15') { throw 'identity test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/process_monitor.py) -ne '4b9b364cbb05193bae7d36cc53ca375c03f30f0b') { throw 'monitor source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_process_monitor.py) -ne 'adca43cda68918a231d03acd95b891069a2c7e64') { throw 'monitor test mismatch' }
-      - name: Native periodic observation qualification
+          if ((git -C source rev-parse HEAD:bastion/process_behavior.py) -ne '48701c9e8bf1450643669d4a362e678120c556a2') { throw 'behavior source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_process_behavior.py) -ne '949ff00268c6fdb28290d1ed8453497c4914be3d') { throw 'behavior test mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/process_review.py) -ne 'd7fba20f4bc549e57eb027073c283a605d47c3d1') { throw 'review source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_process_review.py) -ne 'ffccc710e6eeaab9967d68d169d038977f54c266') { throw 'review test mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/telemetry.py) -ne '80f3c86027c2748a9d5ad1dcc09ae2cc2c5844cc') { throw 'telemetry source mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/correlation.py) -ne '23b0e229786f85e5dc02a882e87ec3ccfb5374ad') { throw 'correlation source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_telemetry.py) -ne 'f30bde9489769930256e1ab5e8ff1a67fac8d8ae') { throw 'telemetry test mismatch' }
+      - name: Native multisource review and telemetry qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V84_PROCESS_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_process_sensor','test_process_changes','test_windows_process_identity','test_process_monitor']); assert s.countTestCases()==20; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==20 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_process_sensor','test_process_changes','test_windows_process_identity','test_process_monitor','test_process_behavior','test_process_review','test_telemetry']); assert s.countTestCases()==49; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==49 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
