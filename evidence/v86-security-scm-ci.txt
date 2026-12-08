@@ -1,0 +1,10 @@
+V86 native Security-channel SCM qualification
+Commit 74b2198a5199182324d14f6f4e636747c89eee4d
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48095321241
+Job 147579731865
+Completed successfully; one native test, no skips.
+ENDPOINT_SECURITY_READ_ACE=OK
+ENDPOINT_SECURITY_METADATA_COUNT=8
+ENDPOINT_SECURITY_PERIODIC_READ=OK
+ENDPOINT_SECURITY_ORIGINAL_ACL_RESTORED=OK
+Disposable Windows Server 2025 runner; exact read ACE mask 1 for dedicated non-admin virtual service account. No audit-policy modification or log clearing. Metadata count only retained in test evidence. Production provisioning and effective-rights audit across arbitrary Windows deployments remain unqualified.

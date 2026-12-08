@@ -1,0 +1,68 @@
+import os
+from hashlib import sha256
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from bastion.protected_file_review import ProtectedFileMonitor,ProtectedFileReview
+
+
+class ProtectedFileTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name).resolve()
+        self.file=self.root/'fixture.txt'
+        self.file.write_bytes(b'fixture')
+        self.pin=sha256(b'fixture').hexdigest()
+
+    def monitor(self,**kw):
+        return ProtectedFileMonitor(self.root,{'fixture.txt':self.pin},**kw)
+
+    def test_match_change_and_missing(self):
+        monitor=self.monitor()
+        self.assertEqual(monitor.poll(),ProtectedFileReview('matched',matched=1))
+        self.file.write_bytes(b'changed')
+        self.assertEqual(monitor.poll(),ProtectedFileReview('review',changed=1))
+        self.file.unlink()
+        self.assertEqual(monitor.poll(),ProtectedFileReview('review',missing=1))
+
+    def test_unselected_files_not_scanned(self):
+        monitor=self.monitor()
+        (self.root/'unselected').write_bytes(b'other')
+        self.assertEqual(monitor.poll().status,'matched')
+
+    def test_policy_is_copied_and_not_rebased(self):
+        pins={'fixture.txt':self.pin}
+        monitor=ProtectedFileMonitor(self.root,pins)
+        self.file.write_bytes(b'new')
+        pins['fixture.txt']=sha256(b'new').hexdigest()
+        self.assertEqual(monitor.poll().changed,1)
+        self.assertEqual(monitor.poll().changed,1)
+
+    def test_invalid_paths_and_duplicate_pins(self):
+        for path in ('../outside','/absolute','C:other','a\\b','a//b','NUL.txt','CON','a.','a '):
+            with self.subTest(path=path),self.assertRaises(ValueError):
+                ProtectedFileMonitor(self.root,{path:self.pin})
+        with self.assertRaises(ValueError):
+            ProtectedFileMonitor(self.root,{'fixture.txt':self.pin,'FIXTURE.TXT':self.pin})
+
+    def test_hardlink_refused(self):
+        os.link(self.file,self.root/'alias')
+        self.assertEqual(self.monitor().poll(),ProtectedFileReview('unavailable',unavailable=1))
+
+    def test_visibility_fault_does_not_erase_other_changes(self):
+        other=self.root/'other'
+        other.write_bytes(b'other')
+        monitor=ProtectedFileMonitor(self.root,{'fixture.txt':self.pin,'other':sha256(b'other').hexdigest()})
+        self.file.write_bytes(b'drift')
+        with patch('bastion.protected_file_review._digest',side_effect=[(sha256(b'drift').hexdigest(),5),PermissionError()]):
+            self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',changed=1,unavailable=1))
+
+    def test_size_budget(self):
+        with patch('bastion.protected_file_review._MAX_TOTAL',1):
+            self.assertEqual(self.monitor().poll().unavailable,1)
+
+    def test_clock_uncertainty(self):
+        ticks=iter((1.,12.))
+        self.assertEqual(self.monitor(clock=lambda:next(ticks)).poll(),ProtectedFileReview('unavailable',unavailable=1))

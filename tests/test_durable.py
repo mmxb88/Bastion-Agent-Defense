@@ -5,6 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from dataclasses import replace
+from threading import Lock
+from unittest.mock import patch
 from bastion.containment import Scope
 from bastion.durable import DurableContainment
 from bastion.admin import Admin, Command, Credential, authenticate
@@ -117,3 +119,29 @@ class DurableTests(unittest.TestCase):
         self.path.unlink()
         with self.assertRaises(sqlite3.Error): self.d.observe((self.s,))
         self.assertFalse(self.path.exists())
+
+    def test_shared_instance_serializes_transactions(self):
+        self.approve()
+        original=self.d._execute_transaction
+        guard=Lock()
+        def transaction(*args,**kwargs):
+            self.assertTrue(guard.acquire(blocking=False),'overlapping transaction')
+            try:
+                return original(*args,**kwargs)
+            finally:
+                guard.release()
+        with patch.object(self.d,'_execute_transaction',side_effect=transaction):
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                results=list(pool.map(lambda _:self.d.check(self.s).status,range(128)))
+        self.assertEqual(results,['contained']*128)
+
+    def test_busy_admission_fails_closed_and_preserves_state(self):
+        entry=self.approve()
+        before=self.path.read_bytes()
+        self.assertTrue(self.d._transaction_lock.acquire(blocking=False))
+        try:
+            self.assertEqual(self.d.check(self.s).status,'unavailable')
+        finally:
+            self.d._transaction_lock.release()
+        self.assertEqual(self.path.read_bytes(),before)
+        self.assertEqual(self.d.check(self.s),entry)

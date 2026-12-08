@@ -1,0 +1,12 @@
+V86 native endpoint SCM qualification
+Initial run 48093070565, job 147571687098 failed before test execution at discovery-count assertion; exact cause not established.
+Corrected discovery selects exact test class and prints loader diagnostics.
+Commit e8b3ca1c8f4d0b26c327b9d8287f30a9ffa6cdd0
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48093441846
+Job 147573011371
+1 passed, zero skips, 22.268s.
+DISCOVERED 1 LOADER_ERRORS []
+ENDPOINT_SCM_NATIVE_RETAINED=OK
+ENDPOINT_SCM_ANCHOR_LOSS_PRESERVED=OK
+ENDPOINT_SCM_REMOVED=OK
+Disposable non-admin virtual service account; native process and selected TCP observation; synthetic signed alert; local authenticated journal. Security log access under dedicated SCM identity not qualified. No production installation or system-wide enforcement.

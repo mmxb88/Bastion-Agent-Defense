@@ -1,0 +1,204 @@
+"""Read-only Windows endpoint dashboard. No elevation or service mutations.
+
+The status directory is private by default. The UI reports access unavailable
+unless a separately qualified read-only projection policy permits access.
+Never open protected audit or key directories, and never display raw events.
+"""
+import os
+from pathlib import Path
+from queue import Empty,Queue
+import sys
+from threading import Thread
+from datetime import datetime,timezone
+from time import monotonic
+from .windows_endpoint_observer import _SENSOR_KEYS
+from .alert_categories import label as category_label
+from .windows_endpoint_observer import observe
+
+_SERVICE={
+    'running':'Running','stopped':'Stopped','not_installed':'Not installed',
+    'start_pending':'Starting','stop_pending':'Stopping',
+    'pause_pending':'Pausing','continue_pending':'Resuming','paused':'Paused',
+    'changing':'Changing during observation','unavailable':'Unavailable',
+}
+_FRESH={
+    'recent_unverified':'Recent snapshot — not authenticated',
+    'historical':'Historical snapshot — service not running',
+    'stale_or_clock_uncertain':'Stale snapshot or uncertain clock',
+    'uncertain':'Observation uncertain',
+    'not_observed':'No observation yet',
+    'unavailable':'Status unavailable / access not granted',
+}
+
+
+def presentation(result):
+    report=result.status
+    fields={'service':_SERVICE.get(result.service.state,'Unavailable'),
+            'freshness':_FRESH.get(result.freshness,'Observation uncertain'),
+            'visibility':'Unavailable','priority':'Unavailable',
+            'triage':'Unavailable','evidence':'Unavailable',
+            'sequence':'—','observed':'—'}
+    if report is not None:
+        fields.update(visibility=report.visibility.replace('_',' ').title(),
+                      priority=report.priority.replace('_',' ').title(),
+                      triage=report.triage.replace('_',' ').title(),
+                      evidence=report.evidence.replace('_',' ').title(),
+                      sequence=str(report.sequence))
+        if report.observed is not None:
+            try:
+                fields['observed']=datetime.fromtimestamp(report.observed,timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
+            except (ValueError,OSError,OverflowError):
+                fields['observed']='Invalid timestamp'
+    fields['history_state']='History unavailable'
+    fields['history_rows']=()
+    if report is not None and report.history is not None:
+        fields['history_state']=('Reported retained summaries (not independently authenticated)' if report.history else 'No retained alerts reported')
+        fields['history_rows']=tuple((str(a.sequence),a.priority.replace('_',' ').title(),
+            a.visibility.title(),a.triage.replace('_',' ').title(),category_label(a.categories)) for a in reversed(report.history))
+    fields['sensor_states']=dict(report.sensors) if report is not None and report.sensors is not None else {}
+    return fields
+
+
+class Dashboard:
+    def __init__(self,window,root,*,source=observe,auto_refresh=True):
+        import tkinter as tk
+        from tkinter import ttk
+        self.window,self.root,self.source=window,root,source
+        self.auto=auto_refresh
+        self.busy=False
+        self.closed=False
+        self.results=Queue(maxsize=1)
+        self.timer=None
+        self.values={}
+        self.sensor_values={}
+        self.started_at=None
+        self.expired=False
+        window.title('Bastion | Endpoint observation')
+        window.minsize(820,760)
+        frame=ttk.Frame(window,padding=24)
+        frame.pack(fill='both',expand=True)
+        ttk.Label(frame,text='BASTION / ENDPOINT',font=('TkDefaultFont',17,'bold')).pack(anchor='w')
+        ttk.Label(frame,text='Read-only local observation • Experimental Windows preview').pack(anchor='w',pady=(3,16))
+        fields=ttk.LabelFrame(frame,text='Service and last reported observation',padding=12)
+        fields.pack(fill='both',expand=True)
+        for row,(key,label) in enumerate((('service','Windows SCM state'),
+                ('freshness','Snapshot confidence'),('visibility','Sensor visibility'),
+                ('priority','Review priority'),('triage','Triage'),
+                ('evidence','Reported evidence status'),('sequence','Reported sequence'),
+                ('observed','Observation time'))):
+            self.values[key]=tk.StringVar(value='—')
+            ttk.Label(fields,text=label).grid(row=row,column=0,sticky='nw',pady=4,padx=(0,20))
+            ttk.Label(fields,textvariable=self.values[key],wraplength=360).grid(row=row,column=1,sticky='nw',pady=4)
+        fields.columnconfigure(1,weight=1)
+        sensor_frame=ttk.LabelFrame(frame,text='Individual sensor states — last reported snapshot',padding=8)
+        sensor_frame.pack(fill='x',pady=(8,0))
+        labels=('Processes','Selected TCP','Host TCP','Authentication','Code integrity','Startup registry','Services','Scheduled tasks')
+        for i,(key,label) in enumerate(zip(_SENSOR_KEYS,labels)):
+            row,column=divmod(i,2)
+            self.sensor_values[key]=tk.StringVar(value='Not reported')
+            ttk.Label(sensor_frame,text=label).grid(row=row,column=column*2,sticky='w',padx=(0,8),pady=2)
+            ttk.Label(sensor_frame,textvariable=self.sensor_values[key]).grid(row=row,column=column*2+1,sticky='w',padx=(0,18))
+        ttk.Label(sensor_frame,text='Limited or cached observations are not continuous coverage.').grid(row=4,column=0,columnspan=4,sticky='w')
+        history_frame=ttk.LabelFrame(frame,text='Recent retained alerts (maximum 20)',padding=8)
+        history_frame.pack(fill='both',expand=True,pady=(12,0))
+        self.history_state=tk.StringVar(value='History unavailable')
+        ttk.Label(history_frame,textvariable=self.history_state,wraplength=680).pack(anchor='w')
+        table_frame=ttk.Frame(history_frame)
+        table_frame.pack(fill='both',expand=True)
+        self.history=ttk.Treeview(table_frame,columns=('sequence','priority','visibility','triage','categories'),show='headings',height=6,selectmode='none')
+        for key,title,width in (('sequence','Sequence',70),('priority','Priority',120),('visibility','Visibility',100),('triage','Triage',100),('categories','Categories',220)):
+            self.history.heading(key,text=title)
+            self.history.column(key,width=width,anchor='w')
+        scroll=ttk.Scrollbar(table_frame,orient='vertical',command=self.history.yview)
+        self.history.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right',fill='y')
+        self.history.pack(side='left',fill='both',expand=True)
+        self.message=tk.StringVar(value='Read-only access; no keys or audit records opened.')
+        ttk.Label(frame,textvariable=self.message,wraplength=620).pack(anchor='w',pady=(12,6))
+        ttk.Label(frame,text='A running service or recent status does not prove protection. Status is not signed evidence.',wraplength=620).pack(anchor='w')
+        self.button=ttk.Button(frame,text='Refresh observation',command=self.refresh)
+        self.button.pack(anchor='e',pady=(12,0))
+        window.protocol('WM_DELETE_WINDOW',self.close)
+        if self.auto:
+            self.refresh()
+
+    def _worker(self):
+        try:
+            result=presentation(self.source(self.root))
+        except Exception:
+            result=None
+        self.results.put(result)
+
+    def refresh(self):
+        if self.closed or self.busy:
+            return
+        if self.timer is not None:
+            self.window.after_cancel(self.timer)
+            self.timer=None
+        self.busy=True
+        self.started_at=monotonic()
+        self.expired=False
+        self.button.configure(state='disabled')
+        self.message.set('Reading service state and permitted status projection...')
+        Thread(target=self._worker,daemon=True).start()
+        self.timer=self.window.after(100,self._poll)
+
+    def _poll(self):
+        self.timer=None
+        if self.closed:
+            return
+        try:
+            result=self.results.get_nowait()
+        except Empty:
+            if not self.expired and monotonic()-self.started_at>=5:
+                self.expired=True
+                for value in (*self.values.values(),*self.sensor_values.values()):
+                    value.set('Unavailable')
+                self.history.delete(*self.history.get_children())
+                self.history_state.set('History unavailable')
+                self.message.set('Observation timed out; awaiting worker completion.')
+            self.timer=self.window.after(100,self._poll)
+            return
+        if self.expired or monotonic()-self.started_at>=5:
+            result=None
+        for key,value in self.values.items():
+            value.set(result.get(key,'Unavailable') if result else 'Unavailable')
+        for key,value in self.sensor_values.items():
+            state=result['sensor_states'].get(key,'not_reported') if result else 'unavailable'
+            value.set(state.replace('_',' ').title())
+        self.history.delete(*self.history.get_children())
+        self.history_state.set(result['history_state'] if result else 'History unavailable')
+        if result:
+            for entry in result['history_rows']:
+                self.history.insert('','end',values=entry)
+        self.message.set('Observation complete; read-only.' if result else 'Observation unavailable.')
+        self.busy=False
+        self.button.configure(state='normal')
+        if self.auto:
+            self.timer=self.window.after(5000,self.refresh)
+
+    def close(self):
+        self.closed=True
+        if self.timer is not None:
+            self.window.after_cancel(self.timer)
+            self.timer=None
+        self.window.destroy()
+
+
+def main():
+    if sys.platform!='win32':
+        return 2
+    try:
+        import tkinter as tk
+        root=Path(os.environ['ProgramData']).resolve(strict=True)/'BastionEndpoint'/'data'/'status'
+        window=tk.Tk()
+        Dashboard(window,root)
+        window.mainloop()
+        return 0
+    except Exception:
+        print('Bastion endpoint dashboard unavailable.',file=sys.stderr)
+        return 2
+
+
+if __name__=='__main__':
+    raise SystemExit(main())

@@ -2,6 +2,7 @@
 from contextlib import closing
 from pathlib import Path
 from time import time
+from threading import Lock
 import json
 import math
 import os
@@ -19,6 +20,9 @@ class DurableContainment:
         if not all(_identifier(v) for v in self._actors | self._assets):
             raise ValueError('invalid protected identity')
         self._path = Path(path).absolute()
+        # Serialize transactions submitted to this instance. SQLite still
+        # arbitrates independent instances and processes; no cached decisions.
+        self._transaction_lock = Lock()
         self._clock, self._capacity, self._max_ttl = clock, capacity, max_ttl
         self._config = json.dumps([instance, capacity, max_ttl, sorted(self._actors), sorted(self._assets)], separators=(',', ':'))
         if initialize:
@@ -43,6 +47,15 @@ class DurableContainment:
         return row[1], row[2]
 
     def _execute(self, scope, operation, value=0):
+        # Bound admission wait; never bypass storage when the queue is busy.
+        if not self._transaction_lock.acquire(timeout=2):
+            return Result('unavailable')
+        try:
+            return self._execute_transaction(scope, operation, value)
+        finally:
+            self._transaction_lock.release()
+
+    def _execute_transaction(self, scope, operation, value=0):
         try:
             with closing(self._connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
