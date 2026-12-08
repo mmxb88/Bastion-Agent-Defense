@@ -1,0 +1,33 @@
+name: V87 startup configuration read-only qualification
+on:
+  push:
+    branches: [candidate-v87-endpoint-dashboard]
+    paths:
+      - '.github/workflows/qualification-v87-persistence.yml'
+permissions:
+  contents: read
+jobs:
+  persistence:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_persistence_review.py) -ne '70b361ad00093b0d8e564de117eeeb302c6c7b29') { throw 'blob mismatch bastion/windows_persistence_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_persistence_review.py) -ne 'faf21fcacc290a50c5baff0d113f2d9e98bfad7b') { throw 'blob mismatch tests/test_windows_persistence_review.py' }
+      - name: Native registry snapshots and synthetic change classification
+        working-directory: source
+        run: |
+          $env:PYTHONPATH = "$PWD;$PWD\tests"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_windows_persistence_review'); assert not loader.errors and s.countTestCases()==8; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==8 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
