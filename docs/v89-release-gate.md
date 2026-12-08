@@ -28,6 +28,10 @@ Artifact [16220668332](https://github.com/mmxb88/Bastion-Agent-Defense/actions/r
 
 Windows x64 CPython 3.12 evaluation archive; unsigned alpha for authorized isolated evaluation only. No rebuild may substitute for the qualified bytes without fresh qualification.
 
+## Clean source verification
+
+[Complete Git tree gate](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48173059645) passed for commit `1c14b54dbad5c25d139721cd810ead14b97f69ba`: 538 entries, 536 identical qualified blob/mode entries and two reviewed documentation entries. The regression and native qualification commits differ only by two test harness files and one qualification workflow. No runtime or package source differs. Subsequent documentation-only updates do not alter those inputs.
+
 ## Final publication gates
 
-Complete Windows regression, compare the clean release tree with the exact qualified sources and test-only harness changes, verify main still descends from V0.88, publish exact retained archive and checksum, and verify public download SHA-256. Keep the V0.88 release and all candidate evidence intact.
+Complete Windows regression, preserve the verified clean release tree (except reviewed documentation), verify main still descends from V0.88, publish exact retained archive and checksum, and verify public download SHA-256. Keep the V0.88 release and all candidate evidence intact.
