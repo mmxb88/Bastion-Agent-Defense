@@ -1,0 +1,139 @@
+"""Portable service lifecycle fixtures; not native SCM qualification."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from bastion.audit import Audit
+from bastion.checkpoint_store import CheckpointStore
+from bastion.endpoint_journal import EndpointJournal
+from bastion.endpoint_review import EndpointReport,EndpointReview
+from bastion.endpoint_service import EndpointService
+from bastion.process_monitor import ProcessMonitor
+from bastion.telemetry import Collector,Envelope,sign
+from bastion.correlation import Event
+from bastion.windows_process_identity import ProcessIdentity
+from bastion.windows_process_sensor import ProcessSample
+
+KEY=b'a'*32
+
+
+def review_fixture(**kw):
+    identity=ProcessIdentity(42,100)
+    monitor=ProcessMonitor(interval=.01,
+        source=lambda:(ProcessSample(42,1,'fixture.exe'),))
+    return EndpointReview('lab',{'sensor':Collector(KEY,frozenset({'lab'}),
+        frozenset({'decoy_access'}))},audience='lab',monitor=monitor,
+        identity=identity,identity_source=lambda pid:identity,
+        tcp_source=lambda **kw:(),wall_clock=lambda:100,**kw)
+
+
+class EndpointServiceContractTests(unittest.TestCase):
+    def setUp(self):
+        self.review=review_fixture()
+        self.now=100.
+        self.reports=[]
+        self.start=self.patch('start')
+        self.close=self.patch('close',return_value=True)
+        self.poll=self.patch('poll',return_value=EndpointReport('healthy','routine',
+                                                               evidence='verified'))
+        self.service=EndpointService(self.review,self.deliver,startup_timeout=.1,
+                                     clock=lambda:self.now,wait=self.advance)
+
+    def patch(self,name,**kw):
+        p=patch.object(self.review,name,**kw)
+        self.addCleanup(p.stop)
+        return p.start()
+
+    def advance(self,delta):
+        self.now+=delta
+
+    def deliver(self,report):
+        self.reports.append(report)
+        return True
+
+    def test_periodic_alert_does_not_stop_service(self):
+        self.assertTrue(self.service.admit())
+        self.poll.return_value=EndpointReport('limited','urgent_review',
+            triage='urgent_review',evidence='retained',evidence_sequence=1)
+        self.assertTrue(self.service.inspect())
+        self.assertEqual(self.reports[-1].priority,'urgent_review')
+        self.assertTrue(self.service.shutdown())
+        self.close.assert_called_once_with(2)
+        self.assertEqual(self.service.state,'stopped')
+        with self.assertRaises(RuntimeError):
+            self.service.admit()
+
+    def test_degraded_report_delivered_before_failed_shutdown(self):
+        self.service.admit()
+        self.poll.return_value=EndpointReport('degraded','urgent_review',
+                                             evidence='unavailable')
+        with self.assertRaises(RuntimeError):
+            self.service.inspect()
+        self.assertEqual(self.reports[-1].priority,'urgent_review')
+        self.assertEqual(self.service.state,'fault')
+        with self.assertRaises(RuntimeError):
+            self.service.shutdown()
+        self.close.assert_called_once_with(2)
+
+    def test_disabled_evidence_refuses_start(self):
+        self.poll.return_value=EndpointReport('healthy','routine')
+        with self.assertRaises(RuntimeError):
+            self.service.admit()
+        self.close.assert_called_once_with(2)
+        self.assertEqual(self.service.state,'fault')
+
+    def test_startup_deadline(self):
+        self.poll.return_value=EndpointReport('starting',evidence='verified')
+        with self.assertRaises(RuntimeError):
+            self.service.admit()
+        self.close.assert_called_once_with(2)
+
+    def test_sink_refusal_latches(self):
+        self.service.admit()
+        self.service._report=lambda report:False
+        with self.assertRaises(RuntimeError):
+            self.service.inspect()
+        with self.assertRaises(RuntimeError):
+            self.service.shutdown()
+        self.close.assert_called_once_with(2)
+
+    def test_clock_rollback_latches(self):
+        self.service.admit()
+        self.now-=1
+        with self.assertRaises(RuntimeError):
+            self.service.inspect()
+        with self.assertRaises(RuntimeError):
+            self.service.shutdown()
+
+    def test_cleanup_failure_not_clean_stop(self):
+        self.service.admit()
+        self.close.return_value=False
+        with self.assertRaises(RuntimeError):
+            self.service.shutdown()
+        self.assertEqual(self.service.state,'fault')
+
+
+class EndpointServiceIntegrationTests(unittest.TestCase):
+    def test_real_monitor_and_persistent_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            audit=Audit(root/'audit.db',KEY,stream='endpoint')
+            anchor=CheckpointStore(root/'anchor.db',b'b'*32,instance='lab',
+                                   stream='endpoint',initialize=True)
+            journal=EndpointJournal(audit,anchor.read,anchor.advance,asset='lab')
+            review=review_fixture(journal=journal)
+            reports=[]
+            def deliver(report):
+                reports.append(report)
+                return True
+            service=EndpointService(review,deliver)
+            try:
+                self.assertTrue(service.admit())
+                event=Envelope('sensor','lab','one',100,Event('lab','fixture','decoy_access'))
+                self.assertEqual(review.ingest(event,sign(event,KEY)).tier,'urgent_review')
+                self.assertTrue(service.inspect())
+                self.assertEqual(reports[-1].evidence,'retained')
+                self.assertEqual(journal.latest().priority,'urgent_review')
+                self.assertTrue(service.shutdown())
+            finally:
+                review.close(2)
