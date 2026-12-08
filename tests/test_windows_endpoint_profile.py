@@ -59,6 +59,13 @@ class WindowsEndpointProfileTests(unittest.TestCase):
         self.assertIs(review._host_tcp_source,profile.sample_host_tcp)
         from bastion.windows_host_tcp_review import HostTcpReview
         review._host_tcp_source=lambda:HostTcpReview('observed')
+        from bastion.persistence_review import PersistenceSensors
+        from bastion.windows_persistence_review import PersistenceMonitor
+        from bastion.windows_service_review import ServiceMonitor
+        from bastion.windows_task_review import TaskMonitor
+        self.assertIs(type(review._persistence),PersistenceSensors)
+        review._persistence=PersistenceSensors(startup=PersistenceMonitor(source=lambda:{}),
+            services=ServiceMonitor(source=lambda:{}),tasks=TaskMonitor(source=lambda:{}))
         self.assertIs(review._journal,self.journal)
         review._process._monitor._source=lambda:(ProcessSample(42,1,'fixture.exe'),)
         review._identity_source=lambda pid:identity
