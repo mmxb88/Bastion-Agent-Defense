@@ -25,6 +25,10 @@ def _regular(path,directory=False):
     return st
 
 
+def _walk_error(error):
+    raise error
+
+
 def inventory(root):
     root=Path(root)
     if not root.is_absolute() or root.resolve(strict=True)!=root:
@@ -33,7 +37,7 @@ def inventory(root):
     entries=[]
     seen=set()
     total=0
-    for base,dirs,files in os.walk(root,followlinks=False):
+    for base,dirs,files in os.walk(root,followlinks=False,onerror=_walk_error):
         for name in dirs:
             _regular(Path(base)/name,True)
         for name in files:
@@ -52,15 +56,20 @@ def inventory(root):
             digest=hashlib.sha256()
             count=0
             with path.open('rb') as f:
+                def signature(value):
+                    return (value.st_dev,value.st_ino,value.st_size,
+                            value.st_mtime_ns,value.st_ctime_ns)
+                opened=os.fstat(f.fileno())
+                if not stat.S_ISREG(opened.st_mode) or opened.st_nlink!=1 or signature(opened)!=signature(st):
+                    raise ValueError('distribution identity changed before read')
                 while chunk:=f.read(65536):
                     count+=len(chunk)
                     if count>st.st_size:
                         raise ValueError('distribution file changed during read')
                     digest.update(chunk)
+                if signature(os.fstat(f.fileno()))!=signature(st):
+                    raise ValueError('distribution file changed during read')
             after=_regular(path)
-            def signature(value):
-                return (value.st_dev,value.st_ino,value.st_size,
-                        value.st_mtime_ns,value.st_ctime_ns)
             if count!=st.st_size or signature(after)!=signature(st):
                 raise ValueError('distribution file changed during read')
             entries.append(dict(path=relative,size=count,sha256=digest.hexdigest()))
