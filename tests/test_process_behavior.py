@@ -16,7 +16,7 @@ class BehaviorTests(unittest.TestCase):
         self.assertEqual(self.engine.consume(MonitorReport('healthy',(),1)).status,'routine')
 
     def feed(self, count, **kw):
-        return self.engine.consume(MonitorReport('healthy',(Changes('observed',**kw),),count))
+        return self.engine.consume(MonitorReport('healthy',(Changes('observed',observed_at=self.now,**kw),),count))
 
     def test_burst_and_parent_signal(self):
         a = self.feed(2,appeared=(self.a,self.b))
@@ -43,7 +43,7 @@ class BehaviorTests(unittest.TestCase):
         self.assertEqual(self.feed(2,appeared=(self.a,)).status,'visibility_uncertain')
 
     def test_duplicate_report_refused(self):
-        report = MonitorReport('healthy',(Changes('observed',appeared=(self.a,)),),2)
+        report = MonitorReport('healthy',(Changes('observed',appeared=(self.a,),observed_at=self.now),),2)
         self.assertEqual(self.engine.consume(report).status,'routine')
         self.assertEqual(self.engine.consume(report).status,'invalid_report')
 
@@ -63,3 +63,28 @@ class BehaviorTests(unittest.TestCase):
     def test_stopped_report_not_active(self):
         a = self.engine.consume(MonitorReport('stopped',(),1))
         self.assertEqual(a.status,'stopped')
+
+    def test_delayed_collection_is_not_refreshed(self):
+        self.now = 20
+        batch = Changes('observed', appeared=(self.a,self.b), observed_at=14)
+        a = self.engine.consume(MonitorReport('healthy',(batch,),2))
+        self.assertEqual((a.status,a.appearances),('routine',0))
+
+    def test_recent_collection_keeps_original_expiry(self):
+        self.now = 14
+        batch = Changes('observed', appeared=(self.a,self.b), observed_at=10)
+        self.assertEqual(self.engine.consume(MonitorReport('healthy',(batch,),2)).status,'review')
+        self.now = 15
+        self.assertEqual(self.engine.consume(MonitorReport('healthy',(),3)).status,'routine')
+
+    def test_missing_future_and_reordered_timestamp(self):
+        for stamp in (None, True, float('nan'), 11):
+            with self.subTest(stamp=stamp):
+                engine = ProcessBehavior(clock=lambda:10)
+                batch = Changes('observed',appeared=(self.a,),observed_at=stamp)
+                self.assertEqual(engine.consume(MonitorReport('healthy',(batch,),2)).status,
+                                 'invalid_observation_time')
+        self.feed(2,appeared=(self.a,))
+        batch = Changes('observed',appeared=(self.b,),observed_at=9)
+        self.assertEqual(self.engine.consume(MonitorReport('healthy',(batch,),3)).status,
+                         'invalid_observation_time')
