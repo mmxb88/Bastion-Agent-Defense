@@ -46,12 +46,15 @@ class FileIntegrityMonitor:
                         or (self._last is not None and start<self._last)):
                     raise ValueError('invalid clock')
                 actual=inventory(self._root)
+                # A completed, consistent inventory mismatch is positive
+                # evidence. Timing uncertainty cannot downgrade it.
+                if actual!=self._manifest:
+                    self._fault='changed'
+                    return FileIntegrityReview('changed')
                 end=self._clock()
                 if (type(end) not in (float,int) or not isfinite(end)
                         or not 0<=end-start<=self._duration):
                     self._fault='timing_uncertain'
-                elif actual!=self._manifest:
-                    self._fault='changed'
                 self._last=end
             except Exception:
                 self._fault='unavailable'
