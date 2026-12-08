@@ -44,7 +44,7 @@ def checked_tree(root):
             _shape(Path(directory)/name,False)
 
 
-def install(stage,manifest,pinned_sha256,*,auto_start=False):
+def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
     if sys.platform!='win32' or not ctypes.WinDLL('shell32').IsUserAnAdmin():
         raise RuntimeError('administrator Windows installer required')
     system=Path(os.environ['SystemRoot'])/'System32'
@@ -102,7 +102,7 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False):
     if len(ids)!=1:
         raise RuntimeError('service SID unavailable')
     sid=ids.pop()
-    plan=InstallPlan(str(root),str(interpreter),sid)
+    plan=InstallPlan(str(root),str(interpreter),sid,reader=reader)
     original=descriptor()
     if sid in original:
         raise ValueError('existing Security ACE requires review')
@@ -144,6 +144,11 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False):
         command(acl,str(root),'/grant:r','*'+sid+':RX')
         command(acl,str(code),'/grant:r','*'+sid+':(OI)(CI)RX','/T')
         command(acl,str(data),'/grant:r','*'+sid+':(OI)(CI)M')
+        if reader is not None:
+            # Non-inherited traverse/read on parents only. The service creates
+            # its private state/key roots and explicit status-only reader ACL.
+            command(acl,str(root),'/grant:r','*'+reader+':RX')
+            command(acl,str(data),'/grant:r','*'+reader+':RX')
         if descriptor()!=original:
             raise RuntimeError('Security descriptor drift')
         command(eventlog,'sl','Security','/ca:'+updated)
@@ -242,6 +247,7 @@ def main(argv=None):
     parser.add_argument('--staged-packages',type=Path)
     parser.add_argument('--manifest',type=Path)
     parser.add_argument('--manifest-sha256')
+    parser.add_argument('--status-reader-sid')
     parser.add_argument('--auto-start',action='store_true')
     parser.add_argument('--confirm-trusted-staging',action='store_true')
     args=parser.parse_args(argv)
@@ -252,10 +258,11 @@ def main(argv=None):
                 parser.error('install requires explicit trusted staging confirmation')
             with args.manifest.open('rb') as f:
                 manifest=f.read(_MAX_MANIFEST+1)
-            install(args.staged_packages,manifest,args.manifest_sha256,auto_start=args.auto_start)
+            install(args.staged_packages,manifest,args.manifest_sha256,auto_start=args.auto_start,
+                    reader=args.status_reader_sid)
             print('Bastion endpoint SCM installation admitted.')
         else:
-            if args.staged_packages or args.manifest or args.manifest_sha256 or args.auto_start or args.confirm_trusted_staging:
+            if args.staged_packages or args.manifest or args.manifest_sha256 or args.auto_start or args.confirm_trusted_staging or args.status_reader_sid:
                 parser.error('unregister does not accept installation options')
             unregister()
             print('Bastion endpoint service removed; installation files retained.')
