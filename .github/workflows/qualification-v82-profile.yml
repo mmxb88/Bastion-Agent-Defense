@@ -1,0 +1,51 @@
+name: One-off V82 DPAPI remote host profile
+on:
+  push:
+    branches: [candidate-v82-remote-witness]
+    paths:
+      - '.github/workflows/qualification-v82-profile.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate and check source blobs
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne 'a1f210814bfef3c4d6a6f6066f62334a54f29f73') { throw 'SCM blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/service_core.py) -ne '3244ceceb4679ea78b5118a0f2aaa2fffd6c3d84') { throw 'core blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_secret.py) -ne '7c52e30b977914c87531f28a2653936b87ab9399') { throw 'DPAPI blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_host.py) -ne '682f150adef3cb9c341998df4b77d0adc1ec0c0a') { throw 'host blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_service_secret.py) -ne '55d1619d7ff03a8e1690e201b5dcc57e9893cec2') { throw 'DPAPI test blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_service_core.py) -ne '5a05934d48a9a3f5830f3723f202c3cc1d33e4fe') { throw 'integration test blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/local_admin.py) -ne 'bd8e57034e12e70c61c55d6f4a37290f1e82661d') { throw 'remote admin blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/remote_checkpoint.py) -ne '1ef2b29d9eb4c091e306e23bc9373be3298ccd00') { throw 'remote coordinator blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_service_remote.py) -ne 'c78f9215a33fb989b3908778b4ef0ca66007c8b9') { throw 'remote native test blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_remote_profile.py) -ne 'eda768ebf68c15c09035ffa1288255ed02b8e446') { throw 'profile mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_remote_host.py) -ne '367c81fb20e2c6f173a680e2fa241ad6b4eed32a') { throw 'remote host mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_remote_profile.py) -ne 'd69eb262f4d8b64cfff0cf817d3615b0e24e9205') { throw 'profile test mismatch' }
+      - name: Qualify DPAPI purpose binding and actual TLS remote profile
+        working-directory: source
+        run: |
+          python -m venv "$env:RUNNER_TEMP\bastion-v82-profile"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $py = "$env:RUNNER_TEMP\bastion-v82-profile\Scripts\python.exe"
+          & $py -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $py -c "import sys,os,platform; assert sys.platform=='win32' and os.name=='nt'; print('V82_NATIVE_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          Set-Location $env:RUNNER_TEMP
+          & $py -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_remote_profile']); assert s.countTestCases()==4; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==4 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
