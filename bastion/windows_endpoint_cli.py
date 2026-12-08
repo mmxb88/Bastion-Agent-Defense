@@ -11,7 +11,7 @@ from .containment import _identifier
 from .windows_endpoint_profile import _require_service_identity
 from . import windows_endpoint_state as state
 from . import windows_endpoint_status as status
-from .windows_endpoint_host import run_persistent_scm
+from .windows_endpoint_host import persistent_service
 from .windows_scm import run_scm
 
 
@@ -38,17 +38,29 @@ def run(mode,name,sid,asset,storage,secrets,reports):
     if (mode not in ('provision','run') or type(name) is not str
             or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',name) or not _identifier(asset)):
         raise ValueError('invalid service configuration')
-    _require_service_identity(sid)
-    storage,secrets,reports=_locations((storage,secrets,reports),new=mode=='provision')
     if mode=='provision':
         def admit():
-            state.provision(storage,secrets,sid,name,asset)
-            status.provision(reports)
+            _require_service_identity(sid)
+            roots=_locations((storage,secrets,reports),new=True)
+            state.provision(roots[0],roots[1],sid,name,asset)
+            status.provision(roots[2])
             return True
         return run_scm(name,admit,lambda:True)
-    # Status is not authoritative evidence. Opening it does not create files.
-    sink=status.StatusSink(reports)
-    return run_persistent_scm(name,storage,secrets,sid,asset,sink)
+    active=[]
+    def admit():
+        _require_service_identity(sid)
+        roots=_locations((storage,secrets,reports),new=False)
+        sink=status.StatusSink(roots[2])
+        service=persistent_service(name,roots[0],roots[1],sid,asset,sink)
+        if service.admit() is not True:
+            raise RuntimeError('endpoint admission refused')
+        active.append(service)
+        return True
+    def inspect():
+        return active[0].inspect()
+    def shutdown():
+        return active.pop().shutdown()
+    return run_scm(name,admit,shutdown,idle=inspect,interval=5)
 
 
 def main(argv=None):
