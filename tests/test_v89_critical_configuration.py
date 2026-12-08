@@ -33,6 +33,24 @@ class CriticalConfigurationTests(unittest.TestCase):
         self.assertEqual(monitor.poll(),ProtectedFileReview('review',matched=1,changed=1,critical_drift=1))
         self.a.unlink()
         self.assertEqual(monitor.poll(),ProtectedFileReview('review',matched=1,missing=1,critical_drift=1))
+    def test_missing_parent_is_critical_drift(self):
+        folder=self.root/'nested'
+        folder.mkdir()
+        path=folder/'config.json'
+        path.write_bytes(b'approved')
+        monitor=ProtectedFileMonitor(self.root,{'nested/config.json':self.pins['config.json']},
+                                     critical_files=['nested/config.json'])
+        self.assertEqual(monitor.poll().matched,1)
+        path.unlink()
+        folder.rmdir()
+        self.assertEqual(monitor.poll(),ProtectedFileReview('review',missing=1,critical_drift=1))
+
+    def test_non_directory_parent_is_not_confirmed_missing(self):
+        (self.root/'nested').write_bytes(b'fixture')
+        monitor=ProtectedFileMonitor(self.root,{'nested/config.json':self.pins['config.json']},
+                                     critical_files=['nested/config.json'])
+        self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',unavailable=1))
+
     def test_invalid_critical_selection(self):
         for value in ([],['other'],['CONFIG.JSON'],['config.json','config.json'],None,'config.json',[{}]):
             with self.subTest(value=value),self.assertRaises(ValueError):
