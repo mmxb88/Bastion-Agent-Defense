@@ -134,7 +134,7 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
     # The manifest itself is outside the monitored tree, under the protected root.
     code_manifest=inventory(code)
     code_pin=hashlib.sha256(code_manifest).hexdigest()
-    plan=InstallPlan(str(root),str(interpreter),sid,reader=reader,code_pin=code_pin)
+    plan=InstallPlan(str(root),str(interpreter),sid,reader=reader,code_pin=code_pin,auto_start=auto_start)
     baseline=root/'code.manifest.json'
     with baseline.open('xb') as f:
         f.write(code_manifest)
@@ -184,8 +184,6 @@ def install(stage,manifest,pinned_sha256,*,auto_start=False,reader=None):
         command(sc,*plan.activate())
         command(sc,'start',SERVICE)
         wait_for(4)
-        if auto_start:
-            command(sc,*plan.automatic())
         return True
     except BaseException:
         if registered:
