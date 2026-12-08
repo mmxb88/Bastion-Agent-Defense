@@ -1,0 +1,121 @@
+name: V86 integrated cross-platform regression
+on:
+  push:
+    branches: [candidate-v86-integrated]
+    paths:
+      - '.github/workflows/qualification-v86-full.yml'
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Retrieve exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C source rev-parse HEAD:bastion/audit.py)" = '79e8019e3f9b70fb3fe2f864627b332c37069646'
+          test "$(git -C source rev-parse HEAD:bastion/distribution_manifest.py)" = 'c12d73ff54f129d7dd428677a49523bb0c4ba1dc'
+          test "$(git -C source rev-parse HEAD:bastion/endpoint_service.py)" = '60c3fbeba28410af41211c51732261937425f442'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py)" = 'a29c13bf129d9932d75293a1c4a7f0f340eff8bf'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_host.py)" = '93ae55d06f1e2d29d20ab551909df708a78448b3'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_keys.py)" = '7242f7deacdea54de2f32a9268ea3566e990ec67'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py)" = 'ae5159514d26ee910943203df786d415c96dbb3f'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_state.py)" = '6e5d2663c35e5228502cf9000efed188aef71ad9'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_status.py)" = '78d62ba6d251c260ffe3d97d0df09b4e64de7137'
+          test "$(git -C source rev-parse HEAD:bastion/windows_install_plan.py)" = 'ece80d63bf74ef91eb1f43d24aa2b00797719524'
+          test "$(git -C source rev-parse HEAD:deploy/windows/build_preview.py)" = 'abf3c7b82d24387fd5303a40c767a4aca162d137'
+          test "$(git -C source rev-parse HEAD:deploy/windows/endpoint_bootstrap.py)" = '1f4c871ba653fe4f4bdf83ea28644ccb631b6dbe'
+          test "$(git -C source rev-parse HEAD:deploy/windows/install_endpoint.py)" = '1b5384ddba9e029e0ccf332f66eec0f457613d77'
+          test "$(git -C source rev-parse HEAD:tests/scm_endpoint_host.py)" = 'be807bae797a2fe23113f9bef325f85e5d61677e'
+          test "$(git -C source rev-parse HEAD:tests/scm_endpoint_persistent_host.py)" = 'bb87f07ff016884feb7cd1694ace2479947a1321'
+          test "$(git -C source rev-parse HEAD:tests/scm_endpoint_security_host.py)" = '4ceeb1b025c8f5d68e3b0c94149c6dc5284d7a01'
+          test "$(git -C source rev-parse HEAD:tests/test_distribution_manifest.py)" = '40d54c56a25f17b239e070c7e3d54ca44d6ebefe'
+          test "$(git -C source rev-parse HEAD:tests/test_endpoint_service.py)" = 'c44f3ba9ce5d8a8db14eb5feea2b735366c2b717'
+          test "$(git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py)" = 'c1187463aa5c821ac0d6b01b2db022bcf6c307a6'
+          test "$(git -C source rev-parse HEAD:tests/test_native_scm_endpoint.py)" = 'd90e927d5fa130a585672d199be2c2ea4ffe5a52'
+          test "$(git -C source rev-parse HEAD:tests/test_native_scm_endpoint_persistent.py)" = 'aa0bcfd6737769c4fab536f635910d55c6a84012'
+          test "$(git -C source rev-parse HEAD:tests/test_native_scm_endpoint_security.py)" = 'b17a3c39d1fc384ebbee1729b679e4c5a3843304'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_cli.py)" = '3b858809278d85a6dc86f1fc5b90543f62006a66'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_host.py)" = 'c607bd77d850bcea83468ef1a3a9aa5b258c56c0'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_keys.py)" = 'e662c200c1569d0ddd88a0845796b47aa976dc31'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_profile.py)" = '77433b102d26e105eb7d4dcd75df1f5af48d5a65'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_state.py)" = 'a185efeeb7b5077703642ad123a5a3c83c1ec7c7'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_install_plan.py)" = 'e277e292bffe7a5e8196a6a47e0e3a88c1d130d3'
+          echo 'V86_CHANGED_SOURCE_AND_TEST_BLOBS=28'
+      - name: Prepare native Tk and virtual display
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk xvfb xauth
+          xvfb-run -a /usr/bin/python3 -c "import tkinter as tk; root=tk.Tk(); root.update(); root.destroy(); print('TK_DISPLAY=OK')"
+      - name: Full discovery Linux
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/bastion-regression"
+          source "$RUNNER_TEMP/bastion-regression/bin/activate"
+          python -m pip install --disable-pip-version-check .
+          python -c "import sys,platform; assert sys.platform=='linux'; print('V86_FULL_PLATFORM',sys.version,platform.platform())"
+          xvfb-run -a python -W error -m unittest discover -s tests -v
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/audit.py) -ne '79e8019e3f9b70fb3fe2f864627b332c37069646') { throw 'blob mismatch bastion/audit.py' }
+          if ((git -C source rev-parse HEAD:bastion/distribution_manifest.py) -ne 'c12d73ff54f129d7dd428677a49523bb0c4ba1dc') { throw 'blob mismatch bastion/distribution_manifest.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_service.py) -ne '60c3fbeba28410af41211c51732261937425f442') { throw 'blob mismatch bastion/endpoint_service.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne 'a29c13bf129d9932d75293a1c4a7f0f340eff8bf') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '93ae55d06f1e2d29d20ab551909df708a78448b3') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_keys.py) -ne '7242f7deacdea54de2f32a9268ea3566e990ec67') { throw 'blob mismatch bastion/windows_endpoint_keys.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py) -ne 'ae5159514d26ee910943203df786d415c96dbb3f') { throw 'blob mismatch bastion/windows_endpoint_profile.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_state.py) -ne '6e5d2663c35e5228502cf9000efed188aef71ad9') { throw 'blob mismatch bastion/windows_endpoint_state.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '78d62ba6d251c260ffe3d97d0df09b4e64de7137') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_install_plan.py) -ne 'ece80d63bf74ef91eb1f43d24aa2b00797719524') { throw 'blob mismatch bastion/windows_install_plan.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/build_preview.py) -ne 'abf3c7b82d24387fd5303a40c767a4aca162d137') { throw 'blob mismatch deploy/windows/build_preview.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/endpoint_bootstrap.py) -ne '1f4c871ba653fe4f4bdf83ea28644ccb631b6dbe') { throw 'blob mismatch deploy/windows/endpoint_bootstrap.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne '1b5384ddba9e029e0ccf332f66eec0f457613d77') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_endpoint_host.py) -ne 'be807bae797a2fe23113f9bef325f85e5d61677e') { throw 'blob mismatch tests/scm_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_endpoint_persistent_host.py) -ne 'bb87f07ff016884feb7cd1694ace2479947a1321') { throw 'blob mismatch tests/scm_endpoint_persistent_host.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_endpoint_security_host.py) -ne '4ceeb1b025c8f5d68e3b0c94149c6dc5284d7a01') { throw 'blob mismatch tests/scm_endpoint_security_host.py' }
+          if ((git -C source rev-parse HEAD:tests/test_distribution_manifest.py) -ne '40d54c56a25f17b239e070c7e3d54ca44d6ebefe') { throw 'blob mismatch tests/test_distribution_manifest.py' }
+          if ((git -C source rev-parse HEAD:tests/test_endpoint_service.py) -ne 'c44f3ba9ce5d8a8db14eb5feea2b735366c2b717') { throw 'blob mismatch tests/test_endpoint_service.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py) -ne 'c1187463aa5c821ac0d6b01b2db022bcf6c307a6') { throw 'blob mismatch tests/test_native_endpoint_installer.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_endpoint.py) -ne 'd90e927d5fa130a585672d199be2c2ea4ffe5a52') { throw 'blob mismatch tests/test_native_scm_endpoint.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_endpoint_persistent.py) -ne 'aa0bcfd6737769c4fab536f635910d55c6a84012') { throw 'blob mismatch tests/test_native_scm_endpoint_persistent.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_endpoint_security.py) -ne 'b17a3c39d1fc384ebbee1729b679e4c5a3843304') { throw 'blob mismatch tests/test_native_scm_endpoint_security.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_cli.py) -ne '3b858809278d85a6dc86f1fc5b90543f62006a66') { throw 'blob mismatch tests/test_windows_endpoint_cli.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_host.py) -ne 'c607bd77d850bcea83468ef1a3a9aa5b258c56c0') { throw 'blob mismatch tests/test_windows_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_keys.py) -ne 'e662c200c1569d0ddd88a0845796b47aa976dc31') { throw 'blob mismatch tests/test_windows_endpoint_keys.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_profile.py) -ne '77433b102d26e105eb7d4dcd75df1f5af48d5a65') { throw 'blob mismatch tests/test_windows_endpoint_profile.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_state.py) -ne 'a185efeeb7b5077703642ad123a5a3c83c1ec7c7') { throw 'blob mismatch tests/test_windows_endpoint_state.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_install_plan.py) -ne 'e277e292bffe7a5e8196a6a47e0e3a88c1d130d3') { throw 'blob mismatch tests/test_windows_install_plan.py' }
+          Write-Output 'V86_CHANGED_SOURCE_AND_TEST_BLOBS=28'
+      - name: Full discovery Windows
+        working-directory: source
+        run: |
+          python -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import sys,platform; assert sys.platform=='win32'; print('V86_FULL_PLATFORM',sys.version,platform.platform())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -W error -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
