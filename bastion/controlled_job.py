@@ -61,6 +61,7 @@ class _ControlledJob:
         if self._fault or self._closed:
             return Result('unavailable')
         try:
+            self._job.verify(self._restricted)
             decision=self._gate.check()
             if decision.status not in ('eligible','clear'):
                 raise RuntimeError('approval uncertain')
@@ -68,6 +69,7 @@ class _ControlledJob:
             if desired!=self._restricted:
                 # Only the private job handle is used; no arbitrary PID action.
                 self._job.restrict(desired)
+                self._job.verify(desired)
                 self._restricted=desired
             return Result('restricted' if desired else 'clear',
                           decision.revision,decision.expires)
