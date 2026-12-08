@@ -79,6 +79,22 @@ class Audit:
                 return None
             return db.execute('SELECT payload FROM audit WHERE seq=?', (checkpoint[0],)).fetchone()[0]
 
+    def recent_payloads(self, checkpoint, *, limit=20):
+        """Return a bounded ascending suffix of an exactly anchored chain.
+
+        Verify the complete chain and read the suffix in the same transaction.
+        This is a trusted internal API, not an operator-facing export.
+        """
+        if type(limit) is not int or not 1 <= limit <= 20:
+            raise ValueError('invalid history limit')
+        with closing(self._connect()) as db:
+            db.execute('BEGIN')
+            if self._scan(db, checkpoint) != checkpoint:
+                raise AuditError('unanchored audit tail')
+            return tuple(db.execute(
+                'SELECT seq,payload FROM audit WHERE seq>? ORDER BY seq LIMIT ?',
+                (max(0,checkpoint[0]-limit),limit)))
+
     def append(self, *, operation, asset, actor, outcome, checkpoint):
         fields = (operation, asset, actor, outcome)
         if not all(_identifier(v) for v in fields):
