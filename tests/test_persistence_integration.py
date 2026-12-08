@@ -101,3 +101,27 @@ class PersistenceIntegrationTests(unittest.TestCase):
         report=self.session.poll()
         self.assertIn('persistence_network_cooccurrence',report.signals)
         self.assertEqual(report.priority,'review')
+
+    def test_reference_drift_retained_on_first_post_restart_observation(self):
+        from bastion.persistence_baseline import PersistenceBaseline
+        from bastion.anchored_persistence import open_anchors,pin_once,AnchoredPersistenceBaseline
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root=Path(tmp.name)
+        baseline=PersistenceBaseline(b'a'*32,'lab')
+        anchors=open_anchors(root/'p.db',root/'w.db',b'b'*32,b'c'*32,
+                            installation='lab',initialize=True)
+        raw=pin_once(baseline,anchors,{'startup':{},'services':{},'tasks':{}})
+        self.services['fixture']=b'x'*32
+        self.session._persistence=PersistenceSensors(
+            startup=PersistenceMonitor(source=lambda:self.startup),
+            services=ServiceMonitor(source=lambda:self.services),
+            tasks=TaskMonitor(source=lambda:self.tasks),
+            reference=AnchoredPersistenceBaseline(baseline,anchors,raw))
+        report=self.session.poll()
+        self.assertEqual(report.persistence.services.status,'baseline')
+        self.assertEqual(report.persistence.reference_changed,('services',))
+        self.assertIn('services_reference_changed',report.signals)
+        self.assertEqual((report.priority,report.evidence),('review','retained'))
+        self.assertEqual(self.journal.latest().categories,32)
+        self.assertEqual(self.session.poll().evidence,'unchanged')
