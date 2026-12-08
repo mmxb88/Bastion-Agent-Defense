@@ -1,0 +1,8 @@
+V84 periodic Windows process monitoring
+Commit fdd93ab089d0f55283af88f68e8770a20d2c4237
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47982511846
+Job 147194954636
+Windows Server 2025 AMD64, CPython 3.12.10.
+8 exact source/fixture blobs verified; 20 passed, zero skips, 0.409s.
+NATIVE_PROCESS_BACKGROUND_LIFETIME=OK
+Native child appearance/disappearance while background monitor runs. Portable fault cases: source failure, invalid snapshot, blocked source, gap, delivery overflow, stop and no restart. No continuous OS event interception, identity join or hostile attribution established.
