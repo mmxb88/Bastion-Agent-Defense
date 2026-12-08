@@ -14,7 +14,7 @@ Bastion extends its Windows endpoint observation service to monitor explicitly s
 | Operator visibility | Nine sensor states, recent alert categories and separate service status |
 | Bounded observation | Up to 64 files per policy, 32 MiB per file and 128 MiB reserved reads per cycle |
 
-**Candidate status:** the same Windows preview archive passed both native code-integrity and policy-integrity scenarios. Linux full regression passed after a test-fixture cleanup (1,114 passed, 95 conditional skips, zero failures or errors); Windows full regression remains a release gate. V0.88 is not yet released. Use [V0.87](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.87.0-alpha.1) for the previous published preview.
+**Candidate status:** the same Windows preview archive passed both native code-integrity and policy-integrity scenarios. Linux full regression passed after a test-fixture cleanup (1,114 passed, 95 conditional skips, zero failures or errors); Windows full regression also passed (1,100 passed, 109 conditional skips, zero failures or errors). Final release tree verification remains pending. V0.88 is not yet released. Use [V0.87](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.87.0-alpha.1) for the previous published preview.
 
 [Qualification record and limitations](docs/v88-release-gate.md)
 
