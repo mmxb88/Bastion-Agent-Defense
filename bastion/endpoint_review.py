@@ -18,6 +18,7 @@ from .tcp_behavior import TcpBehavior, TcpReview
 from .windows_process_identity import ProcessIdentity, inspect_identity
 from .windows_tcp_sensor import tcp_inventory,MAX_ENDPOINTS
 from .windows_host_tcp_review import HostTcpReview
+from .file_integrity_review import FileIntegrityReview,FileIntegrityMonitor
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class EndpointReport:
     evidence: str = 'disabled'
     evidence_sequence: int = 0
     host_tcp: HostTcpReview | None = None
+    integrity: FileIntegrityReview | None = None
 
 
 class EndpointReview:
@@ -40,10 +42,11 @@ class EndpointReview:
                  family=4, window=30, peer_threshold=20, burst=20,
                  parent_burst=10, churn=20, wall_clock=time,
                  identity_source=inspect_identity, tcp_source=tcp_inventory,
-                 authentication_monitor=None, journal=None, host_tcp_source=None):
+                 authentication_monitor=None, journal=None, host_tcp_source=None, integrity_monitor=None):
         if (type(monitor) is not ProcessMonitor
                 or type(identity) is not ProcessIdentity
                 or not callable(identity_source) or not callable(tcp_source)
+                or (integrity_monitor is not None and type(integrity_monitor) is not FileIntegrityMonitor)
                 or (host_tcp_source is not None and not callable(host_tcp_source))
                 or (authentication_monitor is not None and
                     type(authentication_monitor) is not AuthenticationMonitor)):
@@ -68,6 +71,7 @@ class EndpointReview:
         self._host_tcp_source=host_tcp_source
         self._host_tcp_fault=False
         self._authentication=authentication_monitor
+        self._integrity=integrity_monitor
         self._started,self._closed=False,False
         self._close_failed=False
         self._lock=Lock()
@@ -225,6 +229,16 @@ class EndpointReview:
                                 signals.append('host_tcp_process_cooccurrence')
                             if authentication is not None and authentication.priority=='review':
                                 signals.append('host_tcp_authentication_cooccurrence')
+            integrity=None
+            if self._integrity is not None:
+                integrity=self._integrity.poll()
+                if integrity.status!='matched':
+                    visibility='degraded'
+                    signals.append('installed_file_integrity_'+integrity.status)
+                    if integrity.status=='changed':
+                        priority='urgent_review'
+                    elif priority=='routine':
+                        priority='undetermined'
             # Triage is an additional presentation tier, not a change to
             # detection priority or the evidence. Never downgrade urgent,
             # degraded, authentication, or authenticated security reviews.
@@ -243,7 +257,7 @@ class EndpointReview:
                         {'appearance_burst','parent_pid_activity'}):
                 triage='observe'
             return self._archive(EndpointReport(visibility,priority,process,network,
-                                                tuple(signals),authentication,triage,host_tcp=host_tcp))
+                                                tuple(signals),authentication,triage,host_tcp=host_tcp,integrity=integrity))
 
     def close(self,timeout=1):
         if type(timeout) not in (int,float) or not isfinite(timeout) or not 0<=timeout<=10:
