@@ -118,14 +118,44 @@ class RemoteScmTests(unittest.TestCase):
                     stream=STREAM, client_key=Ed25519PublicKey.from_public_bytes(bytes.fromhex(raw)),
                     witness_key=signer, initialize=True)
                 print('REMOTE_SCM_PROVISION=OK', flush=True)
+                # The quota counter resets every minute. Count only successfully
+                # authenticated requests in a separate test-only cumulative log.
+                from bastion.remote_witness_protocol import verify_response
+                authenticated = []
+                original_handle = store.handle
+                observation_lock = threading.Lock()
+
+                def observe(request, signature):
+                    response, tag = original_handle(request, signature)
+                    status, cp = verify_response(request, response, tag, signer.public_key())
+                    with observation_lock:
+                        authenticated.append((request.nonce, status, cp))
+                    return response, tag
+
+                def observations():
+                    with observation_lock:
+                        return tuple(authenticated)
+
+                store.handle = observe
                 with WitnessHTTPServer(store, certfile=certfile, keyfile=keyfile) as server:
                     port = server.server_port
                     thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02})
                     thread.start()
                     try:
-                        cycle('service', port)
-                        # Require actual HTTP requests, not an accidental local fallback.
-                        self.assertGreaterEqual(server._count, 4)
+                        command(sc, 'config', name, 'binPath=', image('service', port))
+                        command(sc, 'start', name)
+                        self.assertEqual(wait_for(4), (4, 0, 0))
+                        startup = observations()
+                        self.assertEqual(len(startup), 2)
+                        command(sc, 'stop', name)
+                        self.assertEqual(wait_for(1), (1, 0, 0))
+                        total = observations()
+                        self.assertEqual(len(total), 4)
+                        self.assertEqual(total[:2], startup)
+                        self.assertEqual(len({nonce for nonce, _, _ in total}), 4)
+                        self.assertTrue(all(status == 'read' and cp == (0, bytes(32))
+                                            for _, status, cp in total))
+                        print('REMOTE_SCM_AUTHENTICATED_READS=2_START_2_STOP', flush=True)
                     finally:
                         server.shutdown()
                         thread.join(5)
