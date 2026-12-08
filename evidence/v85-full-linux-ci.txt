@@ -1,0 +1,9 @@
+V85 full Linux regression
+Commit c5485a04db2d37ffbda71c3ff9496b672ed134cd
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48002629783
+Job 147261197275
+Ubuntu 24.04, CPython 3.12.3, x86_64; 23 changed source/test blobs pinned.
+TK_DISPLAY=OK
+1018 discovered, 943 passed, 75 skipped, zero failures/errors, 126.620s.
+Skip reasons from job log: {"'native Windows required'":37,"'explicit disposable Windows CI opt-in required'":4,"'native Windows ACLs required'":4,"'native Windows admin lab'":4,"'native Windows only'":3,"'native Windows core admission'":4,"'native Windows evidence lab'":7,"'native Windows interruption evidence'":4,"'native Windows token'":2,"'native DPAPI required'":1,"'native Windows storage'":5}
+Windows full regression pending at recording time. No production installer or real-world attack efficacy qualified.
