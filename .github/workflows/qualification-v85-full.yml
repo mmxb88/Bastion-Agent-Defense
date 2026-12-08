@@ -1,4 +1,4 @@
-name: One-off V85 full cross-platform regression
+name: One-off V85 corrected cross-platform regression
 on:
   push:
     branches: [candidate-v85-controlled-containment]
@@ -42,7 +42,14 @@ jobs:
           test "$(git -C source rev-parse HEAD:tests/test_process_review.py)" = 'bba9a2795a375d6b08a85f863a503a4849ab80de'
           test "$(git -C source rev-parse HEAD:tests/test_windows_owned_job.py)" = 'e670aec855ca3432c45f209bb9151a0b478b97c2'
           test "$(git -C source rev-parse HEAD:tests/test_windows_security_log.py)" = 'eafe5b85928c2bad1538173189c7f357620e0df8'
-          echo 'V85_CHANGED_SOURCE_AND_TEST_BLOBS=23'
+          test "$(git -C source rev-parse HEAD:tests/pipe_fixture.py)" = '005f836827cff090c07401ab4fe5f85d8469b23c'
+          test "$(git -C source rev-parse HEAD:tests/test_health.py)" = '1baaa734ad4cc645d7ef6d305e7aeb31f07896ec'
+          test "$(git -C source rev-parse HEAD:tests/test_remote_witness_https.py)" = '5366e001ec55d31cb1dcafa9dd3630e3cc218015'
+          test "$(git -C source rev-parse HEAD:tests/test_service_host.py)" = '29f118ac6be59f204f706fac180a60afdf129877'
+          test "$(git -C source rev-parse HEAD:tests/test_snapshot_crash.py)" = '5c2516eaf95ae7a6fdfb683d679ed114cd052410'
+          test "$(git -C source rev-parse HEAD:tests/test_supervisor.py)" = 'a28f2dfdc47d108706a04ab39668a3f0e64d06c8'
+          test "$(git -C source rev-parse HEAD:tests/test_systemd_service.py)" = '8d2a33a6381cf985d02609b09849ad53d780c1e5'
+          echo 'V85_CHANGED_SOURCE_AND_TEST_BLOBS=30'
       - name: Prepare native Tk and virtual display
         shell: bash
         run: |
@@ -99,7 +106,14 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_process_review.py) -ne 'bba9a2795a375d6b08a85f863a503a4849ab80de') { throw 'blob mismatch tests/test_process_review.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_owned_job.py) -ne 'e670aec855ca3432c45f209bb9151a0b478b97c2') { throw 'blob mismatch tests/test_windows_owned_job.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_security_log.py) -ne 'eafe5b85928c2bad1538173189c7f357620e0df8') { throw 'blob mismatch tests/test_windows_security_log.py' }
-          Write-Output 'V85_CHANGED_SOURCE_AND_TEST_BLOBS=23'
+          if ((git -C source rev-parse HEAD:tests/pipe_fixture.py) -ne '005f836827cff090c07401ab4fe5f85d8469b23c') { throw 'blob mismatch tests/pipe_fixture.py' }
+          if ((git -C source rev-parse HEAD:tests/test_health.py) -ne '1baaa734ad4cc645d7ef6d305e7aeb31f07896ec') { throw 'blob mismatch tests/test_health.py' }
+          if ((git -C source rev-parse HEAD:tests/test_remote_witness_https.py) -ne '5366e001ec55d31cb1dcafa9dd3630e3cc218015') { throw 'blob mismatch tests/test_remote_witness_https.py' }
+          if ((git -C source rev-parse HEAD:tests/test_service_host.py) -ne '29f118ac6be59f204f706fac180a60afdf129877') { throw 'blob mismatch tests/test_service_host.py' }
+          if ((git -C source rev-parse HEAD:tests/test_snapshot_crash.py) -ne '5c2516eaf95ae7a6fdfb683d679ed114cd052410') { throw 'blob mismatch tests/test_snapshot_crash.py' }
+          if ((git -C source rev-parse HEAD:tests/test_supervisor.py) -ne 'a28f2dfdc47d108706a04ab39668a3f0e64d06c8') { throw 'blob mismatch tests/test_supervisor.py' }
+          if ((git -C source rev-parse HEAD:tests/test_systemd_service.py) -ne '8d2a33a6381cf985d02609b09849ad53d780c1e5') { throw 'blob mismatch tests/test_systemd_service.py' }
+          Write-Output 'V85_CHANGED_SOURCE_AND_TEST_BLOBS=30'
       - name: Full discovery Windows
         working-directory: source
         run: |
