@@ -2,15 +2,15 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## Current milestone: V0.82 source preview
+## Current milestone: V0.83 source preview
 
-Bastion is a defensive laboratory for authenticated event collection, scoped containment and evidence integrity. V0.82 adds an optional configuration that requires a separate witness for the administrative audit checkpoint. The reference witness was exercised over loopback TLS; this is not a deployment across independent machines.
+Bastion is a defensive laboratory for authenticated event collection, scoped containment and evidence integrity. V0.83 adds opt-in active application admission, periodic health surveillance and encrypted Linux loopback service operation. A monitored Windows SCM profile periodically verifies the existing core and authenticated remote administrative witness; an observed fault causes failed stop without a clean checkpoint.
 
-**Verified scope:** the Linux regression run completed 778 tests with 40 Windows-only skips. A dedicated-account Windows Server service was tested with authenticated TLS reads, a clean start/stop cycle and refusal when the witness was unreachable. These are laboratory results, not evidence of endpoint protection.
+**Verified scope:** 803 Linux tests passed, with 41 native Windows/SCM skips and zero failures or errors. On Windows Server 2025, 20 durable containment tests and an actual dedicated-account SCM scenario passed, including signed idle TLS reads, autonomous stop on witness loss, unchanged protected state and lock release.
 
-**Not qualified:** independent physical hosts, an internet-facing witness, Windows desktop installation and effectiveness against real attacks. There is no production installer. The source milestone does not change the package version or open commercial sales.
+**Not qualified:** system-wide endpoint protection, independent physical witness hosts, an internet-facing witness, Windows desktop installation and effectiveness against real attacks, including ARTEX. Polling is not instantaneous and cannot cancel previously admitted work. There is no production installer. The source milestone does not change the package version or open commercial sales.
 
-[Scope and qualification evidence](docs/v82-release-gate.md) · [Previous V0.81 milestone](docs/v81-release-gate.md) · [Security reporting](SECURITY.md)
+[Scope and qualification evidence](docs/v83-release-gate.md) · [Previous V0.82 milestone](docs/v82-release-gate.md) · [Security reporting](SECURITY.md)
 
 ## v0.2.0-alpha
 
