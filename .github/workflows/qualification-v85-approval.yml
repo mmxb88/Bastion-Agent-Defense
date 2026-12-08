@@ -1,4 +1,4 @@
-name: One-off V85 managed TCP and process approval qualification
+name: One-off V85 native owned Job Object qualification
 on:
   push:
     branches: [candidate-v85-controlled-containment]
@@ -31,11 +31,13 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_admin.py) -ne '6e89d2db081c9e6d7d9e2ccfee929061349b84c3') { throw 'admin test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/managed_tcp.py) -ne '54edc81df0c7be1b9effd089f7dc1e878022651c') { throw 'managed TCP source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_managed_tcp.py) -ne 'd3de7ae1385e3098e5c51d5c7b07c0e4475f98ec') { throw 'managed TCP fixture mismatch' }
-      - name: Native managed TCP and approval qualification
+          if ((git -C source rev-parse HEAD:bastion/windows_owned_job.py) -ne '7a1face577487d27c53ceeb5535b3ab9bdcaad10') { throw 'owned job source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_owned_job.py) -ne 'e670aec855ca3432c45f209bb9151a0b478b97c2') { throw 'owned job test mismatch' }
+      - name: Native owned Job Object and regression qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V85_APPROVAL_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp']); assert s.countTestCases()==39; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==39 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests']); assert s.countTestCases()==41; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==41 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
