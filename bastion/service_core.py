@@ -43,6 +43,15 @@ class CoreLease:
         return True
 
 
+    def abort(self):
+        """Release the lease without publishing a clean-stop checkpoint."""
+        if self._context is None:
+            raise RuntimeError('no admitted lease')
+        context = self._context
+        self._context = self._finish = None
+        context.__exit__(None, None, None)
+
+
 def open_windows_core(root, expected_sid, secret_provider, *, progress=lambda: None):
     """V81 offline path; never initialize or alter token owner."""
     return _open_windows_core(root, expected_sid, secret_provider, progress=progress,
@@ -50,7 +59,7 @@ def open_windows_core(root, expected_sid, secret_provider, *, progress=lambda: N
 
 
 def open_windows_core_remote(root, expected_sid, secret_provider, remote, *,
-                             progress=lambda: None):
+                             progress=lambda: None, _bind_idle=None):
     """V82 explicit remote-required path; never fall back to the offline profile."""
     from .remote_witness_client import WitnessClient
     from .local_admin import STREAM
@@ -59,11 +68,11 @@ def open_windows_core_remote(root, expected_sid, secret_provider, remote, *,
             or remote._stream != STREAM):
         raise ValueError('required remote witness configuration missing or invalid')
     return _open_windows_core(root, expected_sid, secret_provider, progress=progress,
-                              remote=remote)
+                              remote=remote, bind_idle=_bind_idle)
 
 
 @contextmanager
-def _open_windows_core(root, expected_sid, secret_provider, *, progress, remote):
+def _open_windows_core(root, expected_sid, secret_provider, *, progress, remote, bind_idle=None):
     """Existing synthetic V80 state only; never initialize or alter token owner."""
     import ctypes
     from ctypes import wintypes
@@ -114,7 +123,10 @@ def _open_windows_core(root, expected_sid, secret_provider, *, progress, remote)
         store, backend, evidence = _components(root, keys)
         progress()
 
+        observation_clock = 0
+
         def verify():
+            nonlocal observation_clock
             _admit(root)
             progress()
             if remote is not None:
@@ -128,15 +140,27 @@ def _open_windows_core(root, expected_sid, secret_provider, *, progress, remote)
             # and refuses unfinished intents; never recreate absent stores.
             if remote is None:
                 components(root, keys, windows_lab=True)
-            if backend.check(Scope(ASSET, 'allowed')).status != 'clear':
+            scopes = (Scope(ASSET, 'allowed'), Scope(ASSET, 'contained'))
+            if bind_idle is not None:
+                # A health probe must not update durable clock/expiry state.
+                observation_clock, (allowed, contained) = backend.observe(
+                    scopes, previous=observation_clock)
+            else:
+                allowed, contained = (backend.check(s) for s in scopes)
+            if allowed.status != 'clear':
                 raise RuntimeError('protected actor state uncertain')
-            if backend.check(Scope(ASSET, 'contained')).status not in ('clear', 'contained'):
+            if contained.status not in ('clear', 'contained'):
                 raise RuntimeError('containment state uncertain')
             _admit(root)
             progress()
             return restored
 
         verify()
+        if bind_idle is not None:
+            def idle():
+                verify()
+                return True
+            bind_idle(idle)
 
         def finish():
             restored = verify()
@@ -167,3 +191,55 @@ def run_core_scm_remote(name, root, expected_sid, secret_provider, remote):
     lease = CoreLease(lambda: open_windows_core_remote(
         root, expected_sid, secret_provider, remote, progress=lambda: notify[0]()))
     return run_scm(name, lease.admit, lease.shutdown, bind_progress=bind)
+
+
+class MonitoredCore:
+    """Single-thread coordinator; no clean publication after observed fault."""
+    def __init__(self, opener):
+        self._idle = None
+        self._fault = False
+        self._lease = CoreLease(lambda: opener(self._bind))
+
+    def _bind(self, callback):
+        if self._idle is not None or not callable(callback):
+            raise ValueError('one idle verification callback required')
+        self._idle = callback
+
+    def admit(self):
+        self._lease.admit()
+        if self._idle is None:
+            self._lease.abort()
+            raise RuntimeError('idle verification unavailable')
+        return True
+
+    def inspect(self):
+        if self._lease._context is None:
+            raise RuntimeError('no admitted monitored lease')
+        if self._fault:
+            raise RuntimeError('idle verification fault latched')
+        try:
+            if self._idle is None or self._idle() is not True:
+                raise RuntimeError('idle verification refused')
+            return True
+        except BaseException:
+            self._fault = True
+            raise
+
+    def shutdown(self):
+        if self._fault:
+            self._lease.abort()
+            raise RuntimeError('idle verification failed; no clean checkpoint')
+        return self._lease.shutdown()
+
+
+def run_core_scm_monitored_remote(name, root, expected_sid, secret_provider, remote):
+    """V83 explicit remote-required periodic verification; no fallback."""
+    from .windows_scm import run_scm
+    notify = [lambda: None]
+    def bind(callback):
+        notify[0] = callback
+    core = MonitoredCore(lambda bind_idle: open_windows_core_remote(
+        root, expected_sid, secret_provider, remote, progress=lambda: notify[0](),
+        _bind_idle=bind_idle))
+    return run_scm(name, core.admit, core.shutdown, bind_progress=bind,
+                   idle=core.inspect, interval=30)

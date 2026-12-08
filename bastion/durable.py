@@ -86,6 +86,38 @@ class DurableContainment:
     def check(self, scope):
         return self._execute(scope, 'check') if type(scope) is Scope else Result('invalid')
 
+    def observe(self, scopes, *, previous=0):
+        """Read-only health observation, never an authorization decision.
+
+        Caller retains the returned clock sample during its own lifetime.
+        No expiry purge, persisted clock advance, or database creation.
+        Missing/invalid state raises; callers must refuse uncertain health.
+        """
+        if (type(scopes) is not tuple or not 1 <= len(scopes) <= 16
+                or any(type(s) is not Scope for s in scopes)
+                or type(previous) not in (int, float) or not math.isfinite(previous)
+                or not 0 <= previous < 2**52):
+            raise ValueError('invalid observation')
+        with closing(sqlite3.connect(self._path.as_uri() + '?mode=ro',
+                                     uri=True, timeout=2)) as db:
+            db.execute('BEGIN')
+            high, revision = self._meta(db)
+            now = self._clock()
+            if (type(now) not in (int, float) or not math.isfinite(now)
+                    or not max(high, previous) <= now < 2**52 - 3600):
+                raise ValueError('uncertain observation clock')
+            results = []
+            for scope in scopes:
+                row = db.execute('SELECT revision,expires FROM active WHERE asset=? AND actor=?',
+                                 (scope.asset, scope.actor)).fetchone()
+                if row is not None and (type(row[0]) is not int or not 0 < row[0] <= revision
+                        or type(row[1]) not in (int, float) or not math.isfinite(row[1])
+                        or not 0 < row[1] <= now + self._max_ttl):
+                    raise ValueError('invalid observed containment')
+                results.append(Result('clear') if row is None or row[1] <= now
+                               else Result('contained', *row))
+            return now, tuple(results)
+
     def revoke(self, scope, *, revision):
         if type(scope) is not Scope or type(revision) is not int or not 0 < revision < 2**53:
             return Result('invalid')

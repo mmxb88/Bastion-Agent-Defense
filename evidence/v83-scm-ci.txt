@@ -1,0 +1,14 @@
+V83 native monitored SCM autonomous outage stop
+Commit 3c0c2893ead89b2ce0a62da328150cf1fe67d815
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47977380960
+Job 147178009541
+Windows Server 2025 AMD64, CPython 3.12.10.
+18 exact source/fixture blobs verified. 20 containment tests, 1.394s, all passed.
+Native SCM test: 1 passed, 295.687s, zero skips.
+MONITORED_SCM_PROVISION=OK
+MONITORED_SCM_IDLE_AUTHENTICATED_READS=OK
+MONITORED_SCM_AUTONOMOUS_OUTAGE_STOP=OK
+MONITORED_SCM_STATE_PRESERVED_AND_LOCK_RELEASED=OK
+MONITORED_SCM_SERVICE_REMOVED=OK
+Prior run 47976349118 demonstrated idle reads and autonomous stop but failed the final byte preservation proof. DurableContainment.check wrote the persisted clock and purged expired entries. MonitoredCore now uses a read-only observation with per-lease clock continuity; existing operational checks unchanged. Same native fixture passed without relaxing assertions.
+Dedicated virtual service identity, actual TLS loopback witness. No separate physical host, system-wide interception, endpoint protection or ARTEX efficacy established.

@@ -1,0 +1,10 @@
+V83 periodic ActiveMonitor and nonblocking admission
+Commit ded19bdb6270ef2194bea073885863933594b72e
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47973452068
+Job 147164962894
+Ubuntu 24.04, CPython 3.12.3 x86_64.
+9 exact blobs verified, 21 tests in 0.516 seconds, all passed, zero skips.
+Actual loopback HTTP, idle configuration change and backup publication failure,
+blocked health callback, nonblocking gate refusal, zero-timeout close refusal,
+release and joined shutdown. No forced cancellation of admitted work.
+No SCM or remote witness integration yet.

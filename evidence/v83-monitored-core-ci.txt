@@ -1,0 +1,9 @@
+V83 monitored remote core lifecycle contract
+Commit d4f454c7879e6d22e030ea69a9759dc9ba06f6e5
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47974896896
+Job 147169771265
+Ubuntu 24.04, CPython 3.12.3 x86_64.
+7 exact blobs verified; 19 tests in 0.025s, all passed, zero skips.
+Portable lifecycle contract, mocked host dispatch, periodic check refusal,
+release without publication, clean stop, missing binding, invalid interval,
+legacy core and SCM interfaces. Native SCM not exercised in this run.

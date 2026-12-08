@@ -1,5 +1,6 @@
 """Candidate native SCM adapter, no installer, credentials or default worker."""
 import ctypes
+import math
 from ctypes import wintypes
 import os
 import re
@@ -10,8 +11,11 @@ from .service_lifecycle import ServiceLifecycle
 START_PENDING, STOP_PENDING, RUNNING, STOPPED = 2, 3, 4, 1
 
 
-def supervise(admit, shutdown, stop_event, report):
+def supervise(admit, shutdown, stop_event, report, *, idle=None, interval=30):
     """Report terminal failure on uncertainty; caller owns resource callbacks."""
+    if idle is not None and (not callable(idle) or type(interval) not in (int, float)
+                             or not math.isfinite(interval) or not .01 <= interval <= 300):
+        raise ValueError('invalid idle monitoring configuration')
     lifecycle = ServiceLifecycle(admit, shutdown)
     exit_code = 1
     try:
@@ -20,7 +24,12 @@ def supervise(admit, shutdown, stop_event, report):
             raise RuntimeError('admission did not reach running')
         if not stop_event.is_set():
             report(RUNNING, 0)
-            stop_event.wait()
+            if idle is None:
+                stop_event.wait()
+            else:
+                while not stop_event.wait(interval):
+                    if idle() is not True:
+                        raise RuntimeError('idle verification refused')
         report(STOP_PENDING, 0)
         if lifecycle.stop() is not True or lifecycle.state != 'stopped':
             raise RuntimeError('shutdown did not complete')
@@ -63,7 +72,7 @@ class PendingStatus:
                 self.wait_hint_ms if pending else 0)
 
 
-def run_scm(name, admit, shutdown, *, bind_progress=None):
+def run_scm(name, admit, shutdown, *, bind_progress=None, idle=None, interval=30):
     """Own-process SCM entry; call from the main thread of a dedicated host.
 
     Callbacks must have bounded admission/shutdown and own partial cleanup.
@@ -77,6 +86,9 @@ def run_scm(name, admit, shutdown, *, bind_progress=None):
         raise TypeError('callbacks required')
     if bind_progress is not None and not callable(bind_progress):
         raise TypeError('progress binder must be callable')
+    if idle is not None and (not callable(idle) or type(interval) not in (int, float)
+                             or not math.isfinite(interval) or not .01 <= interval <= 300):
+        raise ValueError('invalid idle monitoring configuration')
     dword = wintypes.DWORD
     main_type = ctypes.WINFUNCTYPE(None, dword, ctypes.POINTER(wintypes.LPWSTR))
     handler_type = ctypes.WINFUNCTYPE(dword, dword, dword, ctypes.c_void_p, ctypes.c_void_p)
@@ -132,7 +144,7 @@ def run_scm(name, admit, shutdown, *, bind_progress=None):
 
             if bind_progress is not None:
                 bind_progress(progress)
-            result[0] = supervise(admit, shutdown, stop, report)
+            result[0] = supervise(admit, shutdown, stop, report, idle=idle, interval=interval)
         except BaseException:
             result[0] = 1
 
