@@ -1,0 +1,58 @@
+name: V89 final qualified tree gate
+on:
+  push:
+    branches: [candidate-v89-sensitive-configuration]
+    paths:
+      - '.github/workflows/qualification-v89-final-tree.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tree:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: mmxb88/Bastion-Agent-Defense
+    steps:
+      - name: Verify exact qualified tree and receipt identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git 61cb8de67c8ea29d5470ea17536e5212798019fc bef75573f44ce58daeeb67a90026278694ad8d05 a88713f9a5e259f23681cc833db208043afa874b
+          cd source
+          python - <<'PY'
+          import subprocess
+          def tree(ref):
+              result={}
+              for row in subprocess.check_output(['git','ls-tree','-rz',ref]).split(b'\0'):
+                  if row:
+                      meta,path=row.split(b'\t',1)
+                      result[path.decode()]=meta
+              return result
+          native=tree('61cb8de67c8ea29d5470ea17536e5212798019fc')
+          recovery=tree('bef75573f44ce58daeeb67a90026278694ad8d05')
+          release=tree('a88713f9a5e259f23681cc833db208043afa874b')
+          expected=dict(native)
+          for p in list(expected):
+              if p.startswith('.github/workflows/qualification-v89-'):
+                  del expected[p]
+          for p in ('README.md','docs/v89-release-gate.md'):
+              expected[p]=release[p]
+          expected['tests/test_runtime.py']=recovery['tests/test_runtime.py']
+          assert b'b39bc3e2193ea15c095ffbd0e970c1755c311909' in expected['tests/test_runtime.py']
+          assert release==expected
+          assert len(release)==538
+          product_delta=[p for p in native.keys()|recovery.keys() if native.get(p)!=recovery.get(p) and not p.startswith('.github/workflows/') and not p.startswith('tests/')]
+          assert not product_delta,product_delta
+          print('V89_FINAL_TREE=538 entries; 535 exact native; 1 qualified test; 2 reviewed docs')
+          PY
+          for run in 48169503869 48170424418 48172139860 48173059645 48177773326; do
+            gh api "repos/$GH_REPO/actions/runs/$run" --jq '.conclusion' | grep -x success
+          done
+          test "$(gh api "repos/$GH_REPO/actions/jobs/147846004428" --jq '.conclusion')" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/48177773326" --jq '.head_sha')" = bef75573f44ce58daeeb67a90026278694ad8d05
+          test "$(gh api "repos/$GH_REPO/actions/runs/48170424418" --jq '.head_sha')" = 61cb8de67c8ea29d5470ea17536e5212798019fc
+          gh api "repos/$GH_REPO/actions/artifacts/16220668332" | jq -e '.expired==false and .workflow_run.id==48170424418 and .digest=="sha256:2561d653acdf0dd0c2e0ff4d2bb2a0a689a145495094159526d50d34e00a0b13"'
+          echo V89_FINAL_RECEIPTS_VERIFIED=OK
