@@ -1,0 +1,7 @@
+V84 integrated full portable regression
+Commit 5cb305c267500656cf8a233756d10b11c155c0a9
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47988191263
+Job 147213697705
+Ubuntu 24.04 x86_64 CPython 3.12.3, Tk/Xvfb display verified.
+39 pinned blobs verified. 919 discovered; 869 passed; 50 native Windows/SCM skips; zero failures/errors; 126.362s.
+Integrated exact 21 new V84 code/test blobs onto V83 main ebf4366ae692261dd2c5a9dfec7fe282defb3eb9 without modifying existing files. Native targeted qualification: 88/88 at a617cf5c362c6d2a901c1eaa4902cd516a021557. 13 existing telemetry tests are included in the 88; do not add the counts as independent tests. Full Windows regression not run.
