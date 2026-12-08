@@ -287,6 +287,10 @@ class EndpointReview:
                     signals.append('protected_files_visibility_degraded')
                     if priority=='routine':
                         priority='undetermined'
+                if protected.policy_fault:
+                    visibility='degraded'
+                    priority='urgent_review'
+                    signals.append('protected_policy_integrity_unavailable')
                 if protected.changed or protected.missing:
                     protected_changed=True
                     signals.append('protected_files_reference_changed')
