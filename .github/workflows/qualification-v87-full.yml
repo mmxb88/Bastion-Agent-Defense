@@ -1,0 +1,197 @@
+name: V87 integrated cross-platform regression
+on:
+  push:
+    branches: [candidate-v87-endpoint-dashboard]
+    paths:
+      - '.github/workflows/qualification-v87-full.yml'
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Retrieve exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C source rev-parse HEAD:bastion/alert_categories.py)" = '049f9a3e7cec1419e14824ead0a2020bd02e71ca'
+          test "$(git -C source rev-parse HEAD:bastion/anchored_persistence.py)" = '904aa8aae41d49a2c549f303f57b0202c4d52632'
+          test "$(git -C source rev-parse HEAD:bastion/audit.py)" = '2481a9672dcdd0a54a81cff814a4d9ea25ad95db'
+          test "$(git -C source rev-parse HEAD:bastion/distribution_manifest.py)" = 'd30bb56e1c0c0fb59fb942531e66ba10dc84c5a2'
+          test "$(git -C source rev-parse HEAD:bastion/durable.py)" = 'd0f088c0dd807bcf81c581d8e8ff2381f2f2cebe'
+          test "$(git -C source rev-parse HEAD:bastion/endpoint_journal.py)" = 'a367def146614371e998887d918c163143329820'
+          test "$(git -C source rev-parse HEAD:bastion/endpoint_review.py)" = '023437dc616169abedaa33d0c8cfd2a72768e592'
+          test "$(git -C source rev-parse HEAD:bastion/endpoint_service.py)" = '60c3fbeba28410af41211c51732261937425f442'
+          test "$(git -C source rev-parse HEAD:bastion/file_integrity_review.py)" = '6f6ffb14ab5be0411711472a09f386b73b5626d1'
+          test "$(git -C source rev-parse HEAD:bastion/persistence_baseline.py)" = '5d45310705e2745625151772e1995ab26ba7dc6d'
+          test "$(git -C source rev-parse HEAD:bastion/persistence_review.py)" = '13e29474f96091f708a788244a204ec9f4350d04'
+          test "$(git -C source rev-parse HEAD:bastion/protected_file_review.py)" = '5e7aaef8fc5f544ccfe091a4f1133d28176f0cc7'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py)" = '806ffe5a2be000ecec253a8b642c469abcb70414'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_gui.py)" = 'ea4fc1a1a26a65879282fc8b7d491d9e50ef8fde'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_host.py)" = '4dc486b8084c09bf3fb0e1e15f236e4f8a98ebd1'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_keys.py)" = '7242f7deacdea54de2f32a9268ea3566e990ec67'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py)" = 'e859d3d8d8f31dca27b0a87a518f1e98da24cd81'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py)" = 'f33eb0e546cca4a1d31fe4d6851561d4c1ab9091'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_state.py)" = 'e8128541ec1b9aead90564b3943153991bdd5f27'
+          test "$(git -C source rev-parse HEAD:bastion/windows_endpoint_status.py)" = '71fb6779ef9a29b88a1589440771fd7b4a01d3bd'
+          test "$(git -C source rev-parse HEAD:bastion/windows_host_tcp_review.py)" = '442986ff22f7fa7d6f9ec2ccd50d1a07fb22b34c'
+          test "$(git -C source rev-parse HEAD:bastion/windows_install_plan.py)" = '4c8ab3d98285078059e0eb54b5ecaad913581944'
+          test "$(git -C source rev-parse HEAD:bastion/windows_persistence_review.py)" = '040f61c9746ac6d9755fddbe30a65416d4491f65'
+          test "$(git -C source rev-parse HEAD:bastion/windows_service_review.py)" = 'd824e8e7d542d1e1518eba41a462b3cb6ac1f008'
+          test "$(git -C source rev-parse HEAD:bastion/windows_status_access.py)" = '54b6af1ff656885911b957df440304147e054d33'
+          test "$(git -C source rev-parse HEAD:bastion/windows_task_review.py)" = '06083394a193219ea971681864ea677aa113fff8'
+          test "$(git -C source rev-parse HEAD:deploy/windows/build_preview.py)" = '26a28f0c6d155ed791190ce1188b30110bbaecf2'
+          test "$(git -C source rev-parse HEAD:deploy/windows/endpoint_bootstrap.py)" = '1f4c871ba653fe4f4bdf83ea28644ccb631b6dbe'
+          test "$(git -C source rev-parse HEAD:deploy/windows/endpoint_dashboard.py)" = '07800412c3a09d8639e848e68c49672f4eb64f3a'
+          test "$(git -C source rev-parse HEAD:deploy/windows/install_endpoint.py)" = '25a102c8050652475de193383932a479d02d7234'
+          test "$(git -C source rev-parse HEAD:tests/scm_endpoint_host.py)" = 'be807bae797a2fe23113f9bef325f85e5d61677e'
+          test "$(git -C source rev-parse HEAD:tests/scm_endpoint_persistent_host.py)" = 'bb87f07ff016884feb7cd1694ace2479947a1321'
+          test "$(git -C source rev-parse HEAD:tests/scm_endpoint_security_host.py)" = '4ceeb1b025c8f5d68e3b0c94149c6dc5284d7a01'
+          test "$(git -C source rev-parse HEAD:tests/scm_installed_operator.py)" = 'd54d1f2c0618eddd70cc49f1f2ba41165f72ee04'
+          test "$(git -C source rev-parse HEAD:tests/scm_status_operator_host.py)" = '6d4188891553f8359186ba7656cf7807184a171f'
+          test "$(git -C source rev-parse HEAD:tests/test_alert_categories.py)" = '90b668883147a868e3bc6da2890551e4052d195c'
+          test "$(git -C source rev-parse HEAD:tests/test_anchored_persistence.py)" = '0554bbd306366e403c3dc331d5a63f1dcdb39a07'
+          test "$(git -C source rev-parse HEAD:tests/test_distribution_manifest.py)" = '40d54c56a25f17b239e070c7e3d54ca44d6ebefe'
+          test "$(git -C source rev-parse HEAD:tests/test_durable.py)" = '9ca6a095c79d53be3d6674352abac8a74dfd87cc'
+          test "$(git -C source rev-parse HEAD:tests/test_endpoint_history.py)" = 'd4920161dd20757f68fd75e4f020acac082a29ea'
+          test "$(git -C source rev-parse HEAD:tests/test_endpoint_service.py)" = 'c44f3ba9ce5d8a8db14eb5feea2b735366c2b717'
+          test "$(git -C source rev-parse HEAD:tests/test_file_integrity_review.py)" = 'b59e4afff575e2c12bdec97566c3d1f9579a1d9e'
+          test "$(git -C source rev-parse HEAD:tests/test_host_network_integration.py)" = '7646dd03a4d2254bafc2682ca1bb5702d4269f72'
+          test "$(git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py)" = '2644a1ba645999d49be3a86d77c8fe61e9b65337'
+          test "$(git -C source rev-parse HEAD:tests/test_native_scm_endpoint.py)" = 'd90e927d5fa130a585672d199be2c2ea4ffe5a52'
+          test "$(git -C source rev-parse HEAD:tests/test_native_scm_endpoint_persistent.py)" = 'aa0bcfd6737769c4fab536f635910d55c6a84012'
+          test "$(git -C source rev-parse HEAD:tests/test_native_scm_endpoint_security.py)" = 'b17a3c39d1fc384ebbee1729b679e4c5a3843304'
+          test "$(git -C source rev-parse HEAD:tests/test_native_scm_status_operator.py)" = 'a0217320570e4e1336491cd93f67ee578ff46ed9'
+          test "$(git -C source rev-parse HEAD:tests/test_persistence_baseline.py)" = 'f7669f4bfd5e827a5eb34ad950a9a1dd7bc94c17'
+          test "$(git -C source rev-parse HEAD:tests/test_persistence_integration.py)" = '435cce3ede0eb9ed9401b0017d3d554accd2d692'
+          test "$(git -C source rev-parse HEAD:tests/test_protected_file_review.py)" = '7f1a59742b1976593ef442fdd394415e5184e0ee'
+          test "$(git -C source rev-parse HEAD:tests/test_sensor_projection.py)" = 'e0fe29e689e530002408546794bf5e3a971db6ba'
+          test "$(git -C source rev-parse HEAD:tests/test_split_budget.py)" = '767b0c45b03c0b85d108ff618a6e16d4915257f9'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_cli.py)" = '96df289005a03e68bb1ce861d353a79117aaf10b'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_host.py)" = 'c607bd77d850bcea83468ef1a3a9aa5b258c56c0'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_keys.py)" = 'e662c200c1569d0ddd88a0845796b47aa976dc31'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_observer.py)" = 'f34eda317f1ac24ca3e6e33345044295ad775fe4'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_profile.py)" = '252c4c142257ec9647198a263f6f5db53985a94f'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_state.py)" = 'a185efeeb7b5077703642ad123a5a3c83c1ec7c7'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_history_projection.py)" = '7ddce1bcc429f56e7475300c005a07fb5f0e1b73'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_host_tcp_review.py)" = 'ff12f7810895b8e3ee0292b32d91adffda9e2128'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_install_plan.py)" = 'e30f3f3d0a953fe504b811015839b5c1324df1cd'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_persistence_review.py)" = 'faf21fcacc290a50c5baff0d113f2d9e98bfad7b'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_service_review.py)" = '7ec20fa2c653af72dde5df78fc4166d2569cfeb2'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_status_access.py)" = '2512ae4592f8058f1bfa8a17c53a5a8a89c777ae'
+          test "$(git -C source rev-parse HEAD:tests/test_windows_task_review.py)" = '7c53cfccf881ff244d8bbdccff305fd7ca72252b'
+          echo 'V87_CHANGED_SOURCE_AND_TEST_BLOBS=66'
+      - name: Prepare native Tk and virtual display
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk xvfb xauth
+          xvfb-run -a /usr/bin/python3 -c "import tkinter as tk; root=tk.Tk(); root.update(); root.destroy(); print('TK_DISPLAY=OK')"
+      - name: Full discovery Linux
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/bastion-regression"
+          source "$RUNNER_TEMP/bastion-regression/bin/activate"
+          python -m pip install --disable-pip-version-check .
+          python -c "import sys,platform; assert sys.platform=='linux'; print('V87_FULL_PLATFORM',sys.version,platform.platform())"
+          xvfb-run -a python -W error -m unittest discover -s tests -v
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/alert_categories.py) -ne '049f9a3e7cec1419e14824ead0a2020bd02e71ca') { throw 'blob mismatch bastion/alert_categories.py' }
+          if ((git -C source rev-parse HEAD:bastion/anchored_persistence.py) -ne '904aa8aae41d49a2c549f303f57b0202c4d52632') { throw 'blob mismatch bastion/anchored_persistence.py' }
+          if ((git -C source rev-parse HEAD:bastion/audit.py) -ne '2481a9672dcdd0a54a81cff814a4d9ea25ad95db') { throw 'blob mismatch bastion/audit.py' }
+          if ((git -C source rev-parse HEAD:bastion/distribution_manifest.py) -ne 'd30bb56e1c0c0fb59fb942531e66ba10dc84c5a2') { throw 'blob mismatch bastion/distribution_manifest.py' }
+          if ((git -C source rev-parse HEAD:bastion/durable.py) -ne 'd0f088c0dd807bcf81c581d8e8ff2381f2f2cebe') { throw 'blob mismatch bastion/durable.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_journal.py) -ne 'a367def146614371e998887d918c163143329820') { throw 'blob mismatch bastion/endpoint_journal.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne '023437dc616169abedaa33d0c8cfd2a72768e592') { throw 'blob mismatch bastion/endpoint_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/endpoint_service.py) -ne '60c3fbeba28410af41211c51732261937425f442') { throw 'blob mismatch bastion/endpoint_service.py' }
+          if ((git -C source rev-parse HEAD:bastion/file_integrity_review.py) -ne '6f6ffb14ab5be0411711472a09f386b73b5626d1') { throw 'blob mismatch bastion/file_integrity_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/persistence_baseline.py) -ne '5d45310705e2745625151772e1995ab26ba7dc6d') { throw 'blob mismatch bastion/persistence_baseline.py' }
+          if ((git -C source rev-parse HEAD:bastion/persistence_review.py) -ne '13e29474f96091f708a788244a204ec9f4350d04') { throw 'blob mismatch bastion/persistence_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/protected_file_review.py) -ne '5e7aaef8fc5f544ccfe091a4f1133d28176f0cc7') { throw 'blob mismatch bastion/protected_file_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_cli.py) -ne '806ffe5a2be000ecec253a8b642c469abcb70414') { throw 'blob mismatch bastion/windows_endpoint_cli.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_gui.py) -ne 'ea4fc1a1a26a65879282fc8b7d491d9e50ef8fde') { throw 'blob mismatch bastion/windows_endpoint_gui.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '4dc486b8084c09bf3fb0e1e15f236e4f8a98ebd1') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_keys.py) -ne '7242f7deacdea54de2f32a9268ea3566e990ec67') { throw 'blob mismatch bastion/windows_endpoint_keys.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py) -ne 'e859d3d8d8f31dca27b0a87a518f1e98da24cd81') { throw 'blob mismatch bastion/windows_endpoint_observer.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py) -ne 'f33eb0e546cca4a1d31fe4d6851561d4c1ab9091') { throw 'blob mismatch bastion/windows_endpoint_profile.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_state.py) -ne 'e8128541ec1b9aead90564b3943153991bdd5f27') { throw 'blob mismatch bastion/windows_endpoint_state.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '71fb6779ef9a29b88a1589440771fd7b4a01d3bd') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_host_tcp_review.py) -ne '442986ff22f7fa7d6f9ec2ccd50d1a07fb22b34c') { throw 'blob mismatch bastion/windows_host_tcp_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_install_plan.py) -ne '4c8ab3d98285078059e0eb54b5ecaad913581944') { throw 'blob mismatch bastion/windows_install_plan.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_persistence_review.py) -ne '040f61c9746ac6d9755fddbe30a65416d4491f65') { throw 'blob mismatch bastion/windows_persistence_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_review.py) -ne 'd824e8e7d542d1e1518eba41a462b3cb6ac1f008') { throw 'blob mismatch bastion/windows_service_review.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_status_access.py) -ne '54b6af1ff656885911b957df440304147e054d33') { throw 'blob mismatch bastion/windows_status_access.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_task_review.py) -ne '06083394a193219ea971681864ea677aa113fff8') { throw 'blob mismatch bastion/windows_task_review.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/build_preview.py) -ne '26a28f0c6d155ed791190ce1188b30110bbaecf2') { throw 'blob mismatch deploy/windows/build_preview.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/endpoint_bootstrap.py) -ne '1f4c871ba653fe4f4bdf83ea28644ccb631b6dbe') { throw 'blob mismatch deploy/windows/endpoint_bootstrap.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/endpoint_dashboard.py) -ne '07800412c3a09d8639e848e68c49672f4eb64f3a') { throw 'blob mismatch deploy/windows/endpoint_dashboard.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne '25a102c8050652475de193383932a479d02d7234') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_endpoint_host.py) -ne 'be807bae797a2fe23113f9bef325f85e5d61677e') { throw 'blob mismatch tests/scm_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_endpoint_persistent_host.py) -ne 'bb87f07ff016884feb7cd1694ace2479947a1321') { throw 'blob mismatch tests/scm_endpoint_persistent_host.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_endpoint_security_host.py) -ne '4ceeb1b025c8f5d68e3b0c94149c6dc5284d7a01') { throw 'blob mismatch tests/scm_endpoint_security_host.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_installed_operator.py) -ne 'd54d1f2c0618eddd70cc49f1f2ba41165f72ee04') { throw 'blob mismatch tests/scm_installed_operator.py' }
+          if ((git -C source rev-parse HEAD:tests/scm_status_operator_host.py) -ne '6d4188891553f8359186ba7656cf7807184a171f') { throw 'blob mismatch tests/scm_status_operator_host.py' }
+          if ((git -C source rev-parse HEAD:tests/test_alert_categories.py) -ne '90b668883147a868e3bc6da2890551e4052d195c') { throw 'blob mismatch tests/test_alert_categories.py' }
+          if ((git -C source rev-parse HEAD:tests/test_anchored_persistence.py) -ne '0554bbd306366e403c3dc331d5a63f1dcdb39a07') { throw 'blob mismatch tests/test_anchored_persistence.py' }
+          if ((git -C source rev-parse HEAD:tests/test_distribution_manifest.py) -ne '40d54c56a25f17b239e070c7e3d54ca44d6ebefe') { throw 'blob mismatch tests/test_distribution_manifest.py' }
+          if ((git -C source rev-parse HEAD:tests/test_durable.py) -ne '9ca6a095c79d53be3d6674352abac8a74dfd87cc') { throw 'blob mismatch tests/test_durable.py' }
+          if ((git -C source rev-parse HEAD:tests/test_endpoint_history.py) -ne 'd4920161dd20757f68fd75e4f020acac082a29ea') { throw 'blob mismatch tests/test_endpoint_history.py' }
+          if ((git -C source rev-parse HEAD:tests/test_endpoint_service.py) -ne 'c44f3ba9ce5d8a8db14eb5feea2b735366c2b717') { throw 'blob mismatch tests/test_endpoint_service.py' }
+          if ((git -C source rev-parse HEAD:tests/test_file_integrity_review.py) -ne 'b59e4afff575e2c12bdec97566c3d1f9579a1d9e') { throw 'blob mismatch tests/test_file_integrity_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_host_network_integration.py) -ne '7646dd03a4d2254bafc2682ca1bb5702d4269f72') { throw 'blob mismatch tests/test_host_network_integration.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py) -ne '2644a1ba645999d49be3a86d77c8fe61e9b65337') { throw 'blob mismatch tests/test_native_endpoint_installer.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_endpoint.py) -ne 'd90e927d5fa130a585672d199be2c2ea4ffe5a52') { throw 'blob mismatch tests/test_native_scm_endpoint.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_endpoint_persistent.py) -ne 'aa0bcfd6737769c4fab536f635910d55c6a84012') { throw 'blob mismatch tests/test_native_scm_endpoint_persistent.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_endpoint_security.py) -ne 'b17a3c39d1fc384ebbee1729b679e4c5a3843304') { throw 'blob mismatch tests/test_native_scm_endpoint_security.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_status_operator.py) -ne 'a0217320570e4e1336491cd93f67ee578ff46ed9') { throw 'blob mismatch tests/test_native_scm_status_operator.py' }
+          if ((git -C source rev-parse HEAD:tests/test_persistence_baseline.py) -ne 'f7669f4bfd5e827a5eb34ad950a9a1dd7bc94c17') { throw 'blob mismatch tests/test_persistence_baseline.py' }
+          if ((git -C source rev-parse HEAD:tests/test_persistence_integration.py) -ne '435cce3ede0eb9ed9401b0017d3d554accd2d692') { throw 'blob mismatch tests/test_persistence_integration.py' }
+          if ((git -C source rev-parse HEAD:tests/test_protected_file_review.py) -ne '7f1a59742b1976593ef442fdd394415e5184e0ee') { throw 'blob mismatch tests/test_protected_file_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_sensor_projection.py) -ne 'e0fe29e689e530002408546794bf5e3a971db6ba') { throw 'blob mismatch tests/test_sensor_projection.py' }
+          if ((git -C source rev-parse HEAD:tests/test_split_budget.py) -ne '767b0c45b03c0b85d108ff618a6e16d4915257f9') { throw 'blob mismatch tests/test_split_budget.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_cli.py) -ne '96df289005a03e68bb1ce861d353a79117aaf10b') { throw 'blob mismatch tests/test_windows_endpoint_cli.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_host.py) -ne 'c607bd77d850bcea83468ef1a3a9aa5b258c56c0') { throw 'blob mismatch tests/test_windows_endpoint_host.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_keys.py) -ne 'e662c200c1569d0ddd88a0845796b47aa976dc31') { throw 'blob mismatch tests/test_windows_endpoint_keys.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_observer.py) -ne 'f34eda317f1ac24ca3e6e33345044295ad775fe4') { throw 'blob mismatch tests/test_windows_endpoint_observer.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_profile.py) -ne '252c4c142257ec9647198a263f6f5db53985a94f') { throw 'blob mismatch tests/test_windows_endpoint_profile.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_state.py) -ne 'a185efeeb7b5077703642ad123a5a3c83c1ec7c7') { throw 'blob mismatch tests/test_windows_endpoint_state.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_history_projection.py) -ne '7ddce1bcc429f56e7475300c005a07fb5f0e1b73') { throw 'blob mismatch tests/test_windows_history_projection.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_host_tcp_review.py) -ne 'ff12f7810895b8e3ee0292b32d91adffda9e2128') { throw 'blob mismatch tests/test_windows_host_tcp_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_install_plan.py) -ne 'e30f3f3d0a953fe504b811015839b5c1324df1cd') { throw 'blob mismatch tests/test_windows_install_plan.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_persistence_review.py) -ne 'faf21fcacc290a50c5baff0d113f2d9e98bfad7b') { throw 'blob mismatch tests/test_windows_persistence_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_service_review.py) -ne '7ec20fa2c653af72dde5df78fc4166d2569cfeb2') { throw 'blob mismatch tests/test_windows_service_review.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_status_access.py) -ne '2512ae4592f8058f1bfa8a17c53a5a8a89c777ae') { throw 'blob mismatch tests/test_windows_status_access.py' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_task_review.py) -ne '7c53cfccf881ff244d8bbdccff305fd7ca72252b') { throw 'blob mismatch tests/test_windows_task_review.py' }
+          Write-Output 'V87_CHANGED_SOURCE_AND_TEST_BLOBS=66'
+      - name: Full discovery Windows
+        working-directory: source
+        run: |
+          python -m pip install --disable-pip-version-check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import sys,platform; assert sys.platform=='win32'; print('V87_FULL_PLATFORM',sys.version,platform.platform())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -W error -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
