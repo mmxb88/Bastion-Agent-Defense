@@ -69,12 +69,15 @@ class EndpointJournal:
             raise AuditError('checkpoint changed')
         if raw is None:
             return cp,None
+        return cp,self._summary(cp[0],raw)
+
+    def _summary(self,sequence,raw):
         op,asset,actor,outcome=json.loads(raw)
         visibility,priority,triage=outcome.split(':')
         if (op!='endpoint_review' or asset!=self._asset or actor!='asset-summary'
                 or visibility not in _VIS or priority not in _PRI or triage not in _TRI):
             raise AuditError('unexpected endpoint evidence')
-        return cp,RetainedAlert(visibility,priority,triage,cp[0])
+        return RetainedAlert(visibility,priority,triage,sequence)
 
     def latest(self):
         with self._lock:
@@ -85,6 +88,24 @@ class EndpointJournal:
             except Exception as exc:
                 self._fault=True
                 raise AuditError('endpoint evidence unavailable') from exc
+
+    def recent(self,*,limit=20):
+        """Verified retained summaries, without identities, raw events or keys."""
+        if type(limit) is not int or not 1<=limit<=20:
+            raise ValueError('invalid history limit')
+        with self._lock:
+            if self._fault:
+                raise AuditError('endpoint journal recovery required')
+            try:
+                cp=self._read()
+                rows=self._audit.recent_payloads(cp,limit=limit)
+                expected=tuple(range(max(1,cp[0]-limit+1),cp[0]+1))
+                if tuple(seq for seq,_ in rows)!=expected or self._read()!=cp:
+                    raise AuditError('history checkpoint mismatch')
+                return tuple(self._summary(seq,raw) for seq,raw in rows)
+            except Exception as exc:
+                self._fault=True
+                raise AuditError('endpoint history unavailable') from exc
 
     def record(self,report):
         if (type(report) is not EndpointReport or report.visibility not in _VIS
