@@ -74,3 +74,18 @@ class AuthenticationReviewTests(unittest.TestCase):
         self.assertEqual((report.visibility,report.priority),('limited','undetermined'))
         self.snapshot=SecuritySnapshot('unavailable')
         self.assertEqual(self.monitor.poll().visibility,'degraded')
+
+
+    def test_record_arriving_during_collection_is_accepted(self):
+        def source(**kw):
+            self.now=1001
+            return SecuritySnapshot('ok',(self.event(1,stamp=1001),))
+        monitor=AuthenticationMonitor(clock=lambda:self.now,source=source)
+        self.assertEqual(monitor.poll().failures,1)
+
+    def test_clock_rollback_during_collection_degrades(self):
+        def source(**kw):
+            self.now=999
+            return SecuritySnapshot('ok')
+        monitor=AuthenticationMonitor(clock=lambda:self.now,source=source)
+        self.assertEqual(monitor.poll().visibility,'degraded')
