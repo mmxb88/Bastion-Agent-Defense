@@ -9,7 +9,7 @@ def main():
     if sys.platform!='win32' or len(sys.argv)!=4:
         return 2
     name,sid,expected=sys.argv[1:]
-    if not re.fullmatch(r'BastionScmLab[0-9a-f]{32}',name) or expected not in ('running','running_protected','not_installed','stopped_fault','not_installed_fault'):
+    if not re.fullmatch(r'BastionScmLab[0-9a-f]{32}',name) or expected not in ('running','running_protected','not_installed','stopped_fault','not_installed_fault','stopped_policy_fault','not_installed_policy_fault'):
         return 2
     here=Path(__file__).resolve().parent
     if not here.name.startswith('BastionScmLab-') or here.parent!=Path(os.environ['ProgramData']).resolve(strict=True):
@@ -29,13 +29,20 @@ def main():
         result=read_status(status)
         fault=expected.endswith('_fault')
         protected=expected=='running_protected'
+        policy_fault=expected.endswith('_policy_fault')
         if result.observed is None or result.visibility not in (('degraded',) if fault else ('limited','healthy')):
             return False
         if fault and (result.priority!='urgent_review' or result.evidence not in ('retained','unchanged') or not result.history or result.history[-1].priority!='urgent_review'):
             return False
         if protected and (result.priority not in ('review','urgent_review') or not result.history or not result.history[-1].categories&512):
             return False
-        if query_service().state!=('running' if protected else expected.removesuffix('_fault')):
+        if protected and dict(result.sensors or ()).get('protected_files')!='review':
+            return False
+        if policy_fault and (result.history[-1].categories&768!=768 or
+                dict(result.sensors or ()).get('protected_files')!='unavailable' or
+                dict(result.sensors or ()).get('integrity')!='matched'):
+            return False
+        if query_service().state!=('running' if protected else expected.removesuffix('_policy_fault').removesuffix('_fault')):
             return False
         fields=presentation(observe(status))
         if fields['visibility']=='Unavailable':
