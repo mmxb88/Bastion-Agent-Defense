@@ -47,7 +47,10 @@ jobs:
           test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_profile.py)" = '77433b102d26e105eb7d4dcd75df1f5af48d5a65'
           test "$(git -C source rev-parse HEAD:tests/test_windows_endpoint_state.py)" = 'a185efeeb7b5077703642ad123a5a3c83c1ec7c7'
           test "$(git -C source rev-parse HEAD:tests/test_windows_install_plan.py)" = 'e277e292bffe7a5e8196a6a47e0e3a88c1d130d3'
-          echo 'V86_CHANGED_SOURCE_AND_TEST_BLOBS=28'
+          test "$(git -C source rev-parse HEAD:bastion/durable.py)" = 'd0f088c0dd807bcf81c581d8e8ff2381f2f2cebe'
+          test "$(git -C source rev-parse HEAD:tests/test_durable.py)" = '9ca6a095c79d53be3d6674352abac8a74dfd87cc'
+          test "$(git -C source rev-parse HEAD:tests/test_split_budget.py)" = '767b0c45b03c0b85d108ff618a6e16d4915257f9'
+          echo 'V86_CHANGED_SOURCE_AND_TEST_BLOBS=31'
       - name: Prepare native Tk and virtual display
         shell: bash
         run: |
@@ -109,7 +112,10 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_profile.py) -ne '77433b102d26e105eb7d4dcd75df1f5af48d5a65') { throw 'blob mismatch tests/test_windows_endpoint_profile.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_state.py) -ne 'a185efeeb7b5077703642ad123a5a3c83c1ec7c7') { throw 'blob mismatch tests/test_windows_endpoint_state.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_install_plan.py) -ne 'e277e292bffe7a5e8196a6a47e0e3a88c1d130d3') { throw 'blob mismatch tests/test_windows_install_plan.py' }
-          Write-Output 'V86_CHANGED_SOURCE_AND_TEST_BLOBS=28'
+          if ((git -C source rev-parse HEAD:bastion/durable.py) -ne 'd0f088c0dd807bcf81c581d8e8ff2381f2f2cebe') { throw 'blob mismatch bastion/durable.py' }
+          if ((git -C source rev-parse HEAD:tests/test_durable.py) -ne '9ca6a095c79d53be3d6674352abac8a74dfd87cc') { throw 'blob mismatch tests/test_durable.py' }
+          if ((git -C source rev-parse HEAD:tests/test_split_budget.py) -ne '767b0c45b03c0b85d108ff618a6e16d4915257f9') { throw 'blob mismatch tests/test_split_budget.py' }
+          Write-Output 'V86_CHANGED_SOURCE_AND_TEST_BLOBS=31'
       - name: Full discovery Windows
         working-directory: source
         run: |
