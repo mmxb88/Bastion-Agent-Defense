@@ -56,8 +56,12 @@ class NativeRemoteLeaseTests(unittest.TestCase):
                 return WitnessClient(instance=INSTANCE, stream=STREAM,
                     client_key=client, witness_key=signer.public_key(), exchange=exchange)
 
-            def snapshot():
-                return {p.name: p.read_bytes() for p in state.iterdir()}
+            def snapshot(*, lock_held=False):
+                # Windows denies reading the locked byte, even in this process.
+                # Verify all other files while admitted and the lock separately
+                # before admission and after its release.
+                return {p.name: p.read_bytes() for p in state.iterdir()
+                        if not (lock_held and p.name == 'lock')}
 
             def outage(*args):
                 raise ConnectionError('synthetic network outage')
@@ -79,13 +83,20 @@ class NativeRemoteLeaseTests(unittest.TestCase):
                 self.assertEqual(store._anchor()[0], generation + 1)
                 lease = CoreLease(lambda: open_windows_core_remote(
                     state, sid, read, peer()))
+                lock_before = (state / 'lock').read_bytes()
                 self.assertTrue(lease.admit())
-                before = snapshot()
-                # A separately authenticated synthetic writer creates divergence
-                # while the offline core is admitted. No repair is allowed.
-                self.assertTrue(peer().advance(ZERO, ONE))
-                with self.assertRaises(AuditError):
-                    lease.shutdown()
+                try:
+                    before = snapshot(lock_held=True)
+                    # A separately authenticated synthetic writer creates divergence
+                    # while the offline core is admitted. No repair is allowed.
+                    self.assertTrue(peer().advance(ZERO, ONE))
+                    with self.assertRaises(AuditError):
+                        lease.shutdown()
+                finally:
+                    # Release the lease even if an earlier fixture assertion fails.
+                    if lease._context is not None:
+                        lease.shutdown()
+                before['lock'] = lock_before
                 self.assertEqual(snapshot(), before)
                 self.assertEqual(store._anchor()[0], generation + 1)
                 with locked(state):
