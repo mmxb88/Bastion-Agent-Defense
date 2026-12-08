@@ -28,6 +28,7 @@ class InstallPlan:
     interpreter:PureWindowsPath
     sid:str
     name:str=SERVICE
+    reader:str|None=None
 
     def __post_init__(self):
         root,interpreter=_path(self.root),_path(self.interpreter)
@@ -37,6 +38,9 @@ class InstallPlan:
             raise ValueError('dedicated virtual SID required')
         if self.name!=SERVICE:
             raise ValueError('fixed service name required')
+        if self.reader is not None:
+            from .windows_status_access import validate
+            validate(self.reader,self.sid)
         object.__setattr__(self,'root',root)
         object.__setattr__(self,'interpreter',interpreter)
 
@@ -47,11 +51,14 @@ class InstallPlan:
     def image(self,mode):
         if mode not in ('provision','run'):
             raise ValueError('invalid service mode')
-        return list2cmdline([str(self.interpreter),'-I','-B',
+        args=[str(self.interpreter),'-I','-B',
             str(self.root/'code'/'endpoint_bootstrap.py'),mode,
             '--name',self.name,'--sid',self.sid,'--asset',ASSET,
             '--state',str(self.data/'state'),'--secret-dir',str(self.data/'keys'),
-            '--status-dir',str(self.data/'status')])
+            '--status-dir',str(self.data/'status')]
+        if self.reader is not None:
+            args.extend(('--status-reader-sid',self.reader))
+        return list2cmdline(args)
 
     def register(self):
         return ('create',self.name,'binPath=',self.image('provision'),
