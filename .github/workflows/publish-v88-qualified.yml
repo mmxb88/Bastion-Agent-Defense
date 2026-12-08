@@ -1,0 +1,96 @@
+name: Publish qualified V88 alpha archive
+on:
+  push:
+    branches: [candidate-v88-protected-applications]
+    paths:
+      - '.github/workflows/publish-v88-qualified.yml'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: bastion-v88-qualified-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: mmxb88/Bastion-Agent-Defense
+      TARGET: 19c8ec787ae29560dafa631281e8fba227eb82b7
+      TAG: v0.88.0-alpha.1
+      EXPECTED: a5276ee8100369b6a57ff75ecd71c4c3eb3875d306b26482f100cdc5f8fcaae5
+      ZIP: Bastion-V88-Windows-preview.zip
+    steps:
+      - name: Verify qualification receipts and publication target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)" = "$TARGET"
+          gh api "repos/$REPO/actions/runs/48164021015" > gate.json
+          gh api "repos/$REPO/actions/runs/48164021015/jobs?per_page=100" > jobs.json
+          gh api "repos/$REPO/actions/runs/48164757326" > linux.json
+          gh api "repos/$REPO/actions/runs/48167459390" > tree.json
+          gh api "repos/$REPO/actions/artifacts/16219621346" > artifact.json
+          python - <<'PY'
+          import json
+          def read(p):
+              with open(p) as f: return json.load(f)
+          gate=read('gate.json')
+          assert gate['head_sha']=='6f71abaf51c480eceb7893796af8fd1ab63ee93e' and gate['status']=='completed'
+          jobs={j['name']:j['conclusion'] for j in read('jobs.json')['jobs']}
+          assert all(jobs.get(n)=='success' for n in ('regression (windows-2025)','package','native (code)','native (policy)'))
+          for name,sha in [('linux.json','22bf4199d3d20e585008bdb8eeef8819593d0c34'),('tree.json','a2643085c878ca3e8f59d6000b496ec64d7f1c16')]:
+              data=read(name)
+              assert data['head_sha']==sha and data['conclusion']=='success'
+          a=read('artifact.json')
+          assert not a['expired'] and a['workflow_run']['id']==48164021015 and a['digest']=='sha256:eafe1239f3336fb1803aa9060bab939d8f540cb0b01d590702c1770bd839ce62'
+          print('QUALIFICATION_RECEIPTS_VERIFIED=OK')
+          PY
+          git init source
+          git -C source fetch --depth=1 "https://github.com/$REPO.git" 2a1ef614831a35ee21b474d09d70e464997445ba "$TARGET"
+          git -C source diff --name-only 2a1ef614831a35ee21b474d09d70e464997445ba "$TARGET" | sort > actual.txt
+          printf '%s\n' README.md docs/v88-release-gate.md | sort > expected.txt
+          cmp actual.txt expected.txt
+      - name: Retrieve the exact qualified archive and verify checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download 48164021015 --repo "$REPO" --name Bastion-V88-exact-release-candidate --dir package
+          test "$(stat -c %s "package/$ZIP")" = 4465443
+          test "$(sha256sum "package/$ZIP" | cut -d ' ' -f 1)" = "$EXPECTED"
+          cd package
+          test "$(tr -d '\r' < SHA256SUMS.txt)" = "$EXPECTED  $ZIP"
+          sha256sum -c SHA256SUMS.txt
+      - name: Create draft then verify uploaded distribution before publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          Qualified experimental Windows source preview. Not signed; authorized isolated evaluation only.
+
+          V0.88 adds optional administrator-pinned external application file integrity observation and retained urgent policy-integrity alerts. No kernel protection or ARTEX-specific effectiveness claim.
+
+          Windows regression: 1,100 passed, 109 conditional skips. Linux regression: 1,114 passed, 95 conditional skips after test-fixture cleanup. Both final regressions reported zero failures/errors. The exact distribution passed both independent native Windows fault scenarios.
+
+          Package: Windows x64, CPython 3.12 native dependencies. SHA-256: a5276ee8100369b6a57ff75ecd71c4c3eb3875d306b26482f100cdc5f8fcaae5.
+
+          Qualification: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48164021015
+          Linux recovery: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48164757326
+          Source verification: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48167459390
+          EOF
+          gh release create "$TAG" "package/$ZIP" package/SHA256SUMS.txt --repo "$REPO" --target "$TARGET" --draft --prerelease --title "Bastion V0.88 — qualified alpha preview" --notes-file notes.md
+          gh release download "$TAG" --repo "$REPO" --dir downloaded --pattern "$ZIP" --pattern SHA256SUMS.txt
+          cmp "package/$ZIP" "downloaded/$ZIP"
+          cmp package/SHA256SUMS.txt downloaded/SHA256SUMS.txt
+          test "$(sha256sum "downloaded/$ZIP" | cut -d ' ' -f 1)" = "$EXPECTED"
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease
+          gh release view "$TAG" --repo "$REPO" --json url,isDraft,isPrerelease,tagName
+      - name: Verify public release asset without authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --output public.zip "https://github.com/$REPO/releases/download/$TAG/$ZIP"
+          test "$(sha256sum public.zip | cut -d ' ' -f 1)" = "$EXPECTED"
+          test "$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$TARGET"
+          echo "PUBLIC_RELEASE_SHA256_VERIFIED=$EXPECTED"
