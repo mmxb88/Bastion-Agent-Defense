@@ -34,23 +34,30 @@ def _locations(paths,*,new):
     return roots
 
 
-def run(mode,name,sid,asset,storage,secrets,reports):
+def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None):
     if (mode not in ('provision','run') or type(name) is not str
             or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',name) or not _identifier(asset)):
         raise ValueError('invalid service configuration')
+    if reader is not None:
+        from .windows_status_access import validate
+        validate(reader,sid)
     if mode=='provision':
         def admit():
             _require_service_identity(sid)
             roots=_locations((storage,secrets,reports),new=True)
             state.provision(roots[0],roots[1],sid,name,asset)
-            status.provision(roots[2])
+            if reader is None:
+                status.provision(roots[2])
+            else:
+                status.provision(roots[2],reader=reader)
             return True
         return run_scm(name,admit,lambda:True)
     active=[]
     def admit():
         _require_service_identity(sid)
         roots=_locations((storage,secrets,reports),new=False)
-        sink=status.StatusSink(roots[2])
+        sink=(status.StatusSink(roots[2]) if reader is None else
+              status.StatusSink(roots[2],reader=reader))
         service=persistent_service(name,roots[0],roots[1],sid,asset,sink)
         if service.admit() is not True:
             raise RuntimeError('endpoint admission refused')
@@ -68,10 +75,11 @@ def main(argv=None):
     parser.add_argument('mode',choices=('provision','run'))
     for flag in ('name','sid','asset','state','secret-dir','status-dir'):
         parser.add_argument('--'+flag,required=True)
+    parser.add_argument('--status-reader-sid')
     args=parser.parse_args(argv)
     try:
         return run(args.mode,args.name,args.sid,args.asset,args.state,
-                   args.secret_dir,args.status_dir)
+                   args.secret_dir,args.status_dir,reader=args.status_reader_sid)
     except Exception:
         # Never print keys, file contents, or exception details.
         return 2
