@@ -1,0 +1,53 @@
+name: Publish exact qualified V87 prerelease
+on:
+  push:
+    branches: [candidate-v87-endpoint-dashboard]
+    paths: ['.github/workflows/publish-v87-preview.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: mmxb88/Bastion-Agent-Defense
+    steps:
+      - name: Verify qualified run and immutable release target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/48149968288 --jq .conclusion)" = success
+          test "$(gh api repos/$GH_REPO/actions/runs/48149968288 --jq .head_sha)" = 50de5d41a951f7cc3eacd77d5f2817d2d8407601
+          test "$(gh api repos/$GH_REPO/actions/runs/48146214345 --jq .conclusion)" = success
+          test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = 2ef59032bd2f80ef4ab863afa1cb5adeb053a146
+          test "$(gh api repos/$GH_REPO/actions/artifacts/16209918848 --jq .digest)" = sha256:acadcf819ab29f38d743384f7c66f6eaabbdf043447d02fc5b97afe8774cb5f6
+          if gh release view v0.87.0-alpha.1 >/dev/null 2>&1; then echo 'Release already exists; refusing replacement'; exit 1; fi
+      - name: Download and verify exact artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download 48149968288 --name Bastion-V87-Windows-preview --dir qualified
+          cd qualified
+          echo 'b325b6b4a7007208b83fb8257c93ea6abea43f0ae9451d530a7c5e0b43dd9c5e  Bastion-V87-Windows-preview.zip' | sha256sum -c -
+          test "$(stat -c %s Bastion-V87-Windows-preview.zip)" = 4458957
+          printf '%s\n' 'b325b6b4a7007208b83fb8257c93ea6abea43f0ae9451d530a7c5e0b43dd9c5e  Bastion-V87-Windows-preview.zip' > SHA256SUMS.txt
+          unzip -t Bastion-V87-Windows-preview.zip
+      - name: Publish experimental prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          Experimental unsigned source preview; isolated authorized evaluation only.
+
+          - Windows Server 2025: 1,080 passed, 109 conditional skips.
+          - Ubuntu 24.04: 1,094 passed, 95 conditional skips.
+          - Native package 0.87.0a1 installation, restart, operator access isolation and integrity-drift scenario passed separately.
+          - The attached ZIP is the exact qualified artifact, not a newly rebuilt binary.
+          - No claim of production readiness, host-wide enforcement or effectiveness against real malware/ARTEX.
+
+          [Qualification and limitations](https://github.com/mmxb88/Bastion-Agent-Defense/blob/2ef59032bd2f80ef4ab863afa1cb5adeb053a146/docs/v87-release-gate.md)
+          EOF
+          gh release create v0.87.0-alpha.1 qualified/Bastion-V87-Windows-preview.zip qualified/SHA256SUMS.txt --target 2ef59032bd2f80ef4ab863afa1cb5adeb053a146 --title 'Bastion V0.87 — Windows endpoint defense preview' --notes-file notes.md --prerelease
+          gh release view v0.87.0-alpha.1 --json tagName,isPrerelease,url,assets
