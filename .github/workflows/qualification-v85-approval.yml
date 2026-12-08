@@ -1,4 +1,4 @@
-name: One-off V85 witnessed endpoint evidence qualification
+name: One-off V85 endpoint crash qualification
 on:
   push:
     branches: [candidate-v85-controlled-containment]
@@ -51,11 +51,12 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/audit.py) -ne 'f61af62f406eefcbdc1d50e9506de48e9f4bd6b3') { throw 'audit dependency mismatch' }
           if ((git -C source rev-parse HEAD:bastion/checkpoint_store.py) -ne '8efaba13f2f88d80feba1aa3b822679194869a62') { throw 'anchor dependency mismatch' }
           if ((git -C source rev-parse HEAD:bastion/witness.py) -ne '704099967220cd2513aa8dc469fc1908d94c3810') { throw 'witness dependency mismatch' }
-      - name: Witnessed endpoint evidence and native regression qualification
+          if ((git -C source rev-parse HEAD:tests/test_endpoint_journal_crash.py) -ne '0875d7a8dbad17c2d5d3b72a63b8208b60c3b824') { throw 'crash fixture mismatch' }
+      - name: Endpoint crash and native regression qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V85_APPROVAL_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint','test_windows_security_log','test_authentication_review','test_endpoint_review','test_process_review','test_defensive_lab','test_endpoint_journal']); assert s.countTestCases()==119; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==119 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin','test_managed_tcp','test_windows_owned_job.NativeOwnedJobTests','test_controlled_job','test_controlled_endpoint','test_windows_security_log','test_authentication_review','test_endpoint_review','test_process_review','test_defensive_lab','test_endpoint_journal','test_endpoint_journal_crash']); assert s.countTestCases()==124; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==124 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
