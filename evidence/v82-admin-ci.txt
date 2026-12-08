@@ -1,0 +1,20 @@
+V82 required remote administrative admission — 2026-12-07 (Quebec)
+Candidate: a2b276b38d1f226552a74335a2c1f61e26d192da
+Run: https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47958302710
+Job: 147113803170
+Linux x86_64, CPython 3.12.3.
+Ran 59 tests in 10.938 seconds, OK, zero skips.
+Ten required source blobs verified.
+Four new tests used actual encrypted sample state, persistent containment,
+authenticated Admin commands, replay reservation and administrative audit.
+The synthetic containment was revoked; the resulting audit sequence 2
+persisted on reopen. Restoring all local sample files to their previous
+bytes was rejected by the explicitly required remote admission.
+The legacy local-only admission still accepted the coherent restored
+state; trusted profile selection and pinned keys outside restorable state
+are essential. This is not a global downgrade-resistant profile.
+Absent witness, wrong stream and simulated network outage were refused.
+Ten historical local administration tests passed.
+Remote exchange in these integration tests is in-process; other tests
+exercise loopback HTTPS. No separate machine, native Windows service,
+production deployment or ARTEX efficacy qualified.
