@@ -28,7 +28,7 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '78d62ba6d251c260ffe3d97d0df09b4e64de7137') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '93ae55d06f1e2d29d20ab551909df708a78448b3') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
           if ((git -C source rev-parse HEAD:deploy/windows/endpoint_bootstrap.py) -ne '1f4c871ba653fe4f4bdf83ea28644ccb631b6dbe') { throw 'blob mismatch deploy/windows/endpoint_bootstrap.py' }
-          if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne '26e51a94f0dc28d30b298acda6291189c53a5bbe') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne 'c27e8a2edf40199a0e5a46088d68e5852d1084c2') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_install_plan.py) -ne 'e277e292bffe7a5e8196a6a47e0e3a88c1d130d3') { throw 'blob mismatch tests/test_windows_install_plan.py' }
           if ((git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py) -ne 'd6b57a983191143cee1b9b0cdbc93783279a8e24') { throw 'blob mismatch tests/test_native_endpoint_installer.py' }
       - name: Explicit native install, restart, unregister qualification
@@ -36,6 +36,8 @@ jobs:
         env:
           BASTION_ENDPOINT_INSTALL_LAB: '1'
         run: |
+          python -m py_compile deploy/windows/install_endpoint.py deploy/windows/endpoint_bootstrap.py bastion/windows_install_plan.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:BASTION_SCM_STAGE = "$env:RUNNER_TEMP\bastion-v86-packages"
           python -m pip install --disable-pip-version-check --target "$env:BASTION_SCM_STAGE" .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
