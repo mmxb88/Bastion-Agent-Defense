@@ -1,6 +1,6 @@
 # V0.88 — candidate release gate
 
-Status: **Unreleased alpha candidate. Windows and Linux full regressions and exact-archive native gates passed; final release tree verification pending.**
+Status: **Qualified alpha source preview. Windows and Linux full regressions, exact-archive native gates and clean release tree verification passed. Permanent distribution publication is a separate gate.**
 
 ## Inputs and evidence
 
@@ -24,9 +24,9 @@ No automatic policy enrollment from current contents, reference normalization, r
 
 ## Publication tree check
 
-The original gate logged 538 tracked entries, including 118 under `bastion/`, 171 under `tests/`, and four under `deploy/windows/`. GitHub comparison of the exact gate commit against the preliminary clean branch before this update returned only three removed temporary workflows, the README change and this documentation addition; no runtime or packaging path changed. This is a GitHub comparison, not an independent per-file rehash of a downloaded checkout. The Linux test-only fix has been incorporated; both full regression results are recorded; final tree verification remains pending.
+The original gate logged 538 tracked entries, including 118 under `bastion/`, 171 under `tests/`, and four under `deploy/windows/`. GitHub comparison of the exact gate commit against the preliminary clean branch before this update returned only three removed temporary workflows, the README change and this documentation addition; no runtime or packaging path changed. This is a GitHub comparison, not an independent per-file rehash of a downloaded checkout. The Linux test-only fix has been incorporated. [Complete Git tree verification](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48167459390) passed for `2a1ef614831a35ee21b474d09d70e464997445ba`: 536 entries, 534 exact qualified blob/mode entries, two reviewed documentation files, no unexpected paths or mismatches. Subsequent documentation-only status updates do not change runtime, tests or packaging.
 
-## Remaining release gates
+## Release gate checklist
 
 1. Record exact full Windows and Linux discovery, passes, skips and failures from the gate workflow; compare exclusions against the V0.87 baseline. Do not treat a skipped native scenario as a pass.
 2. Confirm both native scenarios passed on the same inner ZIP digest, including authenticated urgent policy evidence retention after restoration.
@@ -34,4 +34,4 @@ The original gate logged 538 tracked entries, including 118 under `bastion/`, 17
 4. Update release documentation with actual final results. Preserve V0.87 and the qualification branch.
 5. Publish the exact retained inner ZIP and checksum only after all gates pass; verify the permanent release asset digest. Label as unsigned alpha for authorized isolated evaluation only. No paid services or deployment to a user machine.
 
-This document records candidate status and is not authorization to publish before the remaining gates pass.
+The source qualification gates are complete. Permanent distribution publication requires verification of the exact retained archive and its public asset SHA-256.
