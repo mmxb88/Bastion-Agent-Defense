@@ -49,6 +49,33 @@ class ProjectionTests(unittest.TestCase):
         failed=decode(_encode(EndpointReport('degraded',evidence='unavailable')))
         self.assertEqual(presentation(Observation(ServiceState('stopped'),failed,'historical'))['history_state'],'History unavailable')
 
+    def test_protected_file_sensor_and_history_schema(self):
+        from bastion.protected_file_review import ProtectedFileReview
+        current=EndpointReport('limited','review',triage='review',evidence='retained',
+            evidence_sequence=1,protected_files=ProtectedFileReview('review',changed=1))
+        entries=(RetainedAlert('limited','review','review',1,512),)
+        raw=_encode(current,history=entries)
+        self.assertEqual(json.loads(raw)['schema'],5)
+        status=decode(raw)
+        self.assertEqual(dict(status.sensors)['protected_files'],'review')
+        self.assertEqual(status.history,entries)
+        fields=presentation(Observation(ServiceState('running'),status,'recent_unverified'))
+        self.assertEqual(fields['sensor_states']['protected_files'],'review')
+        self.assertIn('Protected files',fields['history_rows'][0][-1])
+
+    def test_protected_file_schema_without_history(self):
+        from bastion.protected_file_review import ProtectedFileReview
+        current=EndpointReport('degraded',evidence='unavailable',
+                               protected_files=ProtectedFileReview('unavailable',unavailable=1))
+        raw=_encode(current)
+        self.assertEqual(json.loads(raw)['schema'],5)
+        self.assertIsNone(decode(raw).history)
+        self.assertEqual(dict(decode(raw).sensors)['protected_files'],'unavailable')
+        data=json.loads(raw)
+        del data['sensors']['protected_files']
+        with self.assertRaises(ValueError):
+            decode(json.dumps(data).encode('ascii'))
+
     def test_latest_first_presentation(self):
         status=decode(_encode(report(2),history=(alert(1),alert(2))))
         fields=presentation(Observation(ServiceState('running'),status,'recent_unverified'))
@@ -79,10 +106,15 @@ class NativeProjectionTests(unittest.TestCase):
                 refresh()
                 self.assertEqual(len(panel.history.get_children()),2)
                 self.assertEqual(str(panel.history.item(panel.history.get_children()[0],'values')[0]),'2')
+                from bastion.protected_file_review import ProtectedFileReview
+                self.assertTrue(sink(EndpointReport('limited',evidence='verified',protected_files=ProtectedFileReview('matched',matched=1)),history=()))
+                refresh()
+                self.assertEqual(panel.sensor_values['protected_files'].get(),'Matched')
                 self.assertTrue(sink(EndpointReport('degraded',evidence='unavailable')))
                 refresh()
                 self.assertEqual(len(panel.history.get_children()),0)
                 self.assertEqual(panel.history_state.get(),'History unavailable')
+                self.assertEqual(panel.sensor_values['protected_files'].get(),'Not Reported')
             finally:
                 window.destroy()
         print('ENDPOINT_HISTORY_ATOMIC_TK=OK',flush=True)
