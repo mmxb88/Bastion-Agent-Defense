@@ -46,6 +46,12 @@ def presentation(result):
                 fields['observed']=datetime.fromtimestamp(report.observed,timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
             except (ValueError,OSError,OverflowError):
                 fields['observed']='Invalid timestamp'
+    fields['history_state']='History unavailable'
+    fields['history_rows']=()
+    if report is not None and report.history is not None:
+        fields['history_state']=('Reported retained summaries (not independently authenticated)' if report.history else 'No retained alerts reported')
+        fields['history_rows']=tuple((str(a.sequence),a.priority.replace('_',' ').title(),
+            a.visibility.title(),a.triage.replace('_',' ').title()) for a in reversed(report.history))
     return fields
 
 
@@ -61,7 +67,7 @@ class Dashboard:
         self.timer=None
         self.values={}
         window.title('Bastion | Endpoint observation')
-        window.minsize(680,460)
+        window.minsize(780,650)
         frame=ttk.Frame(window,padding=24)
         frame.pack(fill='both',expand=True)
         ttk.Label(frame,text='BASTION / ENDPOINT',font=('TkDefaultFont',17,'bold')).pack(anchor='w')
@@ -77,6 +83,20 @@ class Dashboard:
             ttk.Label(fields,text=label).grid(row=row,column=0,sticky='nw',pady=4,padx=(0,20))
             ttk.Label(fields,textvariable=self.values[key],wraplength=360).grid(row=row,column=1,sticky='nw',pady=4)
         fields.columnconfigure(1,weight=1)
+        history_frame=ttk.LabelFrame(frame,text='Recent retained alerts (maximum 20)',padding=8)
+        history_frame.pack(fill='both',expand=True,pady=(12,0))
+        self.history_state=tk.StringVar(value='History unavailable')
+        ttk.Label(history_frame,textvariable=self.history_state,wraplength=680).pack(anchor='w')
+        table_frame=ttk.Frame(history_frame)
+        table_frame.pack(fill='both',expand=True)
+        self.history=ttk.Treeview(table_frame,columns=('sequence','priority','visibility','triage'),show='headings',height=6,selectmode='none')
+        for key,title,width in (('sequence','Sequence',90),('priority','Priority',150),('visibility','Visibility',130),('triage','Triage',150)):
+            self.history.heading(key,text=title)
+            self.history.column(key,width=width,anchor='w')
+        scroll=ttk.Scrollbar(table_frame,orient='vertical',command=self.history.yview)
+        self.history.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right',fill='y')
+        self.history.pack(side='left',fill='both',expand=True)
         self.message=tk.StringVar(value='Read-only access; no keys or audit records opened.')
         ttk.Label(frame,textvariable=self.message,wraplength=620).pack(anchor='w',pady=(12,6))
         ttk.Label(frame,text='A running service or recent status does not prove protection. Status is not signed evidence.',wraplength=620).pack(anchor='w')
@@ -116,6 +136,11 @@ class Dashboard:
             return
         for key,value in self.values.items():
             value.set(result.get(key,'Unavailable') if result else 'Unavailable')
+        self.history.delete(*self.history.get_children())
+        self.history_state.set(result['history_state'] if result else 'History unavailable')
+        if result:
+            for entry in result['history_rows']:
+                self.history.insert('','end',values=entry)
         self.message.set('Observation complete; read-only.' if result else 'Observation unavailable.')
         self.busy=False
         self.button.configure(state='normal')
