@@ -1,6 +1,7 @@
 """Explicit disposable VM opt-in; never install on the user's machine."""
 import os
 import hashlib
+import json
 import tempfile
 import shutil
 import uuid
@@ -68,6 +69,7 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                     self.fail('service admission refused')
                 time.sleep(.25)
             self.fail('service state deadline exceeded')
+        protected_fixture=None
         operator=None
         operator_sid=None
         operator_root=None
@@ -129,6 +131,21 @@ class NativeEndpointInstallerTests(unittest.TestCase):
             finally:
                 extra.unlink()
             print('ENDPOINT_INSTALL_TAMPER_REFUSED=OK',flush=True)
+            if os.environ.get('BASTION_INSTALL_PROTECTED_LAB')=='1':
+                self.assertIsNotNone(operator)
+                app=Path(tempfile.mkdtemp(prefix='BastionAppLab-',dir=os.environ['ProgramData'])).resolve()
+                sid=re.search(r'S-1-5-80-(?:\\d+-){4}\\d+',command(str(sc),'showsid',name).stdout).group(0)
+                command(str(system/'icacls.exe'),str(app),'/inheritance:r','/grant:r',
+                        '*S-1-5-32-544:(OI)(CI)F','*S-1-5-18:(OI)(CI)F','*'+sid+':(OI)(CI)RX')
+                protected_fixture=app/'fixture.txt'
+                protected_fixture.write_bytes(b'approved')
+                policy=Path(temporary.name)/'protected.json'
+                raw=json.dumps(dict(schema=1,root=str(app),files={'fixture.txt':hashlib.sha256(b'approved').hexdigest()})).encode('utf-8')
+                policy.write_bytes(raw)
+                policy_pin=hashlib.sha256(raw).hexdigest()
+                invoke(*args,'--manifest-sha256',pin,'--protected-policy',str(policy),'--protected-policy-sha256','0'*64,expected=2)
+                self.assertFalse(root.exists())
+                args+=('--protected-policy',str(policy),'--protected-policy-sha256',policy_pin)
             if operator is not None:
                 args+=('--status-reader-sid',operator_sid)
             invoke(*args,'--manifest-sha256',pin)
@@ -142,11 +159,15 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                 print('ENDPOINT_INSTALLED_OPERATOR_READ_AND_DENIAL=OK',flush=True)
             command(str(sc),'stop',name)
             wait_for(1)
+            if protected_fixture is not None:
+                protected_fixture.write_bytes(b'changed during stop')
             command(str(sc),'start',name)
             wait_for(4)
             print('ENDPOINT_INSTALL_RESTART=OK',flush=True)
             if operator is not None:
-                operator_probe('running')
+                operator_probe('running_protected' if protected_fixture is not None else 'running')
+                if protected_fixture is not None:
+                    print('ENDPOINT_PROTECTED_FILE_RESTART_DRIFT=OK',flush=True)
                 print('ENDPOINT_INSTALLED_OPERATOR_RESTART=OK',flush=True)
             integrity_lab=os.environ.get('BASTION_INSTALL_INTEGRITY_LAB')=='1'
             if integrity_lab:
