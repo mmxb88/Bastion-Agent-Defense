@@ -1,0 +1,67 @@
+name: V86 offline preview package qualification
+on:
+  push:
+    branches: [candidate-v86-endpoint-service]
+    paths:
+      - '.github/workflows/qualification-v86-preview.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:deploy/windows/build_preview.py) -ne 'abf3c7b82d24387fd5303a40c767a4aca162d137') { throw 'blob mismatch deploy/windows/build_preview.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/install_endpoint.py) -ne '1b5384ddba9e029e0ccf332f66eec0f457613d77') { throw 'blob mismatch deploy/windows/install_endpoint.py' }
+          if ((git -C source rev-parse HEAD:deploy/windows/endpoint_bootstrap.py) -ne '1f4c871ba653fe4f4bdf83ea28644ccb631b6dbe') { throw 'blob mismatch deploy/windows/endpoint_bootstrap.py' }
+          if ((git -C source rev-parse HEAD:bastion/distribution_manifest.py) -ne 'c12d73ff54f129d7dd428677a49523bb0c4ba1dc') { throw 'blob mismatch bastion/distribution_manifest.py' }
+          if ((git -C source rev-parse HEAD:tests/test_native_endpoint_installer.py) -ne 'c1187463aa5c821ac0d6b01b2db022bcf6c307a6') { throw 'blob mismatch tests/test_native_endpoint_installer.py' }
+      - name: Build two identical archives from same staged bytes
+        working-directory: source
+        run: |
+          $stage = "$env:RUNNER_TEMP\bastion-v86-packages"
+          python -B -m pip install --disable-pip-version-check --no-compile --target "$stage" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $out = "$env:RUNNER_TEMP\bastion-preview"
+          New-Item -ItemType Directory -Path $out | Out-Null
+          $zip = "$out\Bastion-V86-Windows-preview.zip"
+          $other = "$env:RUNNER_TEMP\Bastion-repeat.zip"
+          python -B deploy/windows/build_preview.py --stage "$stage" --output "$zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B deploy/windows/build_preview.py --stage "$stage" --output "$other"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          if ($hash -ne (Get-FileHash -Algorithm SHA256 $other).Hash.ToLowerInvariant()) { throw 'archive reproducibility mismatch' }
+          "$hash  Bastion-V86-Windows-preview.zip" | Set-Content -Encoding ascii "$out\SHA256SUMS.txt"
+          Write-Host "ENDPOINT_PREVIEW_IDENTICAL_INPUT_ZIP=OK $hash"
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\bastion-extracted"
+      - name: Qualify the extracted candidate on native SCM
+        working-directory: source
+        env:
+          BASTION_ENDPOINT_INSTALL_LAB: '1'
+        run: |
+          $env:BASTION_INSTALL_PREVIEW = "$env:RUNNER_TEMP\bastion-extracted"
+          $env:BASTION_SCM_STAGE = "$env:RUNNER_TEMP\bastion-v86-packages"
+          $env:PYTHONPATH = "$PWD\tests;$env:BASTION_SCM_STAGE"
+          Set-Location $env:RUNNER_TEMP
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_native_endpoint_installer.NativeEndpointInstallerTests'); assert not loader.errors and s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain qualified preview archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Bastion-V86-Windows-preview
+          path: ${{ runner.temp }}/bastion-preview/
+          if-no-files-found: error
+          retention-days: 7
