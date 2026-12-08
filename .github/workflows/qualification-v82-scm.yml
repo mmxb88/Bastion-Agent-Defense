@@ -1,0 +1,55 @@
+name: One-off V82 actual SCM mandatory remote TLS witness
+on:
+  push:
+    branches: [candidate-v82-remote-witness]
+    paths:
+      - '.github/workflows/qualification-v82-scm.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-2025
+    timeout-minutes: 22
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate and verify source blobs
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_combined_fixture.py) -ne 'db35dac3f1aa253928c40c36ad7f5ebb2646ace1') { throw 'tests/scm_combined_fixture.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/scm_remote_host.py) -ne '7d87ac1db0904a76f2c94ba05b010dcb1588040c') { throw 'tests/scm_remote_host.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_remote.py) -ne '3e404c06853b501893e0a0e1250f1021c7a56f27') { throw 'tests/test_native_scm_remote.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_native_scm_smoke.py) -ne '39d30196b545b7d6a8ebd760c05b1ab7ac9aa7a0') { throw 'tests/test_native_scm_smoke.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_scm.py) -ne 'a1f210814bfef3c4d6a6f6066f62334a54f29f73') { throw 'bastion/windows_scm.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/service_core.py) -ne '3244ceceb4679ea78b5118a0f2aaa2fffd6c3d84') { throw 'bastion/service_core.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_remote_host.py) -ne '367c81fb20e2c6f173a680e2fa241ad6b4eed32a') { throw 'bastion/windows_remote_host.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_remote_profile.py) -ne 'eda768ebf68c15c09035ffa1288255ed02b8e446') { throw 'bastion/windows_remote_profile.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_service_secret.py) -ne '7c52e30b977914c87531f28a2653936b87ab9399') { throw 'bastion/windows_service_secret.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/local_admin.py) -ne 'bd8e57034e12e70c61c55d6f4a37290f1e82661d') { throw 'bastion/local_admin.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/remote_checkpoint.py) -ne '1ef2b29d9eb4c091e306e23bc9373be3298ccd00') { throw 'bastion/remote_checkpoint.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/remote_witness_protocol.py) -ne '667edda002ad38f5551ee56839fcc8743f0c2081') { throw 'bastion/remote_witness_protocol.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/remote_witness_client.py) -ne '5fb7196838a11b1fa015836b73d6d769753eca23') { throw 'bastion/remote_witness_client.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/remote_witness_store.py) -ne '234d8c4d7266bcd71066092f08b668b3e28558a2') { throw 'bastion/remote_witness_store.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/remote_witness_https.py) -ne '920160087cfe0e10f0646ce276e9f41e25375695') { throw 'bastion/remote_witness_https.py blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/remote_witness_server.py) -ne '4324bc69498a88a648d7940879d93f73d3f07c6a') { throw 'bastion/remote_witness_server.py blob mismatch' }
+      - name: Qualify actual mandatory witness SCM service and outage refusal
+        working-directory: source
+        env:
+          BASTION_SCM_REMOTE: '1'
+        run: |
+          python -c "import sys,os,platform; assert sys.platform=='win32' and os.name=='nt'; print('V82_SCM_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:BASTION_SCM_STAGE = "$env:RUNNER_TEMP\bastion-v82-packages"
+          python -m pip install --disable-pip-version-check --target "$env:BASTION_SCM_STAGE" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          Set-Location $env:RUNNER_TEMP
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromName('test_native_scm_remote.RemoteScmTests'); assert s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
