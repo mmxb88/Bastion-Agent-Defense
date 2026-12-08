@@ -49,6 +49,8 @@ class _Job:
         self._set=bind('SetInformationJobObject',[w.HANDLE,ctypes.c_int,ctypes.c_void_p,w.DWORD],w.BOOL)
         self._query=bind('QueryInformationJobObject',[w.HANDLE,ctypes.c_int,ctypes.c_void_p,w.DWORD,ctypes.POINTER(w.DWORD)],w.BOOL)
         self._assign=bind('AssignProcessToJobObject',[w.HANDLE,w.HANDLE],w.BOOL)
+        self._member=bind('IsProcessInJob',[w.HANDLE,w.HANDLE,ctypes.POINTER(w.BOOL)],w.BOOL)
+        self._bool=w.BOOL
         self._close=bind('CloseHandle',[w.HANDLE],w.BOOL)
         self._peek=bind('PeekNamedPipe',[w.HANDLE,ctypes.c_void_p,w.DWORD,ctypes.c_void_p,ctypes.POINTER(w.DWORD),ctypes.c_void_p],w.BOOL)
         self._dword=w.DWORD
@@ -68,11 +70,30 @@ class _Job:
         try:
             if not self._set(self._handle,2,ctypes.byref(limits),ctypes.sizeof(limits)):
                 raise ctypes.WinError(ctypes.get_last_error())
-            actual=self._limits()
-            if not self._query(self._handle,2,ctypes.byref(actual),ctypes.sizeof(actual),None):
+            self._verify_limit(count)
+        except Exception:
+            self._fault=True
+            raise
+
+    def _verify_limit(self,count):
+        actual=self._limits()
+        if not self._query(self._handle,2,ctypes.byref(actual),ctypes.sizeof(actual),None):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if actual.flags!=8 or actual.active!=count:
+            raise RuntimeError('job limit verification failed')
+
+    def verify(self,restricted):
+        """Read back expected native limit and exact retained worker membership."""
+        if (type(restricted) is not bool or self._fault or not self._handle
+                or self._child is None or self._child.poll() is not None):
+            raise RuntimeError('owned job unavailable')
+        try:
+            member=self._bool()
+            if not self._member(int(self._child._handle),self._handle,ctypes.byref(member)):
                 raise ctypes.WinError(ctypes.get_last_error())
-            if actual.flags!=8 or actual.active!=count:
-                raise RuntimeError('job limit verification failed')
+            if not member.value:
+                raise RuntimeError('owned worker membership mismatch')
+            self._verify_limit(1 if restricted else 2)
         except Exception:
             self._fault=True
             raise
@@ -85,6 +106,7 @@ class _Job:
         # kernel object. No PID lookup or attachment to existing processes.
         if self._child.poll() is not None or not self._assign(self._handle,int(self._child._handle)):
             raise RuntimeError('owned worker job assignment failed')
+        self.verify(False)
 
     def restrict(self,enabled):
         if type(enabled) is not bool or self._child is None or self._child.poll() is not None:
