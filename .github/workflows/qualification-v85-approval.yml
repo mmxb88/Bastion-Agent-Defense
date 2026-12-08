@@ -1,0 +1,39 @@
+name: One-off V85 process approval qualification
+on:
+  push:
+    branches: [candidate-v85-controlled-containment]
+    paths:
+      - '.github/workflows/qualification-v85-approval.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Retrieve exact candidate
+        run: |
+          git init source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/process_approval.py) -ne '620ecf5c9d7dbb60ee10ee4cedc5f59c53514028') { throw 'approval mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_process_approval.py) -ne '0bbc4c54d4c058c576cafd5e1016ce852496d1b5') { throw 'fixture mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/admin.py) -ne 'db5d8ca985ca35213ae40b949b249ae2287e3a26') { throw 'admin mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/containment.py) -ne 'a7beea3728a2d5611c520072905c8ef2f8a61711') { throw 'containment mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_process_identity.py) -ne '54d1218be8268cd6dc2b35b98848c51b9e9dd987') { throw 'identity mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_admin.py) -ne '6e89d2db081c9e6d7d9e2ccfee929061349b84c3') { throw 'admin test mismatch' }
+      - name: Native approval and administrative regression
+        working-directory: source
+        run: |
+          python -c "import sys,platform; assert sys.platform=='win32'; print('V85_APPROVAL_PLATFORM',sys.version,platform.platform(),platform.machine())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "$PWD\tests"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_process_approval','test_admin']); assert s.countTestCases()==31; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==31 and not r.skipped"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
