@@ -1,0 +1,7 @@
+V86 persistent endpoint host lifecycle
+Commit 37718aef0dbaf2bc52f629eeff928f8ea252c86e
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48098363478
+Job 147590600932
+34 passed, zero skips, 42.853s.
+ENDPOINT_DPAPI_STATE_REOPEN=OK
+Lease lifecycle tested through callback fixtures, plus native Windows storage and DPAPI tests under runner identity. Separate dedicated SCM restart qualification required.

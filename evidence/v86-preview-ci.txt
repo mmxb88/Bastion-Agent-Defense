@@ -1,0 +1,15 @@
+V86 experimental Windows ZIP preview
+Commit 13ce45da1e9abfbac5522fc4c3a22c64797da54d
+Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48103011159
+Job 147607102691
+Archive Bastion-V86-Windows-preview.zip, 4423558 bytes
+SHA256 0aeb49028d980726dd549091e85b28aa78316d291c6f94b420d28056e6024353
+Manifest SHA256 7f53609e6241913e1e7cf1f21ed6ffd353b05a0ae9ebd693ebb8df33d3ec455b
+Two ZIPs built from identical staged bytes matched exactly.
+Native extracted installation, wrong pin and extra file refusal, restart and
+unregister preserving installation root passed, 1 test, 54.576s, zero skips.
+Actions artifact 16186694280, expires 2026-12-15 16:13:42 UTC.
+Not a signed distribution. Requires compatible trusted Python and stable
+administrator-controlled extraction. Identical input archive reproducibility
+does not establish reproducibility of dependency resolution or wheel builds.
+Not yet full V86 cross-platform release qualification.
