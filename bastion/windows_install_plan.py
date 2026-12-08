@@ -29,6 +29,7 @@ class InstallPlan:
     sid:str
     name:str=SERVICE
     reader:str|None=None
+    code_pin:str|None=None
 
     def __post_init__(self):
         root,interpreter=_path(self.root),_path(self.interpreter)
@@ -38,6 +39,8 @@ class InstallPlan:
             raise ValueError('dedicated virtual SID required')
         if self.name!=SERVICE:
             raise ValueError('fixed service name required')
+        if self.code_pin is not None and (type(self.code_pin) is not str or not re.fullmatch(r'[0-9a-f]{64}',self.code_pin)):
+            raise ValueError('invalid installed code pin')
         if self.reader is not None:
             from .windows_status_access import validate
             validate(self.reader,self.sid)
@@ -58,6 +61,8 @@ class InstallPlan:
             '--status-dir',str(self.data/'status')]
         if self.reader is not None:
             args.extend(('--status-reader-sid',self.reader))
+        if self.code_pin is not None:
+            args.extend(('--installed-code-sha256',self.code_pin))
         return list2cmdline(args)
 
     def register(self):
