@@ -1,5 +1,5 @@
 import json
-import select
+from pipe_fixture import readiness_line
 import subprocess
 import sys
 import tempfile
@@ -49,8 +49,7 @@ class HealthTests(unittest.TestCase):
             p.wait(timeout=5); p.stdin.close(); p.stdout.close()
         self.addCleanup(cleanup)
         p.stdin.write(KEY.hex().encode()+b'\n'); p.stdin.flush()
-        self.assertTrue(select.select([p.stdout],[],[],5)[0])
-        return p,int(p.stdout.readline()),root
+        return p,int(readiness_line(p)),root
 
     def test_real_guard(self):
         p,port,_ = self.child()
