@@ -6,7 +6,7 @@ co-occurrence is not causal attribution. No network or process enforcement.
 The trusted owner must poll periodically and exclusively; native calls are
 synchronous and cannot be cancelled by the duration check.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 from threading import Lock
 from time import time
@@ -28,6 +28,8 @@ class EndpointReport:
     signals: tuple = ()
     authentication: AuthenticationReview | None = None
     triage: str = 'undetermined'
+    evidence: str = 'disabled'
+    evidence_sequence: int = 0
 
 
 class EndpointReview:
@@ -36,13 +38,21 @@ class EndpointReview:
                  family=4, window=30, peer_threshold=20, burst=20,
                  parent_burst=10, churn=20, wall_clock=time,
                  identity_source=inspect_identity, tcp_source=tcp_inventory,
-                 authentication_monitor=None):
+                 authentication_monitor=None, journal=None):
         if (type(monitor) is not ProcessMonitor
                 or type(identity) is not ProcessIdentity
                 or not callable(identity_source) or not callable(tcp_source)
                 or (authentication_monitor is not None and
                     type(authentication_monitor) is not AuthenticationMonitor)):
             raise ValueError('invalid endpoint review policy')
+        if journal is not None:
+            from .endpoint_journal import EndpointJournal
+            if type(journal) is not EndpointJournal or journal.asset!=asset:
+                raise ValueError('invalid endpoint journal binding')
+        self._journal=journal
+        self._evidence_fault=False
+        self._last_archived=None
+        self._last_sequence=0
         clock=monitor.observation_clock
         self._process=ProcessReview(asset,collectors,audience=audience,
             monitor=monitor,window=window,burst=burst,parent_burst=parent_burst,
@@ -61,6 +71,8 @@ class EndpointReview:
         with self._lock:
             if self._started or self._closed:
                 raise RuntimeError('endpoint review cannot restart')
+            if self._journal is not None:
+                self._journal.latest()
             self._process.start()
             self._started=True
 
@@ -69,6 +81,37 @@ class EndpointReview:
         # a TCP-only fault. TCP candidates are never converted into events.
         with self._lock:
             return self._process.ingest(envelope,tag)
+
+    def _archive(self,report):
+        if self._journal is None:
+            return report
+        try:
+            if self._evidence_fault:
+                raise RuntimeError('evidence recovery required')
+            latest=self._journal.latest()
+            relevant=(report.priority in ('review','urgent_review')
+                      or report.visibility=='degraded')
+            if not relevant:
+                self._last_archived=None
+                return replace(report,evidence='verified')
+            summary=(report.visibility,report.priority,report.triage)
+            if summary==self._last_archived:
+                if (latest is None or latest.sequence!=self._last_sequence or
+                    (latest.visibility,latest.priority,latest.triage)!=summary):
+                    raise RuntimeError('unexpected evidence head')
+                return replace(report,evidence='unchanged',evidence_sequence=latest.sequence)
+            retained=self._journal.record(report)
+            self._last_archived=summary
+            self._last_sequence=retained.sequence
+            return replace(report,evidence='retained',evidence_sequence=retained.sequence)
+        except Exception:
+            self._evidence_fault=True
+            # Preserve live alert priority even if its retention is uncertain.
+            priority='undetermined' if report.priority=='routine' else report.priority
+            triage=priority if report.triage in ('routine','observe') else report.triage
+            return replace(report,visibility='degraded',priority=priority,triage=triage,
+                           signals=report.signals+('endpoint_evidence_unavailable',),
+                           evidence='unavailable')
 
     def poll(self):
         with self._lock:
@@ -151,8 +194,8 @@ class EndpointReview:
                     and set(process.process.signals)<=
                         {'appearance_burst','parent_pid_activity'}):
                 triage='observe'
-            return EndpointReport(visibility,priority,process,network,tuple(signals),
-                                  authentication,triage)
+            return self._archive(EndpointReport(visibility,priority,process,network,
+                                                tuple(signals),authentication,triage))
 
     def close(self,timeout=1):
         if type(timeout) not in (int,float) or not isfinite(timeout) or not 0<=timeout<=10:
