@@ -1,8 +1,8 @@
 """Stable summary categories; no raw sensor values or attacker attribution."""
 LABELS=((1,'Process'),(2,'Network'),(4,'Authentication'),(8,'Integrity'),
         (16,'Startup'),(32,'Services'),(64,'Tasks'),(128,'Signed event'),
-        (256,'Visibility'))
-MAX_MASK=511
+        (256,'Visibility'),(512,'Protected files'))
+MAX_MASK=1023
 
 
 def valid_mask(value):
@@ -30,6 +30,8 @@ def categories(report):
         for source,bit in (('startup',16),('services',32),('tasks',64)):
             if source in report.persistence.reference_changed:
                 mask|=bit
+    if report.protected_files is not None and report.protected_files.status!='matched':
+        mask|=512
     return mask
 
 
