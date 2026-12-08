@@ -33,7 +33,7 @@ class EndpointHistoryTests(unittest.TestCase):
                                  self.store.read,self.store.advance,asset='lab')
         self.assertEqual(reopened.recent(),entries[-20:])
         self.assertEqual(reopened.recent(limit=2),entries[-2:])
-        self.assertEqual(set(asdict(entries[0])),{'sequence','visibility','priority','triage'})
+        self.assertEqual(set(asdict(entries[0])),{'sequence','visibility','priority','triage','categories'})
 
     def test_read_only_history(self):
         self.fill(3)
