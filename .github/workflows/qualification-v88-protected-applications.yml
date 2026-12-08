@@ -31,7 +31,7 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_windows_task_review.py) -ne '7c53cfccf881ff244d8bbdccff305fd7ca72252b') { throw 'blob mismatch tests/test_windows_task_review.py' }
           if ((git -C source rev-parse HEAD:bastion/persistence_review.py) -ne '13e29474f96091f708a788244a204ec9f4350d04') { throw 'blob mismatch bastion/persistence_review.py' }
           if ((git -C source rev-parse HEAD:bastion/endpoint_review.py) -ne '60ccbe4ce0f48288155bc7ddc9f451f67d6ebdad') { throw 'blob mismatch bastion/endpoint_review.py' }
-          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py) -ne 'f33eb0e546cca4a1d31fe4d6851561d4c1ab9091') { throw 'blob mismatch bastion/windows_endpoint_profile.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py) -ne '5b5bc96f050e67dde89a1189cf8bf634c353631a') { throw 'blob mismatch bastion/windows_endpoint_profile.py' }
           if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_profile.py) -ne '252c4c142257ec9647198a263f6f5db53985a94f') { throw 'blob mismatch tests/test_windows_endpoint_profile.py' }
           if ((git -C source rev-parse HEAD:tests/test_persistence_integration.py) -ne 'fa72013eee9be88812e4d1e589d5968cfd96b43a') { throw 'blob mismatch tests/test_persistence_integration.py' }
           if ((git -C source rev-parse HEAD:tests/test_persistence_baseline.py) -ne 'f7669f4bfd5e827a5eb34ad950a9a1dd7bc94c17') { throw 'blob mismatch tests/test_persistence_baseline.py' }
@@ -52,11 +52,14 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_protected_file_review.py) -ne '7f1a59742b1976593ef442fdd394415e5184e0ee') { throw 'blob mismatch tests/test_protected_file_review.py' }
           if ((git -C source rev-parse HEAD:bastion/distribution_manifest.py) -ne 'd30bb56e1c0c0fb59fb942531e66ba10dc84c5a2') { throw 'blob mismatch bastion/distribution_manifest.py' }
           if ((git -C source rev-parse HEAD:tests/test_alert_categories.py) -ne '27fe7af3c9d0d6bafa0a7fb9088b38947820fdaa') { throw 'blob mismatch tests/test_alert_categories.py' }
+          if ((git -C source rev-parse HEAD:bastion/protected_file_policy.py) -ne '1683f769ddc7e8dc2613e487770eeabc88cfdf8f') { throw 'blob mismatch bastion/protected_file_policy.py' }
+          if ((git -C source rev-parse HEAD:tests/test_protected_file_policy.py) -ne '6585b1a10dfe36ab5bff8a99e09a792f01b06207') { throw 'blob mismatch tests/test_protected_file_policy.py' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_host.py) -ne '45dfff4de78ab0da645d1d9201bf7e9e28ac2034') { throw 'blob mismatch bastion/windows_endpoint_host.py' }
       - name: Native persistence and integrated endpoint review
         working-directory: source
         run: |
           python -m pip install --disable-pip-version-check .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD;$PWD\tests"
-          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_persistence_review','test_windows_service_review','test_windows_task_review','test_persistence_integration','test_windows_endpoint_profile','test_endpoint_review','test_host_network_integration','test_persistence_baseline','test_anchored_persistence','test_windows_install_plan','test_protected_file_review','test_alert_categories']); assert not loader.errors and s.countTestCases()==87; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==87 and not r.skipped"
+          python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_windows_persistence_review','test_windows_service_review','test_windows_task_review','test_persistence_integration','test_windows_endpoint_profile','test_endpoint_review','test_host_network_integration','test_persistence_baseline','test_anchored_persistence','test_windows_install_plan','test_protected_file_review','test_alert_categories','test_protected_file_policy']); assert not loader.errors and s.countTestCases()==95; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==95 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
