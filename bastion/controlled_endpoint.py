@@ -6,6 +6,7 @@ claimed. A partial restriction denies new operations via this facade; existing
 sockets and operations outside the facade are not controlled.
 """
 from contextlib import contextmanager
+import socket
 from threading import Lock
 from time import monotonic,time
 from .admin import Command
@@ -40,8 +41,11 @@ class _ControlledEndpoint:
         if self._closed or self._fault:
             return 'unavailable'
         try:
-            process=self._job.poll().status
-            network=self._tcp.poll().status
+            p=self._job.poll()
+            n=self._tcp.poll()
+            if type(p) is not Result or type(n) is not Result:
+                raise RuntimeError('invalid component result')
+            process,network=p.status,n.status
             if process not in ('clear','restricted') or network not in ('clear','contained'):
                 raise RuntimeError('uncertain component state')
             if process=='clear' and network=='clear':
@@ -71,6 +75,8 @@ class _ControlledEndpoint:
                 return Result('unauthorized')
             try:
                 result=gate.execute(command,tag)
+                if type(result) is not Result or result.status in ('unavailable','identity_uncertain'):
+                    raise RuntimeError('uncertain command outcome')
                 if self._state()=='unavailable':
                     return Result('unavailable')
                 return result
@@ -83,20 +89,40 @@ class _ControlledEndpoint:
             state=self._state()
             if state!='clear':
                 return ConnectionResult('unavailable' if state=='unavailable' else 'denied')
-            result=self._tcp.connect()
-            if result.status=='unavailable':
+            result=None
+            try:
+                result=self._tcp.connect()
+                if type(result) is not ConnectionResult:
+                    raise RuntimeError('invalid connection result')
+                if not ((result.status=='connected' and type(result.connection) is socket.socket
+                         and result.connection.fileno()!=-1)
+                        or (result.status=='connect_failed' and result.connection is None)):
+                    raise RuntimeError('uncertain connection outcome')
+                if self._state()!='clear':
+                    raise RuntimeError('post-connect state uncertain')
+                return result
+            except Exception:
                 self._fault=True
-            return result
+                if type(result) is ConnectionResult and type(result.connection) is socket.socket:
+                    try:
+                        result.connection.close()
+                    except OSError:
+                        pass
+                return ConnectionResult('unavailable')
 
     def probe(self):
         with self._lock:
             state=self._state()
             if state!='clear':
                 return 'unavailable' if state=='unavailable' else 'denied'
-            result=self._job.probe()
-            if result=='unavailable':
+            try:
+                result=self._job.probe()
+                if result!='allowed' or self._state()!='clear':
+                    raise RuntimeError('uncertain probe outcome')
+                return result
+            except Exception:
                 self._fault=True
-            return result
+                return 'unavailable'
 
     def _close(self):
         with self._lock:
