@@ -3,13 +3,14 @@ import os
 from pathlib import Path
 import re
 import sys
+from time import monotonic,sleep
 
 
 def main():
     if sys.platform!='win32' or len(sys.argv)!=4:
         return 2
     name,sid,expected=sys.argv[1:]
-    if not re.fullmatch(r'BastionScmLab[0-9a-f]{32}',name) or expected not in ('running','running_protected','running_critical','not_installed','stopped_fault','not_installed_fault','stopped_policy_fault','not_installed_policy_fault'):
+    if not re.fullmatch(r'BastionScmLab[0-9a-f]{32}',name) or expected not in ('running','running_protected','running_critical','running_critical_restored','running_critical_deleted','not_installed','stopped_fault','not_installed_fault','stopped_policy_fault','not_installed_policy_fault'):
         return 2
     here=Path(__file__).resolve().parent
     if not here.name.startswith('BastionScmLab-') or here.parent!=Path(os.environ['ProgramData']).resolve(strict=True):
@@ -26,10 +27,25 @@ def main():
     def admit():
         _require_service_identity(sid)
         status=root/'data'/'status'
-        result=read_status(status)
+        # Only the explicitly authorized operator reads product status.
+        # Wait for the next periodic observation after fixture changes.
+        restored=expected=='running_critical_restored'
+        deleted=expected=='running_critical_deleted'
+        if restored or deleted:
+            deadline=monotonic()+45
+            while monotonic()<deadline:
+                result=read_status(status)
+                state=dict(result.sensors or ()).get('protected_files')
+                if state==('matched' if restored else 'review'):
+                    break
+                sleep(.25)
+            else:
+                return False
+        else:
+            result=read_status(status)
         fault=expected.endswith('_fault')
-        protected=expected in ('running_protected','running_critical')
-        critical=expected=='running_critical'
+        protected=expected in ('running_protected','running_critical','running_critical_deleted')
+        critical=expected in ('running_critical','running_critical_deleted')
         policy_fault=expected.endswith('_policy_fault')
         if result.observed is None or result.visibility not in (('degraded',) if fault else ('limited','healthy')):
             return False
@@ -40,13 +56,17 @@ def main():
         if critical and (result.priority!='urgent_review' or result.triage!='urgent_review'
                 or result.evidence not in ('retained','unchanged') or result.history[-1].priority!='urgent_review'):
             return False
+        if critical or restored:
+            retained=[a for a in result.history or () if a.priority=='urgent_review' and a.categories&512]
+            if (len(retained)!=1 if not deleted else len(retained)<2):
+                return False
         if protected and dict(result.sensors or ()).get('protected_files')!='review':
             return False
         if policy_fault and (result.history[-1].categories&768!=768 or
                 dict(result.sensors or ()).get('protected_files')!='unavailable' or
                 dict(result.sensors or ()).get('integrity')!='matched'):
             return False
-        if query_service().state!=('running' if protected else expected.removesuffix('_policy_fault').removesuffix('_fault')):
+        if query_service().state!=('running' if protected or restored else expected.removesuffix('_policy_fault').removesuffix('_fault')):
             return False
         fields=presentation(observe(status))
         if fields['visibility']=='Unavailable':
@@ -61,7 +81,7 @@ def main():
         if not denied(status,0x40,flags=0x02000000):
             return False
         policy=root/'protected-policy.json'
-        if protected and not all(denied(policy,mask) for mask in (0x80000000,0x40000000,0x10000)):
+        if (protected or restored) and not all(denied(policy,mask) for mask in (0x80000000,0x40000000,0x10000)):
             return False
         return all(denied(p,0x80000000) for p in (
             root/'installation.json',root/'code.manifest.json',root/'data'/'keys'/'endpoint.dpapi',
