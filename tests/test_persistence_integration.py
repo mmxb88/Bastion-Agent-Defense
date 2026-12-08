@@ -125,3 +125,44 @@ class PersistenceIntegrationTests(unittest.TestCase):
         self.assertEqual((report.priority,report.evidence),('review','retained'))
         self.assertEqual(self.journal.latest().categories,32)
         self.assertEqual(self.session.poll().evidence,'unchanged')
+
+    def _protected_fixture(self):
+        from hashlib import sha256
+        from bastion.protected_file_review import ProtectedFileMonitor
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root=Path(tmp.name).resolve()
+        fixture=root/'fixture.txt'
+        fixture.write_bytes(b'approved')
+        self.session._protected_files=ProtectedFileMonitor(root,{'fixture.txt':sha256(b'approved').hexdigest()})
+        return fixture
+
+    def test_protected_file_drift_retained_without_raw_path(self):
+        fixture=self._protected_fixture()
+        self.assertEqual(self.session.poll().protected_files.status,'matched')
+        fixture.write_bytes(b'changed')
+        report=self.session.poll()
+        self.assertEqual((report.priority,report.triage,report.evidence),('review','review','retained'))
+        self.assertEqual(self.journal.latest().categories,512)
+        self.assertIn('protected_files_reference_changed',report.signals)
+        self.assertNotIn(str(fixture),repr(report))
+        self.assertEqual(self.session.poll().evidence,'unchanged')
+
+    def test_protected_file_loss_preserves_urgent_event(self):
+        fixture=self._protected_fixture()
+        fixture.unlink()
+        event=Envelope('sensor','lab','protected-one',100,Event('lab','fixture','decoy_access'))
+        self.assertEqual(self.session.ingest(event,sign(event,self.key)).tier,'urgent_review')
+        report=self.session.poll()
+        self.assertEqual((report.priority,report.triage),('urgent_review','urgent_review'))
+        self.assertEqual(report.protected_files.missing,1)
+        self.assertTrue(self.journal.latest().categories&512)
+
+    def test_protected_file_unavailable_is_not_clean(self):
+        import os
+        fixture=self._protected_fixture()
+        os.link(fixture,fixture.with_name('alias'))
+        report=self.session.poll()
+        self.assertEqual(report.visibility,'degraded')
+        self.assertEqual(report.protected_files.unavailable,1)
+        self.assertEqual(self.journal.latest().categories,768)
