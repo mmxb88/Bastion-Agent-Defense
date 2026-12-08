@@ -52,7 +52,21 @@ def _installed_monitor(roots,pin):
     return FileIntegrityMonitor(root/'code',raw,pin)
 
 
-def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None,auto_start=False):
+def _protected_monitor(roots,pin):
+    from .protected_file_policy import load_policy
+    root=roots[0].parent.parent
+    policy=root/'protected-policy.json'
+    if pin is None:
+        if policy.exists() or policy.is_symlink():
+            raise ValueError('unbound protected policy')
+        return None
+    monitor=load_policy(policy,pin)
+    if monitor._root==root or root in monitor._root.parents or monitor._root in root.parents:
+        raise ValueError('protected application must be separate from Bastion')
+    return monitor
+
+
+def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None,auto_start=False,protected_pin=None):
     if (mode not in ('provision','run') or type(name) is not str
             or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',name) or not _identifier(asset)):
         raise ValueError('invalid service configuration')
@@ -63,6 +77,8 @@ def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None,
         validate(reader,sid)
     if code_pin is not None and (type(code_pin) is not str or not re.fullmatch(r'[0-9a-f]{64}',code_pin)):
         raise ValueError('invalid installed code pin')
+    if protected_pin is not None and (code_pin is None or type(protected_pin) is not str or not re.fullmatch(r'[0-9a-f]{64}',protected_pin)):
+        raise ValueError('invalid protected policy pin')
     if mode=='provision':
         def admit():
             _require_service_identity(sid)
@@ -72,8 +88,11 @@ def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None,
             options={}
             if code_pin is not None:
                 from .windows_install_plan import InstallPlan
+                monitor=_protected_monitor(roots,protected_pin)
+                if monitor is not None and monitor.poll().status!='matched':
+                    raise RuntimeError('protected application reference refused at provisioning')
                 plan=InstallPlan(str(roots[0].parent.parent),str(Path(sys._base_executable)),
-                                 sid,reader=reader,code_pin=code_pin,auto_start=auto_start)
+                                 sid,reader=reader,code_pin=code_pin,auto_start=auto_start,protected_pin=protected_pin)
                 options.update(reference=True,installation_plan=plan)
             state.provision(roots[0],roots[1],sid,name,asset,**options)
             if reader is None:
@@ -92,6 +111,9 @@ def run(mode,name,sid,asset,storage,secrets,reports,*,reader=None,code_pin=None,
         if code_pin is not None:
             options['integrity_monitor']=_installed_monitor(roots,code_pin)
             options['reference']=True
+            monitor=_protected_monitor(roots,protected_pin)
+            if monitor is not None:
+                options['protected_files']=monitor
         service=persistent_service(name,roots[0],roots[1],sid,asset,sink,**options)
         if service.admit() is not True:
             raise RuntimeError('endpoint admission refused')
@@ -112,10 +134,11 @@ def main(argv=None):
     parser.add_argument('--status-reader-sid')
     parser.add_argument('--installed-code-sha256')
     parser.add_argument('--installed-auto-start',action='store_true')
+    parser.add_argument('--protected-policy-sha256')
     args=parser.parse_args(argv)
     try:
         return run(args.mode,args.name,args.sid,args.asset,args.state,
-                   args.secret_dir,args.status_dir,reader=args.status_reader_sid,code_pin=args.installed_code_sha256,auto_start=args.installed_auto_start)
+                   args.secret_dir,args.status_dir,reader=args.status_reader_sid,code_pin=args.installed_code_sha256,auto_start=args.installed_auto_start,protected_pin=args.protected_policy_sha256)
     except Exception:
         # Never print keys, file contents, or exception details.
         return 2
