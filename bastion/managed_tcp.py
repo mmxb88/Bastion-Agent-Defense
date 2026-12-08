@@ -90,6 +90,8 @@ class ManagedTcp:
                 return ConnectionResult('unavailable')
             try:
                 decision=self._backend.check(self._scope)
+                if type(decision) is not Result:
+                    raise RuntimeError('invalid decision')
             except Exception:
                 self._fault=True
                 return ConnectionResult('unavailable')
@@ -104,10 +106,17 @@ class ManagedTcp:
                 sock.settimeout(self._timeout)
                 sock.connect(('127.0.0.1',self._port))
                 return ConnectionResult('connected',sock)
-            except OSError:
-                if sock is not None:
-                    sock.close()
-                return ConnectionResult('connect_failed')
+            except Exception as exc:
+                try:
+                    if sock is not None:
+                        sock.close()
+                except Exception:
+                    self._fault=True
+                    return ConnectionResult('unavailable')
+                if isinstance(exc,OSError):
+                    return ConnectionResult('connect_failed')
+                self._fault=True
+                return ConnectionResult('unavailable')
 
     def close(self):
         with self._lock:
