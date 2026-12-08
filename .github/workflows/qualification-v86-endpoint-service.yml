@@ -25,7 +25,9 @@ jobs:
           if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
           if ((git -C source rev-parse HEAD:bastion/endpoint_service.py) -ne '60c3fbeba28410af41211c51732261937425f442') { throw 'service source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_endpoint_service.py) -ne 'c44f3ba9ce5d8a8db14eb5feea2b735366c2b717') { throw 'service tests mismatch' }
-      - name: Endpoint service lifecycle including native Windows sensors
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_profile.py) -ne 'ae5159514d26ee910943203df786d415c96dbb3f') { throw 'profile blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_profile.py) -ne '77433b102d26e105eb7d4dcd75df1f5af48d5a65') { throw 'profile blob mismatch' }
+      - name: Endpoint lifecycle and dedicated identity profile
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V86_PLATFORM',sys.version,platform.platform())"
@@ -33,5 +35,5 @@ jobs:
           python -m pip install --disable-pip-version-check -r requirements-context-crypto.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_endpoint_service'); print('DISCOVERED',s.countTestCases(),'LOADER_ERRORS',loader.errors); assert not loader.errors and s.countTestCases()==9; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==9 and not r.skipped"
+          python -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_endpoint_service','test_windows_endpoint_profile']); print('DISCOVERED',s.countTestCases(),'LOADER_ERRORS',loader.errors); assert not loader.errors and s.countTestCases()==13; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==13 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
