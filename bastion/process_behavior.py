@@ -28,7 +28,9 @@ class ProcessBehavior:
 
     Snapshot-completion windows are not original process creation timestamps.
     Count only changes, not baseline inventory. A visibility fault invalidates
-    the window until a new explicitly constructed observation session.
+    completeness until a new explicitly constructed observation session.
+    A trusted monitor's accepted changes may be summarized once at a
+    delivery or sampling failure; they never imply continuous coverage.
     """
     def __init__(self, *, window=30, capacity=4096, burst=20,
                  parent_burst=10, churn=20, clock=monotonic):
@@ -90,7 +92,8 @@ class ProcessBehavior:
                     or type(report.samples) is not int or not 0 <= report.samples < 2**63
                     or type(report.batches) is not tuple or len(report.batches) > 128):
                 return self._fail('invalid_report')
-            if report.status not in ('starting','healthy','stopped'):
+            partial=report.status in ('sample_gap','source_unavailable','delivery_capacity')
+            if not partial and report.status not in ('starting','healthy','stopped'):
                 return self._fail('visibility_uncertain')
             if (report.samples < self._samples
                     or len(report.batches) > report.samples - self._samples
@@ -151,6 +154,9 @@ class ProcessBehavior:
             if changes:
                 signals.append('metadata_change_observed')
             status = 'review' if signals else 'routine'
-            if report.status != 'healthy':
+            if partial:
+                self._fault='visibility_uncertain'
+                status=self._fault
+            elif report.status != 'healthy':
                 status = report.status
             return Assessment(status,tuple(signals),starts,ends,changes,largest)
