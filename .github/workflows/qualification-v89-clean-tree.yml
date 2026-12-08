@@ -1,0 +1,52 @@
+name: V89 clean release tree gate
+on:
+  push:
+    branches: [candidate-v89-sensitive-configuration]
+    paths:
+      - '.github/workflows/qualification-v89-clean-tree.yml'
+permissions:
+  contents: read
+jobs:
+  tree:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify full release tree against native and regression commits
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git 0554ec021754065de92ec780577e7c10a499088a 61cb8de67c8ea29d5470ea17536e5212798019fc 1c14b54dbad5c25d139721cd810ead14b97f69ba
+          cd source
+          python - <<'PY'
+          import subprocess
+          def tree(ref):
+              rows=subprocess.check_output(['git','ls-tree','-rz',ref]).split(b'\0')
+              result={}
+              for row in rows:
+                  if row:
+                      meta,path=row.split(b'\t',1)
+                      result[path.decode('utf-8')]=meta
+              return result
+          regression=tree('0554ec021754065de92ec780577e7c10a499088a')
+          native=tree('61cb8de67c8ea29d5470ea17536e5212798019fc')
+          release=tree('1c14b54dbad5c25d139721cd810ead14b97f69ba')
+          native_delta={p for p in regression.keys()|native.keys() if regression.get(p)!=native.get(p)}
+          expected_delta={'tests/scm_installed_operator.py','tests/test_native_endpoint_installer.py','.github/workflows/qualification-v89-native-critical.yml'}
+          assert native_delta==expected_delta,sorted(native_delta)
+          expected=dict(native)
+          temporary={p for p in expected if p.startswith('.github/workflows/qualification-v89-')}
+          assert temporary=={'.github/workflows/qualification-v89-'+n+'.yml' for n in ('critical-configuration','native-critical','full-regression')}
+          for p in temporary:
+              del expected[p]
+          docs={'README.md','docs/v89-release-gate.md'}
+          for p in docs:
+              expected[p]=release[p]
+          assert set(release)==set(expected),(sorted(set(release)-set(expected)),sorted(set(expected)-set(release)))
+          mismatches=[p for p in expected if expected[p]!=release[p]]
+          assert not mismatches,mismatches
+          assert not any(p.startswith('.github/workflows/qualification-v89-') for p in release)
+          assert len(release)==538,len(release)
+          print('V89_RELEASE_TREE_VERIFIED entries=%d exact_native_entries=%d reviewed_docs=%d' %(len(release),len(release)-len(docs),len(docs)))
+          print('V89_REGRESSION_NATIVE_DELTA_VERIFIED=OK')
+          PY
