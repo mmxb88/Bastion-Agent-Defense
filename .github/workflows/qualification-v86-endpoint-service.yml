@@ -30,6 +30,8 @@ jobs:
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V86_PLATFORM',sys.version,platform.platform())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install --disable-pip-version-check -r requirements-context-crypto.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames('test_endpoint_service'); assert s.countTestCases()==9; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==9 and not r.skipped"
+          python -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_endpoint_service'); print('DISCOVERED',s.countTestCases(),'LOADER_ERRORS',loader.errors); assert not loader.errors and s.countTestCases()==9; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==9 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
