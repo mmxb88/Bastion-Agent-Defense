@@ -146,3 +146,48 @@ class NativeMonitoredJobTests(unittest.TestCase):
         self.assertEqual(self.session.poll().status,'unavailable')
         self.assertEqual(calls,[False])
         self.assertEqual(self.raw_probe(),'denied')
+
+
+    def test_idle_integrity_readback_failure_latches(self):
+        self.approve()
+        attempted=Event()
+        def failed_readback(expected):
+            attempted.set()
+            raise OSError('injected readback failure')
+        with self.session._lock:
+            self.session._job.verify=failed_readback
+        self.assertTrue(attempted.wait(3))
+        self.wait_state('unavailable')
+        self.now=105
+        self.assertEqual(self.session.poll().status,'unavailable')
+        self.assertEqual(self.raw_probe(),'denied')
+        print('NATIVE_IDLE_JOB_READBACK_FAULT=OK',flush=True)
+
+
+@unittest.skipUnless(sys.platform=='win32','native Windows required')
+class NativeJobIntegrityTests(unittest.TestCase):
+    def test_actual_limit_readback_mismatch(self):
+        with controlled_job_lab('lab',KEYS) as session:
+            session._job.verify(False)
+            with self.assertRaises(RuntimeError):
+                session._job.verify(True)
+            self.assertEqual(session.poll().status,'unavailable')
+            self.assertEqual(session.probe(),'unavailable')
+            print('NATIVE_JOB_LIMIT_MISMATCH=OK',flush=True)
+
+    def test_membership_query_failure(self):
+        with controlled_job_lab('lab',KEYS) as session:
+            def failed_membership(*args):
+                raise OSError('injected membership query failure')
+            session._job._member=failed_membership
+            self.assertEqual(session.poll().status,'unavailable')
+            self.assertEqual(session.probe(),'unavailable')
+
+    def test_owned_worker_exit_invalidates_session(self):
+        with controlled_job_lab('lab',KEYS) as session:
+            # Stop only the fixed worker through its normal input protocol.
+            session._job._child.stdin.write(b'q')
+            session._job._child.stdin.flush()
+            session._job._child.wait(timeout=5)
+            self.assertEqual(session.poll().status,'unavailable')
+            self.assertEqual(session.probe(),'unavailable')
