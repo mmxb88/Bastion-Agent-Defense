@@ -1,4 +1,4 @@
-name: One-off V84 native Windows process inventory and identity
+name: One-off V84 native process observation and periodic monitor
 on:
   push:
     branches: [candidate-v84-process-sensor]
@@ -29,11 +29,13 @@ jobs:
           if ((git -C source rev-parse HEAD:tests/test_process_changes.py) -ne '892ccedf0ec07693e7a22ef5048270b9440e9219') { throw 'change test mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_process_identity.py) -ne '54d1218be8268cd6dc2b35b98848c51b9e9dd987') { throw 'identity source mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_windows_process_identity.py) -ne '1594f66b63be40a7b247d69b4938c51ae5e53b15') { throw 'identity test mismatch' }
-      - name: Native process snapshot and identity qualification
+          if ((git -C source rev-parse HEAD:bastion/process_monitor.py) -ne '4b9b364cbb05193bae7d36cc53ca375c03f30f0b') { throw 'monitor source mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_process_monitor.py) -ne 'adca43cda68918a231d03acd95b891069a2c7e64') { throw 'monitor test mismatch' }
+      - name: Native periodic observation qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V84_PROCESS_PLATFORM',sys.version,platform.platform(),platform.machine())"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_process_sensor','test_process_changes','test_windows_process_identity']); assert s.countTestCases()==13; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==13 and not r.skipped"
+          python -W error -c "import unittest; s=unittest.defaultTestLoader.loadTestsFromNames(['test_windows_process_sensor','test_process_changes','test_windows_process_identity','test_process_monitor']); assert s.countTestCases()==20; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==20 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
