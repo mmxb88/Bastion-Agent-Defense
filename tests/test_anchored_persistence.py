@@ -66,3 +66,20 @@ class AnchoredReferenceTests(unittest.TestCase):
             monitor.compare({})
         with self.assertRaises(AuditError):
             monitor.compare(self.rows)
+
+    def test_partial_comparison_does_not_mutate_anchors(self):
+        monitor=AnchoredPersistenceBaseline(self.ref,self.open(),self.raw)
+        before={p.name:p.read_bytes() for p in self.root.iterdir()}
+        self.assertEqual(monitor.compare_partial({'services':{'fixture':b'd'*32}}).changed,('services',))
+        self.assertEqual(before,{p.name:p.read_bytes() for p in self.root.iterdir()})
+
+    def test_partial_comparison_refuses_lost_anchor_and_latches(self):
+        monitor=AnchoredPersistenceBaseline(self.ref,self.open(),self.raw)
+        path=self.root/'witness.db'
+        raw=path.read_bytes()
+        path.unlink()
+        with self.assertRaises(AuditError):
+            monitor.compare_partial({'services':{'fixture':b'd'*32}})
+        path.write_bytes(raw)
+        with self.assertRaises(AuditError):
+            monitor.compare_partial({'services':{}})
