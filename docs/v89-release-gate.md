@@ -32,6 +32,10 @@ Windows x64 CPython 3.12 evaluation archive; unsigned alpha for authorized isola
 
 [Complete Git tree gate](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48173059645) passed for commit `1c14b54dbad5c25d139721cd810ead14b97f69ba`: 538 entries, 536 identical qualified blob/mode entries and two reviewed documentation entries. The regression and native qualification commits differ only by two test harness files and one qualification workflow. No runtime or package source differs. Subsequent documentation-only updates do not alter those inputs.
 
+## Windows regression recovery
+
+The original Windows full regression (run 48170257591) completed with 1,109 passed, 109 conditional skips and one failure in the HTTP restore scenario. The test could count a checkpoint which began before the event but finished afterward. The test-only correction deliberately blocks the first empty checkpoint at anchor advance, observes the denial, releases the checkpoint, and requires a second committed snapshot before checking restored event identity. No runtime source, package or security assertion changed. [Recovery run](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48177773326) on commit `bef75573f44ce58daeeb67a90026278694ad8d05`: Windows ten repetitions passed; Linux 26/26 related tests passed; full Windows recovery still pending. The exact corrected test blob `b39bc3e2193ea15c095ffbd0e970c1755c311909` is included in the clean release tree. The runtime does not guarantee a final checkpoint at shutdown.
+
 ## Final publication gates
 
 Complete Windows regression, preserve the verified clean release tree (except reviewed documentation), verify main still descends from V0.88, publish exact retained archive and checksum, and verify public download SHA-256. Keep the V0.88 release and all candidate evidence intact.
