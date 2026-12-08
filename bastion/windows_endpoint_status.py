@@ -31,28 +31,40 @@ def _encode(report):
         sort_keys=True,separators=(',',':'))+'\n').encode('ascii')
 
 
-def provision(root):
+def provision(root,*,reader=None):
     from .windows_storage import create_root
     from .windows_evidence import _write
     root=Path(root)
     if (not root.is_absolute() or root.parent.resolve(strict=True)!=root.parent
             or root.exists() or root.is_symlink()):
         raise ValueError('new private status root required')
+    if reader is not None:
+        from .windows_status_access import validate
+        from .windows_storage import current_sid
+        validate(reader,current_sid())
     create_root(root)
     _write(root,_FILE,b'{"schema":1,"visibility":"not_started"}\n')
+    if reader is not None:
+        from .windows_status_access import grant_new
+        grant_new(root,reader)
 
 
 class StatusSink:
-    def __init__(self,root):
+    def __init__(self,root,*,reader=None):
         from .windows_storage import check_root
         from .windows_evidence import _private
         root=Path(root)
         if not root.is_absolute() or root.resolve(strict=True)!=root:
             raise ValueError('existing unaliased status root required')
-        check_root(root)
-        if {p.name for p in root.iterdir()}!={_FILE}:
-            raise ValueError('unexpected status inventory')
-        _private(root,root/_FILE)
+        if reader is None:
+            check_root(root)
+            if {p.name for p in root.iterdir()}!={_FILE}:
+                raise ValueError('unexpected status inventory')
+            _private(root,root/_FILE)
+        else:
+            from .windows_status_access import check
+            check(root,reader)
+        self._reader=reader
         self._root=root
         self._fault=False
 
@@ -62,6 +74,9 @@ class StatusSink:
             return False
         try:
             data=_encode(report)
+            if self._reader is not None:
+                from .windows_status_access import check
+                check(self._root,self._reader)
             if {p.name for p in self._root.iterdir()}!={_FILE}:
                 raise ValueError('unexpected status inventory')
             _shape(self._root,True)
@@ -72,6 +87,8 @@ class StatusSink:
                 f.flush()
                 os.fsync(f.fileno())
             _shape(pending,False)
+            if self._reader is not None:
+                check(self._root,self._reader,pending=True)
             os.replace(pending,self._root/_FILE)
             return True
         except Exception:
