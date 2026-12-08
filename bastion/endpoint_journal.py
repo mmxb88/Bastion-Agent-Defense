@@ -41,6 +41,23 @@ class EndpointJournal:
         coordinator=WitnessedCheckpoint(primary,witness)
         return cls(audit,coordinator.read,coordinator.advance,asset=asset)
 
+    @classmethod
+    def https_witnessed(cls,audit,primary,witness,*,asset,host,port=443,
+                        cafile=None,timeout=5,client_key,witness_key):
+        """Explicit remote-required profile; no local fallback on uncertainty."""
+        from .witness import WitnessedCheckpoint
+        from .remote_checkpoint import RemoteCheckpoint
+        from .remote_witness_client import WitnessClient
+        from .remote_witness_https import HTTPSExchange
+        local=WitnessedCheckpoint(primary,witness)
+        if type(audit) is not Audit or audit._stream!=primary._stream:
+            raise ValueError('endpoint audit stream mismatch')
+        remote=WitnessClient(instance=primary._instance,stream=primary._stream,
+            client_key=client_key,witness_key=witness_key,
+            exchange=HTTPSExchange(host,port=port,cafile=cafile,timeout=timeout))
+        coordinator=RemoteCheckpoint(local,remote)
+        return cls(audit,coordinator.read,coordinator.advance,asset=asset)
+
     @property
     def asset(self):
         return self._asset
