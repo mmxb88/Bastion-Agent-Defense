@@ -193,12 +193,12 @@ class NativeEndpointInstallerTests(unittest.TestCase):
                 deadline=time.monotonic()+90
                 while time.monotonic()<deadline:
                     output=command(str(sc),'query',name).stdout
-                    if re.search(r'(?m)^\\s*STATE\\s*:\\s*1\\b',output):
-                        self.assertRegex(output,r'(?m)^\\s*WIN32_EXIT_CODE\\s*:\\s*1066\\b')
+                    if re.search(r'(?m)^\s*STATE\s*:\s*1\b',output):
+                        self.assertRegex(output,r'(?m)^\s*WIN32_EXIT_CODE\s*:\s*1066\b')
                         break
                     time.sleep(.25)
                 else:
-                    self.fail('policy fault did not stop service')
+                    self.fail('policy fault did not stop service: '+output)
                 operator_probe('stopped_policy_fault')
                 self.assertEqual(policy_path.read_bytes(),approved+b' ')
                 print('ENDPOINT_LIVE_POLICY_INTEGRITY_FAULT_RETAINED=OK',flush=True)
