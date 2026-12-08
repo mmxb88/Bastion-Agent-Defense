@@ -32,7 +32,9 @@ Synthetic tests are not evidence of efficacy against ARTEX or future AI agents. 
 3. Independent replay qualification: precision, recall, false positives, latency, overload and held-out scenarios.
 4. Multi-node state, signed releases and safe updates.
 
-License pending owner confirmation.
+### Licensing and availability
+
+Copyright © 2026 Maher Daoud Brikci. All rights reserved except as expressly granted or permitted by applicable law or GitHub's terms. The public repository is a technical showcase and does not grant an open-source license to Bastion. A paid commercial license is planned; commercial distribution, pricing and purchase are not yet available. Existing third-party licenses and any rights previously granted are unaffected.
 
 ## v0.3.0-alpha — containment decision engine
 
