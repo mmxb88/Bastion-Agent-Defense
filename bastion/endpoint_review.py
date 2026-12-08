@@ -19,6 +19,7 @@ from .windows_process_identity import ProcessIdentity, inspect_identity
 from .windows_tcp_sensor import tcp_inventory,MAX_ENDPOINTS
 from .windows_host_tcp_review import HostTcpReview
 from .file_integrity_review import FileIntegrityReview,FileIntegrityMonitor
+from .persistence_review import PersistenceSensors,PersistenceSummary
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class EndpointReport:
     evidence_sequence: int = 0
     host_tcp: HostTcpReview | None = None
     integrity: FileIntegrityReview | None = None
+    persistence: PersistenceSummary | None = None
 
 
 class EndpointReview:
@@ -42,10 +44,11 @@ class EndpointReview:
                  family=4, window=30, peer_threshold=20, burst=20,
                  parent_burst=10, churn=20, wall_clock=time,
                  identity_source=inspect_identity, tcp_source=tcp_inventory,
-                 authentication_monitor=None, journal=None, host_tcp_source=None, integrity_monitor=None):
+                 authentication_monitor=None, journal=None, host_tcp_source=None, integrity_monitor=None, persistence_sensors=None):
         if (type(monitor) is not ProcessMonitor
                 or type(identity) is not ProcessIdentity
                 or not callable(identity_source) or not callable(tcp_source)
+                or (persistence_sensors is not None and type(persistence_sensors) is not PersistenceSensors)
                 or (integrity_monitor is not None and type(integrity_monitor) is not FileIntegrityMonitor)
                 or (host_tcp_source is not None and not callable(host_tcp_source))
                 or (authentication_monitor is not None and
@@ -72,6 +75,7 @@ class EndpointReview:
         self._host_tcp_fault=False
         self._authentication=authentication_monitor
         self._integrity=integrity_monitor
+        self._persistence=persistence_sensors
         self._started,self._closed=False,False
         self._close_failed=False
         self._lock=Lock()
@@ -239,6 +243,33 @@ class EndpointReview:
                         priority='urgent_review'
                     elif priority=='routine':
                         priority='undetermined'
+            persistence=None
+            persistence_changed=False
+            if self._persistence is not None:
+                persistence=self._persistence.poll()
+                if persistence.status=='unavailable':
+                    visibility='degraded'
+                    signals.append('persistence_visibility_degraded')
+                    if priority=='routine':
+                        priority='undetermined'
+                elif visibility=='healthy':
+                    visibility='limited'
+                    if priority=='routine':
+                        priority='undetermined'
+                for label,observation in (('startup',persistence.startup),
+                                          ('service',persistence.services),
+                                          ('task',persistence.tasks)):
+                    if observation.status=='review':
+                        persistence_changed=True
+                        signals.append(label+'_configuration_changed')
+                if persistence_changed:
+                    if priority!='urgent_review':
+                        priority='review'
+                    if visibility!='degraded' and process_ok and network_ok:
+                        if host_tcp is not None and host_tcp.status=='review':
+                            signals.append('persistence_network_cooccurrence')
+                        if authentication is not None and authentication.priority=='review':
+                            signals.append('persistence_authentication_cooccurrence')
             # Triage is an additional presentation tier, not a change to
             # detection priority or the evidence. Never downgrade urgent,
             # degraded, authentication, or authenticated security reviews.
@@ -249,6 +280,7 @@ class EndpointReview:
                     and process.security_events==0 and process.security_tier=='routine'
                     and network.status in ('baseline','routine')
                     and (host_tcp is None or host_tcp.status=='observed')
+                    and not persistence_changed
                     and (authentication is None or
                          (authentication.visibility=='limited' and
                           authentication.priority=='undetermined'))
@@ -257,7 +289,7 @@ class EndpointReview:
                         {'appearance_burst','parent_pid_activity'}):
                 triage='observe'
             return self._archive(EndpointReport(visibility,priority,process,network,
-                                                tuple(signals),authentication,triage,host_tcp=host_tcp,integrity=integrity))
+                                                tuple(signals),authentication,triage,host_tcp=host_tcp,integrity=integrity,persistence=persistence))
 
     def close(self,timeout=1):
         if type(timeout) not in (int,float) or not isfinite(timeout) or not 0<=timeout<=10:
