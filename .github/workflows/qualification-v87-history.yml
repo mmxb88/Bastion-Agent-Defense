@@ -25,7 +25,7 @@ jobs:
           if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
           if ((git -C source rev-parse HEAD:bastion/audit.py) -ne '2481a9672dcdd0a54a81cff814a4d9ea25ad95db') { throw 'blob mismatch bastion/audit.py' }
           if ((git -C source rev-parse HEAD:bastion/endpoint_journal.py) -ne 'a367def146614371e998887d918c163143329820') { throw 'blob mismatch bastion/endpoint_journal.py' }
-          if ((git -C source rev-parse HEAD:tests/test_endpoint_history.py) -ne 'e1bde2f7c2fc585a3d1abee67fc427f4bb1c113c') { throw 'blob mismatch tests/test_endpoint_history.py' }
+          if ((git -C source rev-parse HEAD:tests/test_endpoint_history.py) -ne 'd4920161dd20757f68fd75e4f020acac082a29ea') { throw 'blob mismatch tests/test_endpoint_history.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_status.py) -ne '495624c3ba58fa96a339178fc9cbcc088b21d909') { throw 'blob mismatch bastion/windows_endpoint_status.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_observer.py) -ne 'e859d3d8d8f31dca27b0a87a518f1e98da24cd81') { throw 'blob mismatch bastion/windows_endpoint_observer.py' }
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_gui.py) -ne 'ea4fc1a1a26a65879282fc8b7d491d9e50ef8fde') { throw 'blob mismatch bastion/windows_endpoint_gui.py' }
