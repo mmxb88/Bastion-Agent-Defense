@@ -41,9 +41,9 @@ def relation(previous, current):
 def inspect_identity(pid):
     """Query creation FILETIME using only PROCESS_QUERY_LIMITED_INFORMATION.
 
-    OS access denial, exit/race or any other query failure raises; no fallback
-    to PID-only identity. Even a successful query is not a guarantee that
-    the process remains alive after the handle closes.
+    OS access denial or query failure raises; no fallback to PID-only identity.
+    A successful query may refer to an already exited process object and is
+    not a liveness guarantee. Exit FILETIME is undefined for a live process.
     """
     _pid(pid)
     if sys.platform != 'win32':
@@ -74,8 +74,8 @@ def inspect_identity(pid):
         if not get_times(handle, ctypes.byref(created), ctypes.byref(exited),
                          ctypes.byref(kernel), ctypes.byref(user)):
             raise ctypes.WinError(ctypes.get_last_error())
-        if exited.dwLowDateTime or exited.dwHighDateTime:
-            raise RuntimeError('process has exited')
+        # GetProcessTimes does not define the exit value for a live process.
+        # Do not infer liveness from this output.
         stamp = (int(created.dwHighDateTime) << 32) | int(created.dwLowDateTime)
         return ProcessIdentity(pid, stamp)
     finally:
