@@ -9,7 +9,7 @@ permissions:
 jobs:
   lifecycle:
     runs-on: windows-2025
-    timeout-minutes: 8
+    timeout-minutes: 12
     defaults:
       run:
         shell: pwsh
@@ -30,7 +30,10 @@ jobs:
           if ((git -C source rev-parse HEAD:bastion/windows_endpoint_keys.py) -ne '7242f7deacdea54de2f32a9268ea3566e990ec67') { throw 'key protection blob mismatch' }
           if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_keys.py) -ne 'e662c200c1569d0ddd88a0845796b47aa976dc31') { throw 'key protection blob mismatch' }
           if ((git -C source rev-parse HEAD:bastion/windows_service_secret.py) -ne '7c52e30b977914c87531f28a2653936b87ab9399') { throw 'key protection blob mismatch' }
-      - name: Endpoint lifecycle and DPAPI qualification
+          if ((git -C source rev-parse HEAD:bastion/audit.py) -ne '79e8019e3f9b70fb3fe2f864627b332c37069646') { throw 'persistent state blob mismatch' }
+          if ((git -C source rev-parse HEAD:bastion/windows_endpoint_state.py) -ne '6e5d2663c35e5228502cf9000efed188aef71ad9') { throw 'persistent state blob mismatch' }
+          if ((git -C source rev-parse HEAD:tests/test_windows_endpoint_state.py) -ne 'a185efeeb7b5077703642ad123a5a3c83c1ec7c7') { throw 'persistent state blob mismatch' }
+      - name: Endpoint lifecycle, DPAPI and persistent state qualification
         working-directory: source
         run: |
           python -c "import sys,platform; assert sys.platform=='win32'; print('V86_PLATFORM',sys.version,platform.platform())"
@@ -38,5 +41,5 @@ jobs:
           python -m pip install --disable-pip-version-check -r requirements-context-crypto.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = "$PWD\tests"
-          python -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_endpoint_service','test_windows_endpoint_profile','test_windows_endpoint_keys']); print('DISCOVERED',s.countTestCases(),'LOADER_ERRORS',loader.errors); assert not loader.errors and s.countTestCases()==22; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==22 and not r.skipped"
+          python -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromNames(['test_endpoint_service','test_windows_endpoint_profile','test_windows_endpoint_keys','test_windows_endpoint_state']); print('DISCOVERED',s.countTestCases(),'LOADER_ERRORS',loader.errors); assert not loader.errors and s.countTestCases()==27; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==27 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
