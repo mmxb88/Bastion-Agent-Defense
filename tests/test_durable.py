@@ -87,3 +87,33 @@ class DurableTests(unittest.TestCase):
         self.assertEqual(admin().execute(new,authenticate(new,key)).status,'contained')
         self.assertEqual(admin().execute(old,authenticate(old,key)).status,'not_current')
         self.assertEqual(self.open().check(self.s).status,'contained')
+
+    def test_observation_preserves_bytes_and_expiry(self):
+        entry=self.approve()
+        before=self.path.read_bytes()
+        self.now=101
+        stamp, results=self.d.observe((self.s, Scope('api','root')))
+        self.assertEqual(stamp,101)
+        self.assertEqual(results[0],entry)
+        self.assertEqual(results[1].status,'clear')
+        self.assertEqual(self.path.read_bytes(),before)
+        self.now=105
+        stamp, results=self.d.observe((self.s,),previous=stamp)
+        self.assertEqual(results[0].status,'clear')
+        self.assertEqual(self.path.read_bytes(),before)
+        self.now=104
+        with self.assertRaises(ValueError): self.d.observe((self.s,),previous=stamp)
+        self.assertEqual(self.path.read_bytes(),before)
+        self.now=105
+        self.assertEqual(self.d.check(self.s).status,'clear')
+        self.assertNotEqual(self.path.read_bytes(),before)
+
+    def test_observation_missing_or_invalid_clock(self):
+        self.approve()
+        before=self.path.read_bytes()
+        for self.now in (99, float('nan'), True):
+            with self.assertRaises(ValueError): self.d.observe((self.s,))
+            self.assertEqual(self.path.read_bytes(),before)
+        self.path.unlink()
+        with self.assertRaises(sqlite3.Error): self.d.observe((self.s,))
+        self.assertFalse(self.path.exists())
