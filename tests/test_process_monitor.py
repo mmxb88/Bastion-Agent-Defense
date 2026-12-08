@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 from threading import Event
 from time import monotonic, sleep
 from bastion.process_monitor import ProcessMonitor
@@ -137,6 +138,34 @@ class MonitorTests(unittest.TestCase):
         self.assertFalse(monitor._thread.is_alive())
         self.assertFalse(monitor._watchdog.is_alive())
         self.assertEqual(monitor.drain().status,'stopped')
+
+    def test_thread_allocation_failure_latches_without_phantom_worker(self):
+        monitor=ProcessMonitor(source=lambda:(self.a,))
+        with patch('bastion.process_monitor.Thread',side_effect=RuntimeError('fixture allocation')):
+            with self.assertRaises(RuntimeError):
+                monitor.start()
+        self.assertEqual(monitor.drain().status,'source_unavailable')
+        self.assertTrue(monitor.close(0))
+        with self.assertRaises(RuntimeError):
+            monitor.start()
+
+    def test_watchdog_start_failure_closes_started_worker(self):
+        from threading import Thread
+        real_start=Thread.start
+        def start(thread):
+            if thread.name=='bastion-process-watchdog':
+                raise RuntimeError('fixture startup')
+            return real_start(thread)
+        monitor=ProcessMonitor(source=lambda:(self.a,))
+        self.addCleanup(monitor.close,2)
+        with patch('bastion.process_monitor.Thread.start',new=start):
+            with self.assertRaises(RuntimeError):
+                monitor.start()
+        self.assertEqual(monitor.drain().status,'source_unavailable')
+        self.assertTrue(monitor.close(2))
+        self.assertFalse(monitor._thread.is_alive())
+        with self.assertRaises(RuntimeError):
+            monitor.start()
 
     def test_invalid_policy_and_stop_before_start(self):
         for kw in ({'interval':False},{'max_gap':1},{'max_pending':0},
