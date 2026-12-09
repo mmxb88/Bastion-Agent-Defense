@@ -16,3 +16,7 @@ Founder: Maher Daoud-Brikci. Public qualified preview: V0.93.0-alpha.1, Windows 
 ## Scope
 
 Unsigned experimental preview for authorized isolated evaluation only. No claim of proven effectiveness against ARTEX or real malware. Not an antivirus replacement or production EDR. Snapshot observations can miss transient changes. Local status is not independently authenticated.
+
+## Evaluation guides
+- [English](https://mmxb88.github.io/Bastion-Agent-Defense/evaluation.html) — isolated lab evaluation and evidence limitations.
+- [Français](https://mmxb88.github.io/Bastion-Agent-Defense/fr/evaluation.html) — évaluation en laboratoire isolé.
