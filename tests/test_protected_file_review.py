@@ -103,3 +103,29 @@ class ProtectedFileTests(unittest.TestCase):
         result=monitor.poll()
         self.assertEqual(result,ProtectedFileReview('unavailable',changed=1,policy_fault=True))
         self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',unavailable=1,policy_fault=True))
+
+    def test_initial_policy_check_consumes_observation_budget(self):
+        ticks=iter((1.,12.))
+        monitor=self.monitor(policy_check=lambda:True,clock=lambda:next(ticks))
+        with patch('bastion.protected_file_review._digest') as read:
+            self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',unavailable=1))
+            read.assert_not_called()
+
+    def test_final_policy_check_cannot_publish_late_match(self):
+        ticks=iter((1.,2.,3.,12.))
+        monitor=self.monitor(policy_check=lambda:True,clock=lambda:next(ticks))
+        self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',unavailable=1))
+
+    def test_final_policy_check_deadline_preserves_critical_drift(self):
+        ticks=iter((1.,2.,3.,12.))
+        monitor=self.monitor(policy_check=lambda:True,clock=lambda:next(ticks),
+                             critical_files=['fixture.txt'])
+        self.file.write_bytes(b'drift')
+        self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',changed=1,critical_drift=1))
+
+    def test_policy_fault_after_deadline_remains_latched(self):
+        ticks=iter((1.,2.,3.))
+        checks=iter((True,False))
+        monitor=self.monitor(policy_check=lambda:next(checks),clock=lambda:next(ticks))
+        self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',unavailable=1,policy_fault=True))
+        self.assertTrue(monitor.poll().policy_fault)
