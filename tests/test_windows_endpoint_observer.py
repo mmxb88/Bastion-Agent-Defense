@@ -163,6 +163,8 @@ class NativeObserverTests(unittest.TestCase):
             self.assertEqual(panel.values['service'].get(),'Running')
             self.assertEqual(panel.values['sequence'].get(),'1')
             self.assertIn('not authenticated',panel.values['freshness'].get())
+            self.assertIn('Session continuity: recent unverified',panel.continuity_text.get())
+            self.assertIn('Not continuous coverage',panel.continuity_text.get())
             panel.close()
             window=None
         finally:
