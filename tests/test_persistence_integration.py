@@ -385,3 +385,62 @@ class PersistenceIntegrationTests(unittest.TestCase):
         self.assertIn('network_protected_files_cooccurrence',report.signals)
         self.assertNotIn('process_network_protected_files_cooccurrence',report.signals)
         self.assertEqual(report.priority,'review')
+
+
+    def test_protected_cooccurrence_rearms_only_after_confirmed_match(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        fixture=self._protected_fixture()
+        self.host=HostTcpReview('review',40,0,0,1)
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        signal='process_network_protected_files_cooccurrence'
+        with patch.object(self.session._process,'poll',return_value=active):
+            fixture.write_bytes(b'changed')
+            first=self.session.poll()
+            self.assertIn(signal,first.signals)
+            self.assertEqual(first.priority,'review')
+            second=self.session.poll()
+            self.assertNotIn(signal,second.signals)
+            self.assertIn('protected_files_reference_changed',second.signals)
+            self.assertEqual(second.priority,'review')
+            fixture.write_bytes(b'approved')
+            self.assertEqual(self.session.poll().protected_files.status,'matched')
+            fixture.write_bytes(b'changed again')
+            self.assertIn(signal,self.session.poll().signals)
+
+    def test_protected_cooccurrence_not_rearmed_by_unavailable_observation(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        from bastion.protected_file_review import ProtectedFileMonitor,ProtectedFileReview
+        fixture=self._protected_fixture()
+        self.host=HostTcpReview('review',40,0,0,1)
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        signal='process_network_protected_files_cooccurrence'
+        with patch.object(self.session._process,'poll',return_value=active):
+            fixture.write_bytes(b'changed')
+            self.assertIn(signal,self.session.poll().signals)
+            with patch.object(ProtectedFileMonitor,'poll',return_value=ProtectedFileReview('unavailable',unavailable=1)):
+                report=self.session.poll()
+                self.assertEqual(report.visibility,'degraded')
+                self.assertNotIn(signal,report.signals)
+            self.assertNotIn(signal,self.session.poll().signals)
+
+    def test_new_source_combination_emitted_once_during_same_drift(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        fixture=self._protected_fixture()
+        fixture.write_bytes(b'changed')
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            first=self.session.poll()
+            self.assertIn('process_protected_files_cooccurrence',first.signals)
+            self.assertNotIn('process_network_protected_files_cooccurrence',first.signals)
+            self.host=HostTcpReview('review',40,0,0,1)
+            second=self.session.poll()
+            self.assertNotIn('process_protected_files_cooccurrence',second.signals)
+            self.assertIn('network_protected_files_cooccurrence',second.signals)
+            self.assertIn('process_network_protected_files_cooccurrence',second.signals)
+            self.assertNotIn('process_network_protected_files_cooccurrence',self.session.poll().signals)
