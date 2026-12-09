@@ -26,7 +26,8 @@ def monitor(root, output, *, samples=720, interval=5, source=observe,
         raise ValueError('invalid finite monitoring session')
     root,output=Path(root),Path(output)
     if (not root.is_absolute() or not output.is_absolute()
-            or output.suffix.lower()!='.jsonl'
+            or root.resolve(strict=False)!=root
+            or output.suffix.lower()!='.jsonl' or ':' in output.name
             or output.parent.resolve(strict=True)!=output.parent
             or output==root or root in output.parents
             or root.parent in output.parents):
