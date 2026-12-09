@@ -20,3 +20,5 @@ jobs:
         run: python -B -W error -m unittest discover -s tests -p test_windows_status_access.py -v
       - name: Run service regressions
         run: python -B -W error -m unittest discover -s tests -p test_endpoint_service.py -v
+      - name: Run observer regressions
+        run: python -B -W error -m unittest discover -s tests -p test_windows_endpoint_observer.py -v
