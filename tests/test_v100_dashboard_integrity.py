@@ -91,3 +91,69 @@ class DashboardIntegrityTests(unittest.TestCase):
         finally:
             if window is not None:
                 window.destroy()
+
+
+    def test_service_exception_preserves_independent_results(self):
+        queue=Queue()
+        self.module.write_bytes(b'changed')
+        def unavailable(_):
+            raise OSError('synthetic service read failure')
+        Dashboard._worker(unavailable,None,queue,self.watch,self.dist)
+        observation,fields,independent=queue.get_nowait()
+        self.assertIsNone(observation)
+        self.assertIsNone(fields)
+        self.assertEqual(independent,{'policy':'Matched; last fault: none',
+                                      'distribution':'Changed; last fault: changed'})
+
+    def test_single_integrity_exception_does_not_mask_other_source(self):
+        from unittest.mock import patch
+        queue=Queue()
+        self.module.write_bytes(b'changed')
+        with patch.object(self.watch,'poll',side_effect=OSError('synthetic read failure')):
+            Dashboard._worker(self.source,None,queue,self.watch,self.dist)
+        observation,fields,independent=queue.get_nowait()
+        self.assertIsNotNone(observation)
+        self.assertEqual(fields['service'],'Running')
+        self.assertEqual(independent,{'policy':'Unavailable',
+                                      'distribution':'Changed; last fault: changed'})
+
+    def test_invalid_integrity_state_refused(self):
+        from unittest.mock import patch
+        from bastion.policy_watch import PolicyObservation
+        queue=Queue()
+        with patch.object(self.watch,'poll',return_value=PolicyObservation('protected',None)):
+            Dashboard._worker(self.source,None,queue,self.watch,self.dist)
+        self.assertEqual(queue.get_nowait()[2]['policy'],'Unavailable')
+
+    def test_refresh_clock_regression_detected_even_above_initial_tick(self):
+        from types import SimpleNamespace
+        ticks=iter((105,104))
+        panel=SimpleNamespace(clock=lambda:next(ticks),started_at=100,last_tick=100,
+                              policy_watch=self.watch,distribution_watch=self.dist)
+        self.assertFalse(Dashboard._deadline(panel))
+        self.assertTrue(Dashboard._deadline(panel))
+
+    @unittest.skipUnless(sys.platform=='win32','native Windows Tk required')
+    def test_native_service_failure_preserves_independent_drift_display(self):
+        import tkinter as tk
+        window=tk.Tk()
+        try:
+            def unavailable(_):
+                raise OSError('synthetic service read failure')
+            self.module.write_bytes(b'changed')
+            panel=Dashboard(window,None,source=unavailable,auto_refresh=False,
+                            policy_watch=self.watch,distribution_watch=self.dist)
+            panel.refresh()
+            deadline=time.monotonic()+10
+            while panel.busy and time.monotonic()<deadline:
+                window.update()
+                time.sleep(.02)
+            self.assertFalse(panel.busy)
+            self.assertEqual(panel.values['service'].get(),'Unavailable')
+            self.assertEqual(panel.integrity_values['distribution'].get(),'Changed; last fault: changed')
+            self.assertIn('independent integrity results',panel.message.get())
+            panel.close()
+            window=None
+        finally:
+            if window is not None:
+                window.destroy()
