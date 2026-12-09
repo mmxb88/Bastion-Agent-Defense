@@ -219,9 +219,16 @@ def read_status(root):
         close(handle)
 
 
+def _valid_service(value):
+    return (type(value) is ServiceState and type(value.state) is str
+            and value.state in (*_STATES.values(),'unavailable','not_installed')
+            and all(type(v) is int and 0<=v<2**32
+                    for v in (value.pid,value.win32_exit,value.specific_exit))
+            and (value.state!='running' or value.pid!=0))
+
+
 def observe(root,*,query=query_service,reader=read_status,clock=time,elapsed_clock=monotonic):
-    # Enforce the same five-second observation budget for direct callers as
-    # the dashboard. Wall time alone cannot establish a bounded read.
+    # Bound the complete observation, including the wall-clock sample.
     try:
         started=elapsed_clock()
         if type(started) not in (int,float) or not isfinite(started) or started<0:
@@ -236,10 +243,18 @@ def observe(root,*,query=query_service,reader=read_status,clock=time,elapsed_clo
         report=reader(root)
     except Exception:
         report=None
+    if type(report) is not Status:
+        report=None
     try:
         after=query()
     except Exception:
         after=ServiceState('unavailable')
+    now=None
+    if report is not None and report.observed is not None:
+        try:
+            now=clock()
+        except Exception:
+            pass
     try:
         ended=elapsed_clock()
         if (type(ended) not in (int,float) or not isfinite(ended)
@@ -247,21 +262,20 @@ def observe(root,*,query=query_service,reader=read_status,clock=time,elapsed_clo
             raise ValueError('observation deadline or elapsed clock uncertain')
     except Exception:
         return Observation(ServiceState('unavailable'),None,'uncertain')
-    if type(before) is not ServiceState or type(after) is not ServiceState:
-        return Observation(ServiceState('unavailable'),None,'unavailable')
+    if not _valid_service(before) or not _valid_service(after):
+        return Observation(ServiceState('unavailable'),report,'uncertain')
     if before!=after:
         return Observation(ServiceState('changing'),report,'uncertain')
-    # SCM cannot establish a stable running identity without a valid PID.
-    # Keep the last report available as historical context, not current status.
-    if after.state=='running' and (type(after.pid) is not int or not 1<=after.pid<2**32):
-        return Observation(ServiceState('unavailable'),report if type(report) is Status else None,'uncertain')
-    if type(report) is not Status:
+    if after.state=='unavailable' or (after.state=='running' and
+            (after.win32_exit!=0 or after.specific_exit!=0)):
+        return Observation(ServiceState('unavailable'),report,'uncertain')
+    if report is None:
         return Observation(after,None,'unavailable')
     if report.observed is None:
         return Observation(after,report,'not_observed')
     try:
-        now=clock()
-        if type(now) not in (int,float) or not isfinite(now) or now<0:
+        if (type(now) not in (int,float) or not isfinite(now) or now<0
+                or type(report.observed) is not int or not 0<=report.observed<2**53):
             raise ValueError('invalid observation clock')
         age=now-report.observed
         if not 0<=age<=20:
