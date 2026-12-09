@@ -126,6 +126,11 @@ class ProcessBehavior:
                         incoming.extend((stamp,kind,parent) for kind,parent in events)
             except ValueError:
                 return self._fail('invalid_report')
+            # On coverage loss, do not republish a previously consumed window
+            # if the failing drain contributes no fresh accepted observations.
+            # Invalid batches and clocks have already been rejected above.
+            if partial and not incoming:
+                return self._fail('visibility_uncertain')
             while self._events and self._events[0][0] <= now-self._window:
                 _, kind, parent = self._events.popleft()
                 self._counts[kind] -= 1
