@@ -2,6 +2,12 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
+## V0.94 — Protected policy timing (candidate)
+
+The file integrity observation budget covers policy verification and root validation before reading protected files. Late nominal matches are withheld while confirmed critical drift survives timing uncertainty. Policy faults remain latched.
+
+Targeted qualification passed all 82 Windows and Linux tests. Two identical package builds and 12 staged tests passed. Full regression and native lifecycle results remain pending. [Qualification evidence and limitations](docs/v94-release-gate.md).
+
 ## V0.93 — Evidence freshness (qualified alpha preview)
 
 Cached task reference drift stays visible and retained without being confused with a new observation. New persistence cooccurrence signals require fresh changes. Direct status reads reject over-budget observations and uncertain running service identities.
