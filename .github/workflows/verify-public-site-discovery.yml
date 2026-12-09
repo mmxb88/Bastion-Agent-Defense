@@ -1,0 +1,36 @@
+name: Verify public Bastion product discovery
+on:
+  push:
+    branches: [candidate-v94-protected-policy-budget]
+    paths: ['.github/workflows/verify-public-site-discovery.yml']
+permissions:
+  contents: read
+jobs:
+  public-site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check published pages, reciprocal language links and sitemap
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT=https://mmxb88.github.io/Bastion-Agent-Defense/
+          curl --fail --location --retry 2 --max-time 30 "${ROOT}" -o en.html
+          curl --fail --location --retry 2 --max-time 30 "${ROOT}fr/" -o fr.html
+          curl --fail --location --retry 2 --max-time 30 "${ROOT}sitemap.xml" -o sitemap.xml
+          python - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root='https://mmxb88.github.io/Bastion-Agent-Defense/'
+          for name, lang, url in [('en.html','en',root),('fr.html','fr',root+'fr/')]:
+              page=Path(name).read_text()
+              assert '<html lang="'+lang+'"' in page
+              assert 'rel="canonical" href="'+url+'"' in page
+              assert 'hreflang="en" href="'+root+'"' in page
+              assert 'hreflang="fr" href="'+root+'fr/"' in page
+              assert 'name="robots" content="index,follow"' in page
+              assert 'SoftwareApplication' in page
+          sitemap=ET.parse('sitemap.xml')
+          assert {node.text for node in sitemap.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')}=={root,root+'fr/'}
+          print('BASTION_PUBLIC_BILINGUAL_DISCOVERY_VERIFIED=OK')
+          PY
