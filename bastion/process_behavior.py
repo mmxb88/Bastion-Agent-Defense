@@ -163,6 +163,48 @@ class ProcessBehavior:
                     signals.append('repeated_appearance_activity')
             if largest >= self._parent_burst:
                 signals.append('parent_pid_activity')
+            # A repeated pattern across different observed parent PID values.
+            # PID 0 is unknown/system metadata, not an attributable parent.
+            # Require substantial activity by each parent at shared distinct
+            # observation times; this does not identify coordinating actors.
+            if starts >= 2*self._parent_burst and report.status=='healthy':
+                qualifying={parent for parent,count in self._parents.items()
+                            if parent not in (0,4) and count>=self._parent_burst}
+                if len(qualifying)>=2:
+                    groups=Counter((parent,stamp) for stamp,kind,parent in self._events
+                                   if kind=='appear' and parent in qualifying)
+                    minimum=max(2,(self._parent_burst+3)//4)
+                    by_parent={}
+                    for (parent,stamp),count in groups.items():
+                        if count>=minimum:
+                            by_parent.setdefault(parent,set()).add(stamp)
+                    # Count shared time pairs without a quadratic parent-pair
+                    # comparison. Each time group is bounded by capacity.
+                    pairs=set()
+                    found=False
+                    for stamps in by_parent.values():
+                        if len(stamps)<2:
+                            continue
+                        # At most 128 substantial observations per parent;
+                        # refuse extra pair analysis rather than overrun.
+                        if len(stamps)>128:
+                            continue
+                        ordered=sorted(stamps)
+                        for i,first in enumerate(ordered):
+                            for second in ordered[i+1:]:
+                                pair=(first,second)
+                                if pair in pairs:
+                                    found=True
+                                    break
+                                pairs.add(pair)
+                                if len(pairs)>=self._capacity:
+                                    break
+                            if found or len(pairs)>=self._capacity:
+                                break
+                        if found or len(pairs)>=self._capacity:
+                            break
+                    if found:
+                        signals.append('multi_parent_repeated_activity')
             if min(starts,ends) >= self._churn:
                 signals.append('process_churn')
             if changes:
