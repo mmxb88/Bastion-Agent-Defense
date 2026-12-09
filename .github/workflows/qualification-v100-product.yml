@@ -19,3 +19,4 @@ jobs:
       - run: python -B -W error -m unittest discover -s tests -p test_windows_endpoint_observer.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_distribution_watch.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_policy_watch.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_v100_integrity_setup.py -v
