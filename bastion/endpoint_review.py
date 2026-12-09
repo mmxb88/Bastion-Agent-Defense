@@ -376,7 +376,7 @@ class EndpointReview:
             # detection priority or the evidence. Never downgrade urgent,
             # degraded, authentication, or authenticated security reviews.
             triage=priority
-            if (priority=='review' and visibility in ('healthy','limited')
+            if (correlation_timely and priority=='review' and visibility in ('healthy','limited')
                     and process_ok and network_ok
                     and process.process is not None and process.process.status=='review'
                     and process.security_events==0 and process.security_tier=='routine'
