@@ -2,6 +2,12 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
+## V0.92 — Service lifecycle resilience (candidate)
+
+Bastion applies a shared startup deadline to persistent state acquisition, review construction and sensor admission. Late nominal observations cannot be admitted as current. Confirmed degraded reports retain their alert delivery, while SCM fault cleanup reports the transition out of the running state.
+
+Targeted qualification passed 42 tests per platform (one conditional skip each). A reproducible Windows candidate has been built. Full regression and native lifecycle qualification remain pending. [Qualification evidence and limitations](docs/v92-release-gate.md).
+
 ## V0.91 — Partial observation resilience (qualified alpha preview)
 
 Preserve newly confirmed process activity and independently authenticated persistence changes when a sensor fails, without claiming continuous coverage or attributing malicious intent. Expired or invalid observations remain excluded, and previously consumed activity is not repeated by an empty terminal drain. Persistence reference provisioning remains complete and both existing anchors are verified.
