@@ -19,6 +19,7 @@ bastion-windows-acl-check = "bastion.windows_acl:main"
 bastion-windows-storage-check = "bastion.windows_storage:main"
 bastion-windows-owner-check = "bastion.windows_owner:main"
 bastion-windows-evidence = "bastion.windows_evidence:main"
+bastion-windows-continuity = "bastion.continuity_monitor:main"
 
 [project.urls]
 Repository = "https://github.com/mmxb88/Bastion-Agent-Defense"
