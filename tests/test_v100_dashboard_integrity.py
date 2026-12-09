@@ -157,3 +157,34 @@ class DashboardIntegrityTests(unittest.TestCase):
         finally:
             if window is not None:
                 window.destroy()
+
+
+    @unittest.skipUnless(sys.platform=='win32','native Windows Tk required')
+    def test_native_blocked_service_still_displays_integrity(self):
+        import tkinter as tk
+        from threading import Event
+        gate=Event()
+        self.addCleanup(gate.set)
+        window=tk.Tk()
+        try:
+            def blocked(_):
+                gate.wait(15)
+                return self.source(None)
+            self.module.write_bytes(b'changed')
+            panel=Dashboard(window,None,source=blocked,auto_refresh=False,
+                            policy_watch=self.watch,distribution_watch=self.dist)
+            panel.refresh()
+            deadline=time.monotonic()+4
+            while panel.integrity_values['distribution'].get()!='Changed; last fault: changed' and time.monotonic()<deadline:
+                window.update()
+                time.sleep(.02)
+            self.assertEqual(panel.integrity_values['distribution'].get(),'Changed; last fault: changed')
+            self.assertEqual(panel.values['service'].get(),'Unavailable')
+            self.assertIn('service',panel.pending)
+            gate.set()
+            panel.close()
+            window=None
+        finally:
+            gate.set()
+            if window is not None:
+                window.destroy()
