@@ -62,7 +62,8 @@ class CriticalConfigurationTests(unittest.TestCase):
         self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',changed=1,unavailable=1,policy_fault=True,critical_drift=1))
         self.assertTrue(monitor.poll().policy_fault)
     def test_duration_fault_preserves_confirmed_drift(self):
-        ticks=iter((1.,12.))
+        # Admit the first observation, then expire before the second file.
+        ticks=iter((1.,2.,12.))
         monitor=ProtectedFileMonitor(self.root,self.pins,critical_files=['config.json'],clock=lambda:next(ticks))
         self.a.unlink()
         self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',missing=1,unavailable=1,critical_drift=1))
