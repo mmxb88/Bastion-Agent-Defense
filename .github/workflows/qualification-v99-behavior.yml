@@ -19,3 +19,6 @@ jobs:
       - run: python -B -W error -m unittest discover -s tests -p test_process_calibration.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_persistence_integration.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_endpoint_review.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_defense_cooccurrence.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_continuity_monitor.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_continuity_anchor.py -v
