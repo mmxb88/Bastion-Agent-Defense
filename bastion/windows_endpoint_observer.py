@@ -251,6 +251,10 @@ def observe(root,*,query=query_service,reader=read_status,clock=time,elapsed_clo
         return Observation(ServiceState('unavailable'),None,'unavailable')
     if before!=after:
         return Observation(ServiceState('changing'),report,'uncertain')
+    # SCM cannot establish a stable running identity without a valid PID.
+    # Keep the last report available as historical context, not current status.
+    if after.state=='running' and (type(after.pid) is not int or not 1<=after.pid<2**32):
+        return Observation(ServiceState('unavailable'),report if type(report) is Status else None,'uncertain')
     if type(report) is not Status:
         return Observation(after,None,'unavailable')
     if report.observed is None:
