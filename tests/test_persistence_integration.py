@@ -276,3 +276,55 @@ class PersistenceIntegrationTests(unittest.TestCase):
         self.assertNotIn('tasks',restored.persistence.reference_changed)
         self.assertIn('task_configuration_changed',restored.signals)
         self.assertNotIn('tasks_reference_changed_cached',restored.signals)
+
+
+    def test_process_persistence_cooccurrence_requires_new_change(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            self.services['fixture']=b'z'*32
+            report=self.session.poll()
+            self.assertIn('process_persistence_cooccurrence',report.signals)
+            self.assertEqual((report.priority,report.triage),('review','review'))
+            self.assertEqual(self.journal.latest().categories,33)
+            self.assertNotIn('process_persistence_cooccurrence',self.session.poll().signals)
+
+    def test_cached_task_change_does_not_repeat_process_cooccurrence(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            self.tasks['a'*64]=b'z'*32
+            self.tick=30
+            self.assertIn('process_persistence_cooccurrence',self.session.poll().signals)
+            self.tick=31
+            report=self.session.poll()
+            self.assertEqual(report.persistence.tasks.status,'cached')
+            self.assertNotIn('process_persistence_cooccurrence',report.signals)
+
+    def test_process_persistence_cooccurrence_refused_on_visibility_loss(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            self.startup[(256,'Run','fixture')]=b'z'*32
+            self.services['fixture']=b'bad'
+            report=self.session.poll()
+            self.assertEqual(report.visibility,'degraded')
+            self.assertIn('startup_configuration_changed',report.signals)
+            self.assertNotIn('process_persistence_cooccurrence',report.signals)
+
+    def test_process_persistence_cooccurrence_not_attributed_to_routine_process(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        routine=Review('routine',Assessment('routine'))
+        with patch.object(self.session._process,'poll',return_value=routine):
+            self.services['fixture']=b'z'*32
+            report=self.session.poll()
+            self.assertEqual(report.priority,'review')
+            self.assertNotIn('process_persistence_cooccurrence',report.signals)
