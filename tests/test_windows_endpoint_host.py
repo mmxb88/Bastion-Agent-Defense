@@ -91,3 +91,58 @@ class PersistentEndpointHostTests(unittest.TestCase):
             wrapper.admit()
         self.builder.assert_not_called()
         self.assertEqual(wrapper.state,'fault')
+
+    def test_open_exhausts_budget_before_review_construction(self):
+        now=[10.]
+        @contextmanager
+        def slow_open():
+            try:
+                now[0]+=2
+                yield 'journal','keys'
+            finally:
+                self.events.append('release')
+        wrapper=host.PersistentEndpointService(slow_open,self.builder,self.report,
+                                               startup_timeout=1,clock=lambda:now[0])
+        with self.assertRaisesRegex(RuntimeError,'deadline exhausted'):
+            wrapper.admit()
+        self.builder.assert_not_called()
+        self.service.admit.assert_not_called()
+        self.assertEqual(self.events,['release'])
+
+    def test_builder_exhausts_budget_before_sensor_start(self):
+        now=[10.]
+        def slow_builder(*args):
+            now[0]+=2
+            return object()
+        self.builder.side_effect=slow_builder
+        wrapper=host.PersistentEndpointService(self.opener,self.builder,self.report,
+                                               startup_timeout=1,clock=lambda:now[0])
+        with self.assertRaisesRegex(RuntimeError,'deadline exhausted'):
+            wrapper.admit()
+        self.service.admit.assert_not_called()
+        self.assertEqual(self.events,['open','release'])
+
+    def test_nested_admission_receives_original_absolute_deadline(self):
+        now=[10.]
+        def build(*args):
+            now[0]+=.75
+            return object()
+        self.builder.side_effect=build
+        wrapper=host.PersistentEndpointService(self.opener,self.builder,self.report,
+                                               startup_timeout=1,clock=lambda:now[0])
+        self.assertTrue(wrapper.admit())
+        self.service.admit.assert_called_once_with(deadline=11.)
+        self.assertTrue(wrapper.shutdown())
+
+    def test_clock_rollback_during_builder_releases_lease(self):
+        now=[10.]
+        def build(*args):
+            now[0]-=1
+            return object()
+        self.builder.side_effect=build
+        wrapper=host.PersistentEndpointService(self.opener,self.builder,self.report,
+                                               startup_timeout=1,clock=lambda:now[0])
+        with self.assertRaisesRegex(RuntimeError,'invalid persistent admission clock'):
+            wrapper.admit()
+        self.service.admit.assert_not_called()
+        self.assertEqual(self.events,['open','release'])
