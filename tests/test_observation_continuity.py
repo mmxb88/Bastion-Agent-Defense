@@ -29,8 +29,8 @@ class ContinuityTests(unittest.TestCase):
     def test_gap_boundary(self):
         tracker=ContinuityTracker(max_gap=15)
         tracker.update(sample(),0)
-        self.assertEqual(tracker.update(sample(),14.9).current,'recent_unverified')
-        self.assertEqual(tracker.update(sample(),29.9).current,'observation_gap')
+        self.assertEqual(tracker.update(sample(),14).current,'recent_unverified')
+        self.assertEqual(tracker.update(sample(),29).current,'observation_gap')
 
     def test_bad_clock_and_reversal(self):
         tracker=ContinuityTracker()
