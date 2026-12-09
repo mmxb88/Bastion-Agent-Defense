@@ -34,17 +34,17 @@ def assess_recovery(policy,distribution,journal_path,audit,read_checkpoint,*,
         p=policy.poll()
         d=distribution.poll()
         if type(p) is not PolicyObservation or p.current!='matched':
-            return 'policy_not_verified',False
+            return 'policy_not_verified'
         if type(d) is not DistributionObservation or d.current!='matched':
-            return 'distribution_not_verified',False
-        return None,p.last_fault is not None or d.last_fault is not None
+            return 'distribution_not_verified'
+        return None
     try:
         started=tick()
         initial=read_checkpoint()
         evidence=verify_journal(journal_path,audit,read_checkpoint)
         if evidence not in ('complete','incomplete') or read_checkpoint()!=initial:
             return RecoveryAssessment('blocked','evidence_uncertain')
-        reason,history=integrity()
+        reason=integrity()
         if reason is not None:
             return RecoveryAssessment('blocked',reason)
         second=tick()
@@ -53,9 +53,11 @@ def assess_recovery(policy,distribution,journal_path,audit,read_checkpoint,*,
         # Refuse changing evidence rather than silently adopting another tail.
         if verify_journal(journal_path,audit,read_checkpoint)!=evidence or read_checkpoint()!=initial:
             return RecoveryAssessment('blocked','evidence_changed')
-        reason,history_again=integrity()
+        reason=integrity()
         if reason is not None:
             return RecoveryAssessment('blocked',reason)
+        if verify_journal(journal_path,audit,read_checkpoint)!=evidence or read_checkpoint()!=initial:
+            return RecoveryAssessment('blocked','evidence_changed')
         ended=tick()
         if not started<=second<=ended or ended-started>=30:
             return RecoveryAssessment('blocked','timing_uncertain')
