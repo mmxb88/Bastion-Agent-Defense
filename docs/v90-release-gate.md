@@ -1,6 +1,6 @@
 # V0.90 — Sensor resilience qualification
 
-Status: candidate, not released. V0.89 is the published alpha.
+Status: qualified candidate approved for exact-byte alpha publication after final receipt and source checks. V0.89 remains the previous published alpha.
 
 ## Changes
 
@@ -22,7 +22,7 @@ Status: candidate, not released. V0.89 is the published alpha.
 
 ## Full regression and exact package
 
-- [Full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181401607), commit `9e02315ebcfad2618a783e91aafa93e4dc496179`: Linux completed: 1,232 discovered/run, 1,137 passed, 95 conditional skips, zero failures/errors/expected failures, 132.631 s. Windows pending.
+- [Full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181401607), commit `9e02315ebcfad2618a783e91aafa93e4dc496179`: Linux completed: 1,232 discovered/run, 1,137 passed, 95 conditional skips, zero failures/errors/expected failures, 132.631 s. Windows completed: 1,232 discovered/run, 1,123 passed, 109 conditional skips, zero failures/errors/expected failures, 1144.033 s.
 - [Native archive gate](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181566382), commit `cac668ec2404042891f05c6434baecf670917273`: package job passed; two builds from identical staged inputs produced identical bytes. All three native lifecycle scenarios passed on the exact archive, with no skips: installed-code drift retained, live policy integrity fault retained across administrator restoration, critical drift after restart and live critical deletion retained, restricted operator read and denial, and unregister preserving historical evidence. The regression and package commits differ only by the addition of the native archive qualification workflow.
 - [Retained candidate artifact](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48181566382/artifacts/16227131171), expires December 15, 2026. Inner ZIP `Bastion-V90-Windows-preview.zip`, 4,466,894 bytes.
 - Inner SHA-256: `253fe67b9353e67c973d51ad36361179e4e9850bc284689c8831cedbe018f0b5`.
