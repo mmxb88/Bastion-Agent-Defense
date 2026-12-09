@@ -9,8 +9,8 @@ Candidate only; V0.91 remains the published alpha.
 
 ## Evidence
 - [Final targeted qualification](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48206245198): 42 passed on each platform, one conditional skip each, zero failures. Earlier runs are superseded by this gate.
-- [Full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48206644893), commit 3cf66e70a80a50aa472fe16e16e7b1780588b0eb: 1,258 tests expected per platform; results pending.
-- [Exact package and native gate](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48206650573), commit ceb89755c15cf240f950444eb2c53908ac5da458: package job passed, 12 prior process calibration and partial-observation tests passed on installed staging; identical repeated build. Three native service lifecycle scenarios pending.
+- [Full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48206644893), commit 3cf66e70a80a50aa472fe16e16e7b1780588b0eb: Linux: 1,258 discovered/run, 1,163 passed, 95 conditional skips, zero failures/errors/expected failures (119.432 s). Windows pending.
+- [Exact package and native gate](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48206650573), commit ceb89755c15cf240f950444eb2c53908ac5da458: package job passed, 12 prior process calibration and partial-observation tests passed on installed staging; identical repeated build. Native code integrity and policy integrity scenarios passed on the identical ZIP; critical configuration scenario pending.
 - [Retained archive](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48206650573/artifacts/16238916367), expires December 16, 2026.
 - ZIP: Bastion-V92-Windows-preview.zip, 4,468,141 bytes. SHA-256: 2ed613060741c591704494c3e8f7f3e89043a4bdab961df6b1a06b358f14ab8c.
 - Manifest SHA-256: 6208b35c409cc3a2ec5be10d5f9b5a4dd9f564b1d9a7059bf970e45f1612dfd6.
