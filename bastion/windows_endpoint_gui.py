@@ -4,6 +4,7 @@ The status directory is private by default. The UI reports access unavailable
 unless a separately qualified read-only projection policy permits access.
 Never open protected audit or key directories, and never display raw events.
 """
+import argparse
 import os
 from pathlib import Path
 from queue import Empty,Queue
@@ -16,6 +17,8 @@ from .windows_endpoint_observer import _SENSOR_KEYS
 from .alert_categories import label as category_label
 from .windows_endpoint_observer import observe
 from .observation_continuity import ContinuityTracker
+from .policy_watch import PolicyWatch,PolicyObservation
+from .distribution_watch import DistributionWatch,DistributionObservation,load_distribution_watch
 
 _SERVICE={
     'running':'Running','stopped':'Stopped','not_installed':'Not installed',
@@ -62,11 +65,16 @@ def presentation(result):
 
 
 class Dashboard:
-    def __init__(self,window,root,*,source=observe,auto_refresh=True,clock=monotonic):
+    def __init__(self,window,root,*,source=observe,auto_refresh=True,clock=monotonic,policy_watch=None,distribution_watch=None):
         import tkinter as tk
         from tkinter import ttk
         if not callable(source) or not callable(clock):
             raise ValueError('invalid dashboard observation source')
+        if policy_watch is not None and type(policy_watch) is not PolicyWatch:
+            raise ValueError('invalid policy watch')
+        if distribution_watch is not None and type(distribution_watch) is not DistributionWatch:
+            raise ValueError('invalid distribution watch')
+        self.policy_watch,self.distribution_watch=policy_watch,distribution_watch
         self.window,self.root,self.source=window,root,source
         self.clock=clock
         self.auto=auto_refresh
@@ -119,6 +127,13 @@ class Dashboard:
         self.history.configure(yscrollcommand=scroll.set)
         scroll.pack(side='right',fill='y')
         self.history.pack(side='left',fill='both',expand=True)
+        integrity_frame=ttk.LabelFrame(frame,text='Independent integrity checks — explicit trusted references',padding=8)
+        integrity_frame.pack(fill='x',pady=(8,0))
+        self.integrity_values={}
+        for i,(key,watch,label) in enumerate((('policy',policy_watch,'Policy bytes'),('distribution',distribution_watch,'Installed distribution'))):
+            self.integrity_values[key]=tk.StringVar(value='Not configured' if watch is None else 'Not observed')
+            ttk.Label(integrity_frame,text=label).grid(row=i,column=0,sticky='w',padx=(0,16))
+            ttk.Label(integrity_frame,textvariable=self.integrity_values[key],wraplength=500).grid(row=i,column=1,sticky='w')
         self.continuity_text=tk.StringVar(value='Continuity not observed in this session.')
         ttk.Label(frame,textvariable=self.continuity_text,wraplength=620).pack(anchor='w',pady=(8,0))
         self.message=tk.StringVar(value='Read-only access; no keys or audit records opened.')
@@ -131,21 +146,31 @@ class Dashboard:
             self.refresh()
 
     @staticmethod
-    def _worker(source,root,results):
+    def _worker(source,root,results,policy_watch=None,distribution_watch=None):
         # The worker owns no Tk objects or bound dashboard method. A blocked
         # observation cannot retain a destroyed window through its target.
         try:
             observation=source(root)
-            result=(observation,presentation(observation))
+            result=(observation,presentation(observation),{})
         except Exception:
             result=None
+        if result is not None:
+            for key,watch,expected in (('policy',policy_watch,PolicyObservation),('distribution',distribution_watch,DistributionObservation)):
+                if watch is not None:
+                    try:
+                        state=watch.poll()
+                        if type(state) is not expected:
+                            raise ValueError('invalid integrity observation')
+                        result[2][key]=state.current.title()+'; last fault: '+(state.last_fault or 'none')
+                    except Exception:
+                        result[2][key]='Unavailable'
         results.put_nowait(result)
 
     def _deadline(self):
         try:
             now=self.clock()
             return (type(now) not in (int,float) or not isfinite(now)
-                    or now<self.started_at or now-self.started_at>=5)
+                    or now<self.started_at or now-self.started_at>=(10 if self.policy_watch is not None or self.distribution_watch is not None else 5))
         except Exception:
             return True
 
@@ -162,6 +187,8 @@ class Dashboard:
     def _clear_observation(self):
         for value in (*self.values.values(),*self.sensor_values.values()):
             value.set('Unavailable')
+        for key,watch in (('policy',self.policy_watch),('distribution',self.distribution_watch)):
+            self.integrity_values[key].set('Not configured' if watch is None else 'Unavailable')
         self.history.delete(*self.history.get_children())
         self.history_state.set('History unavailable')
 
@@ -189,7 +216,7 @@ class Dashboard:
         self.button.configure(state='disabled')
         self.message.set('Reading service state and permitted status projection...')
         try:
-            Thread(target=Dashboard._worker,args=(self.source,self.root,self.results),daemon=True).start()
+            Thread(target=Dashboard._worker,args=(self.source,self.root,self.results,self.policy_watch,self.distribution_watch),daemon=True).start()
         except Exception:
             self.busy=False
             self._clear_observation()
@@ -219,6 +246,9 @@ class Dashboard:
             result=None
         if not self.expired:
             self._record_continuity(result[0] if result else None)
+        independent=result[2] if result else {}
+        for key,watch in (('policy',self.policy_watch),('distribution',self.distribution_watch)):
+            self.integrity_values[key].set(independent.get(key,'Unavailable') if watch is not None else 'Not configured')
         result=result[1] if result else None
         for key,value in self.values.items():
             value.set(result.get(key,'Unavailable') if result else 'Unavailable')
@@ -244,14 +274,28 @@ class Dashboard:
         self.window.destroy()
 
 
-def main():
+def main(argv=None):
+    parser=argparse.ArgumentParser(description='Bastion read-only endpoint dashboard')
+    parser.add_argument('--policy-path',type=Path)
+    parser.add_argument('--policy-sha256')
+    parser.add_argument('--distribution-root',type=Path)
+    parser.add_argument('--manifest-path',type=Path)
+    parser.add_argument('--manifest-sha256')
+    args=parser.parse_args(argv)
     if sys.platform!='win32':
         return 2
     try:
         import tkinter as tk
         root=Path(os.environ['ProgramData']).resolve(strict=True)/'BastionEndpoint'/'data'/'status'
+        if (args.policy_path is None)!=(args.policy_sha256 is None):
+            raise ValueError('policy reference requires path and independently obtained digest')
+        refs=(args.distribution_root,args.manifest_path,args.manifest_sha256)
+        if any(x is not None for x in refs) and not all(x is not None for x in refs):
+            raise ValueError('distribution reference requires root, manifest and independent digest')
+        policy=PolicyWatch(args.policy_path,args.policy_sha256) if args.policy_path is not None else None
+        distribution=load_distribution_watch(*refs) if all(x is not None for x in refs) else None
         window=tk.Tk()
-        Dashboard(window,root)
+        Dashboard(window,root,policy_watch=policy,distribution_watch=distribution)
         window.mainloop()
         return 0
     except Exception:
