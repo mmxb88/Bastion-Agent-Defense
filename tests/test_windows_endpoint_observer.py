@@ -48,6 +48,31 @@ class ObserverContracts(unittest.TestCase):
                            reader=lambda _:decode(payload()),clock=lambda:now)
             self.assertEqual(result.freshness,expected)
 
+    def test_slow_status_read_never_reports_recent_snapshot(self):
+        for elapsed in (5,6,100):
+            with self.subTest(elapsed=elapsed):
+                ticks=iter((10,10+elapsed))
+                result=observe(None,query=lambda:ServiceState('running',100),
+                    reader=lambda _:decode(payload()),clock=lambda:101,
+                    elapsed_clock=lambda:next(ticks))
+                self.assertEqual(result,Observation(ServiceState('unavailable'),None,'uncertain'))
+
+    def test_elapsed_clock_invalid_or_reversed_refuses_observation(self):
+        for start,end in ((float('nan'),1),(True,2),(10,9),(1,float('inf'))):
+            with self.subTest(start=start,end=end):
+                ticks=iter((start,end))
+                result=observe(None,query=lambda:ServiceState('running',100),
+                    reader=lambda _:decode(payload()),clock=lambda:101,
+                    elapsed_clock=lambda:next(ticks))
+                self.assertEqual(result,Observation(ServiceState('unavailable'),None,'uncertain'))
+
+    def test_elapsed_budget_boundary_accepts_recent_unverified(self):
+        ticks=iter((10,14.99))
+        result=observe(None,query=lambda:ServiceState('running',100),
+            reader=lambda _:decode(payload()),clock=lambda:101,
+            elapsed_clock=lambda:next(ticks))
+        self.assertEqual(result.freshness,'recent_unverified')
+
     def test_service_change_during_observation(self):
         states=iter([ServiceState('running',100),ServiceState('running',101)])
         result=observe(None,query=lambda:next(states),reader=lambda _:decode(payload()))
