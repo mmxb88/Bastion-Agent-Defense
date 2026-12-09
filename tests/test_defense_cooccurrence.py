@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from bastion.defense_cooccurrence import correlate
+from bastion.defense_cooccurrence import correlate,DefenseEpisode,DefenseObservation
 from bastion.observation_continuity import Continuity
 from bastion.policy_watch import PolicyObservation,PolicyWatch
 from bastion.distribution_watch import DistributionObservation,DistributionWatch
@@ -60,3 +60,48 @@ class DefenseCooccurrenceTests(unittest.TestCase):
             row=json.loads(output.read_text().splitlines()[1])
             self.assertEqual(row['defense_cooccurrence'],'review')
             self.assertEqual(row['defense_sources'],['service','policy','distribution'])
+
+
+class DefenseEpisodeTests(unittest.TestCase):
+    def test_repeated_notifications_reduced_without_suppressing_state(self):
+        episode=DefenseEpisode()
+        finding=DefenseObservation('review',('service','policy'))
+        notifications=[episode.update(finding) for _ in range(100)]
+        self.assertEqual(sum(notifications),1)
+        self.assertEqual(finding.status,'review')
+        self.assertEqual(finding.signals,('service','policy'))
+        print('SYNTHETIC_NOTIFICATION_MATRIX baseline=100 deduplicated=1')
+
+    def test_uncertain_or_limited_observation_never_rearms(self):
+        episode=DefenseEpisode()
+        finding=DefenseObservation('review',('service','policy'))
+        self.assertTrue(episode.update(finding))
+        for state in ('uncertain','limited'):
+            self.assertFalse(episode.update(DefenseObservation(state)))
+            self.assertFalse(episode.update(finding))
+
+    def test_new_combination_notifies_and_full_match_rearms(self):
+        episode=DefenseEpisode()
+        first=DefenseObservation('review',('service','policy'))
+        second=DefenseObservation('review',('service','policy','distribution'))
+        self.assertTrue(episode.update(first))
+        self.assertTrue(episode.update(second))
+        self.assertFalse(episode.update(first))
+        self.assertFalse(episode.update(DefenseObservation('observed')))
+        self.assertTrue(episode.update(first))
+
+    def test_journal_retains_active_state_in_every_sample(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp).resolve()
+            root=base/'endpoint'/'data'/'status'
+            root.mkdir(parents=True)
+            path=base/'policy.json'
+            path.write_bytes(b'changed')
+            policy=PolicyWatch(path,hashlib.sha256(b'original').hexdigest())
+            output=base/'watch.jsonl'
+            monitor(root,output,samples=3,source=lambda _:Observation(
+                ServiceState('stopped'),None,'historical'),elapsed=lambda:0,wall=lambda:100,
+                cycle_clock=lambda:0,pause=lambda _:None,policy_watch=policy)
+            rows=[json.loads(line) for line in output.read_text().splitlines()][1:-1]
+            self.assertEqual([r['defense_cooccurrence'] for r in rows],['review']*3)
+            self.assertEqual([r['defense_notification'] for r in rows],[True,False,False])
