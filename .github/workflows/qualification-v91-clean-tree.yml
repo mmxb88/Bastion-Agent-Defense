@@ -1,0 +1,49 @@
+name: V91 clean source tree verification
+on:
+  push:
+    branches: [candidate-v91-partial-observation]
+    paths:
+      - '.github/workflows/qualification-v91-clean-tree.yml'
+permissions:
+  contents: read
+jobs:
+  tree:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify complete release tree against immutable qualification inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch https://github.com/mmxb88/Bastion-Agent-Defense.git 19bbd430756162f95b8abc9c00a554684c9ded0f 96405c249eba7e8c0c5c019f6fcd2427e6f0909f bb6d2e19988534f2f49d2cbc8777bd04bcd77b02 96b01584bbdcb1a681b08c2f63648082f9ebb83a
+          cd source
+          git merge-base --is-ancestor 96b01584bbdcb1a681b08c2f63648082f9ebb83a bb6d2e19988534f2f49d2cbc8777bd04bcd77b02
+          python - <<'PY'
+          import subprocess
+          def tree(ref):
+              result={}
+              for row in subprocess.check_output(['git','ls-tree','-rz',ref]).split(b'\0'):
+                  if row:
+                      meta,path=row.split(b'\t',1)
+                      result[path.decode()]=meta
+              return result
+          native=tree('96405c249eba7e8c0c5c019f6fcd2427e6f0909f')
+          regression=tree('19bbd430756162f95b8abc9c00a554684c9ded0f')
+          release=tree('bb6d2e19988534f2f49d2cbc8777bd04bcd77b02')
+          prior=tree('96b01584bbdcb1a681b08c2f63648082f9ebb83a')
+          assert {p for p in native.keys()|regression.keys() if native.get(p)!=regression.get(p)}=={'.github/workflows/qualification-v91-native-archive.yml'}
+          expected=dict(native)
+          temporary={p for p in native if p.startswith('.github/workflows/qualification-v91-')}
+          assert temporary=={'.github/workflows/qualification-v91-'+x+'.yml' for x in ('partial-evidence','partial-persistence','full-regression','native-archive')}
+          for p in temporary:
+              del expected[p]
+          for p in ('README.md','docs/v91-release-gate.md'):
+              expected[p]=release[p]
+          assert release==expected,sorted(p for p in expected.keys()|release.keys() if expected.get(p)!=release.get(p))
+          assert release['docs/v90-release-gate.md']==prior['docs/v90-release-gate.md']
+          assert release['tests/test_runtime.py']==prior['tests/test_runtime.py']
+          assert len(release)==542,len(release)
+          print('V91_CLEAN_TREE_VERIFIED entries=542 exact_native=540 reviewed_docs=2')
+          print('V91_PUBLISHED_ANCESTRY_VERIFIED=OK')
+          PY
