@@ -495,3 +495,59 @@ class PersistenceIntegrationTests(unittest.TestCase):
                 self.assertIn('protected_files_reference_changed',report.signals)
                 self.assertNotIn('process_protected_files_cooccurrence',report.signals)
                 self.assertEqual(report.priority,'review')
+
+
+    def test_calibration_busy_workload_observe_without_erasing_review(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst','parent_pid_activity'),24))
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual((report.priority,report.triage),('review','observe'))
+        self.assertEqual(self.journal.latest().categories,1)
+
+    def test_calibration_same_busy_workload_with_independent_drift(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst','parent_pid_activity'),24))
+        fixture=self._protected_fixture()
+        fixture.write_bytes(b'changed')
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual((report.priority,report.triage),('review','review'))
+        self.assertEqual(self.journal.latest().categories,513)
+
+    def test_calibration_late_cycle_cannot_downgrade_busy_workload(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst','parent_pid_activity'),24))
+        self.session._correlation_last=None
+        ticks=iter((100,111))
+        self.session._correlation_clock=lambda:next(ticks)
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual((report.priority,report.triage),('review','review'))
+
+    def test_calibration_churn_or_metadata_change_requires_review(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        for signals in (('appearance_burst','process_churn'),('metadata_change_observed',)):
+            with self.subTest(signals=signals):
+                active=Review('review',Assessment('review',signals,24))
+                with patch.object(self.session._process,'poll',return_value=active):
+                    report=self.session.poll()
+                self.assertEqual((report.priority,report.triage),('review','review'))
+
+    def test_calibration_degraded_coverage_cannot_downgrade_busy_workload(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),24))
+        self.services['fixture']=b'bad'
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority,report.triage),('degraded','review','review'))
