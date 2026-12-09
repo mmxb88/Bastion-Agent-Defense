@@ -18,3 +18,4 @@ jobs:
       - run: python -B -W error -m unittest discover -s tests -p test_process_approval.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_controlled_job.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_windows_owned_job.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_job_transition_journal.py -v
