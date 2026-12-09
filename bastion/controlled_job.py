@@ -71,8 +71,26 @@ class _ControlledJob:
                 self._job.restrict(desired)
                 self._job.verify(desired)
                 self._restricted=desired
+            # A native call can finish after approval expiry. Never report
+            # a stale successful restriction. Only a verified clear decision
+            # permits restoration of this same private job.
+            after=self._gate.check()
+            if after.status not in ('eligible','clear'):
+                raise RuntimeError('approval uncertain after native operation')
+            if desired and after.status=='clear':
+                self._job.restrict(False)
+                self._job.verify(False)
+                self._restricted=False
+                after=self._gate.check()
+                if after.status!='clear':
+                    raise RuntimeError('restoration decision uncertain')
+                desired=False
+            elif (after.status=='eligible')!=desired or (
+                    desired and (after.revision!=decision.revision or
+                                 after.expires!=decision.expires)):
+                raise RuntimeError('approval changed during native operation')
             return Result('restricted' if desired else 'clear',
-                          decision.revision,decision.expires)
+                          after.revision,after.expires)
         except Exception:
             self._fault=True
             return Result('unavailable')
