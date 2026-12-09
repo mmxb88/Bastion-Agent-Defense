@@ -90,6 +90,62 @@ class EndpointServiceContractTests(unittest.TestCase):
             self.service.admit()
         self.close.assert_called_once_with(2)
 
+    def test_startup_does_not_poll_after_start_exhausts_budget(self):
+        self.start.side_effect=lambda:self.advance(.2)
+        with self.assertRaisesRegex(RuntimeError,'observation deadline exceeded'):
+            self.service.admit()
+        self.poll.assert_not_called()
+        self.assertFalse(self.reports)
+        self.close.assert_called_once_with(2)
+
+    def test_late_startup_nominal_report_not_delivered(self):
+        def late():
+            self.advance(.2)
+            return EndpointReport('healthy','routine',evidence='verified')
+        self.poll.side_effect=late
+        with self.assertRaisesRegex(RuntimeError,'observation deadline exceeded'):
+            self.service.admit()
+        self.assertFalse(self.reports)
+        self.assertEqual(self.service.state,'fault')
+
+    def test_late_runtime_nominal_report_not_delivered(self):
+        self.service.admit()
+        def late():
+            self.advance(61)
+            return EndpointReport('limited','routine',evidence='verified')
+        self.poll.side_effect=late
+        with self.assertRaisesRegex(RuntimeError,'observation deadline exceeded'):
+            self.service.inspect()
+        self.assertEqual(len(self.reports),1)
+        self.assertEqual(self.service.state,'fault')
+
+    def test_late_runtime_degraded_urgent_report_delivered(self):
+        self.service.admit()
+        def late():
+            self.advance(61)
+            return EndpointReport('degraded','urgent_review',triage='urgent_review',
+                                  evidence='retained',evidence_sequence=1)
+        self.poll.side_effect=late
+        with self.assertRaisesRegex(RuntimeError,'visibility or evidence unavailable'):
+            self.service.inspect()
+        self.assertEqual(self.reports[-1].priority,'urgent_review')
+        self.assertEqual(self.service.state,'fault')
+
+    def test_slow_sink_cannot_admit_running_state(self):
+        def late_sink(report):
+            self.advance(.2)
+            return self.deliver(report)
+        self.service._report=late_sink
+        with self.assertRaisesRegex(RuntimeError,'observation deadline exceeded'):
+            self.service.admit()
+        self.assertEqual(len(self.reports),1)
+        self.assertEqual(self.service.state,'fault')
+
+    def test_invalid_inspection_budgets_rejected(self):
+        for value in (True,0,.01,301,float('nan'),float('inf')):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                EndpointService(self.review,self.deliver,inspection_timeout=value)
+
     def test_sink_refusal_latches(self):
         self.service.admit()
         self.service._report=lambda report:False
