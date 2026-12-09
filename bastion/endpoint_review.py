@@ -83,6 +83,8 @@ class EndpointReview:
         self._protected_files=protected_files
         # Combined signals are edge notifications, not persistent alert state.
         self._protected_cooccurrences=set()
+        self._correlation_clock=clock
+        self._correlation_last=None
         self._started,self._closed=False,False
         self._close_failed=False
         self._lock=Lock()
@@ -153,12 +155,24 @@ class EndpointReview:
             self._host_tcp_fault=True
             return HostTcpReview('inventory_unavailable')
 
+    def _correlation_sample(self):
+        try:
+            now=self._correlation_clock()
+            if (type(now) not in (int,float) or not isfinite(now) or now<0
+                    or (self._correlation_last is not None and now<self._correlation_last)):
+                return None
+            self._correlation_last=now
+            return now
+        except Exception:
+            return None
+
     def poll(self):
         with self._lock:
             if self._closed:
                 return EndpointReport('degraded' if self._close_failed else 'stopped')
             if not self._started:
                 return EndpointReport('new')
+            correlation_started=self._correlation_sample()
             if self._network_fault is None:
                 try:
                     observation=observe_tcp(self._identity,family=self._family,
@@ -316,11 +330,16 @@ class EndpointReview:
                     visibility='limited'
                     if priority=='routine':
                         priority='undetermined'
+            correlation_finished=self._correlation_sample()
+            # Bound the span of the current observation cycle. This is not
+            # an event timestamp or evidence of chronological attack order.
+            correlation_timely=(correlation_started is not None and correlation_finished is not None
+                                and 0<=correlation_finished-correlation_started<=10)
             # Correlate a rolling process activity review with an independently
             # observed persistence change, not a cached or merely pinned drift.
             # Require final visibility after all enabled sensors are evaluated.
             # This is asset-level cooccurrence, never process attribution.
-            if (visibility in ('healthy','limited') and process_ok and network_ok
+            if (correlation_timely and visibility in ('healthy','limited') and process_ok and network_ok
                     and process.process is not None and process.process.status=='review'
                     and persistence is not None
                     and any(item.status=='review' for item in
@@ -329,7 +348,7 @@ class EndpointReview:
             # Independently confirmed protected-file drift may coincide with
             # process and network review. Unavailable or partial observations
             # never create a new combined signal. No causal attribution.
-            if (visibility in ('healthy','limited') and process_ok and network_ok
+            if (correlation_timely and visibility in ('healthy','limited') and process_ok and network_ok
                     and protected is not None and protected.status=='review'
                     and not protected.policy_fault and protected_changed):
                 process_review=(process.process is not None and process.process.status=='review')
@@ -346,7 +365,7 @@ class EndpointReview:
                     if signal not in self._protected_cooccurrences:
                         signals.append(signal)
                         self._protected_cooccurrences.add(signal)
-            elif (protected is not None and protected.status=='matched'
+            elif (correlation_timely and protected is not None and protected.status=='matched'
                     and not protected.policy_fault and not protected_changed
                     and visibility in ('healthy','limited')):
                 # Only a confirmed match rearms the episode. Sensor loss
