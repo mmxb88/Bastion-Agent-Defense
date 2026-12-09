@@ -250,8 +250,29 @@ class PersistenceIntegrationTests(unittest.TestCase):
         self.assertEqual(cached.priority,'review')
         self.assertEqual(self.journal.latest().categories,66)
         self.assertEqual(dict(decode(_encode(cached)).sensors)['tasks'],'cached')
+        # Another independently fresh source still permits cooccurrence.
+        self.services['fixture']=b'y'*32
+        self.tick=2
+        mixed=self.session.poll()
+        self.assertIn('tasks_reference_changed_cached',mixed.signals)
+        self.assertIn('services_reference_changed',mixed.signals)
+        self.assertIn('persistence_network_cooccurrence',mixed.signals)
+        self.assertEqual(self.journal.latest().categories,98)
         self.tick=30
         fresh=self.session.poll()
         self.assertIn('tasks_reference_changed',fresh.signals)
         self.assertIn('persistence_network_cooccurrence',fresh.signals)
         self.assertEqual(dict(decode(_encode(fresh)).sensors)['tasks'],'review')
+
+        # Restoring a task between samples must not retroactively turn the
+        # previous observation into a fresh match.
+        self.tasks.clear()
+        self.tick=31
+        waiting=self.session.poll()
+        self.assertIn('tasks_reference_changed_cached',waiting.signals)
+        self.assertEqual(dict(decode(_encode(waiting)).sensors)['tasks'],'cached')
+        self.tick=60
+        restored=self.session.poll()
+        self.assertNotIn('tasks',restored.persistence.reference_changed)
+        self.assertIn('task_configuration_changed',restored.signals)
+        self.assertNotIn('tasks_reference_changed_cached',restored.signals)
