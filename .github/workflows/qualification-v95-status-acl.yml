@@ -24,3 +24,5 @@ jobs:
         run: python -B -W error -m unittest discover -s tests -p test_windows_endpoint_observer.py -v
       - name: Run continuity regressions
         run: python -B -W error -m unittest discover -s tests -p test_observation_continuity.py -v
+      - name: Run durable observer journal regressions
+        run: python -B -W error -m unittest discover -s tests -p test_continuity_monitor.py -v
