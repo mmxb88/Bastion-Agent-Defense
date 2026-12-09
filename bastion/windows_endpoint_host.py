@@ -9,6 +9,7 @@ journal integrity is checked by each observation. No telemetry listener.
 import os
 import sys
 from math import isfinite
+from time import monotonic
 from dataclasses import replace
 from .endpoint_service import EndpointService
 from .telemetry import Collector
@@ -17,19 +18,36 @@ from .windows_endpoint_state import open_state
 
 
 class PersistentEndpointService:
-    def __init__(self,opener,builder,report,*,startup_timeout=30):
+    def __init__(self,opener,builder,report,*,startup_timeout=30,clock=monotonic):
         if (not all(callable(x) for x in (opener,builder,report))
                 or type(startup_timeout) not in (int,float)
-                or not isfinite(startup_timeout) or not .1<=startup_timeout<=60):
+                or not isfinite(startup_timeout) or not .1<=startup_timeout<=60
+                or not callable(clock)):
             raise ValueError('invalid persistent endpoint configuration')
         self._opener,self._builder,self._report=opener,builder,report
         self._timeout=startup_timeout
+        self._clock=clock
+        self._last_clock=None
         self._context,self._service=None,None
         self._state='new'
 
     @property
     def state(self):
         return self._state
+
+    def _now(self):
+        now=self._clock()
+        if (type(now) not in (int,float) or not isfinite(now) or now<0
+                or (self._last_clock is not None and now<self._last_clock)):
+            raise RuntimeError('invalid persistent admission clock')
+        self._last_clock=now
+        return now
+
+    def _remaining(self,deadline):
+        remaining=deadline-self._now()
+        if remaining<.1:
+            raise RuntimeError('persistent admission deadline exhausted')
+        return min(self._timeout,remaining)
 
     def _release(self,exc):
         context,self._context=self._context,None
@@ -42,11 +60,15 @@ class PersistentEndpointService:
             raise RuntimeError('persistent endpoint cannot restart')
         self._state='starting'
         try:
+            deadline=self._now()+self._timeout
             context=self._opener()
+            self._remaining(deadline)
             journal,keys=context.__enter__()
             self._context=context
+            self._remaining(deadline)
             review=self._builder(journal,keys)
-            self._service=EndpointService(review,self._report,startup_timeout=self._timeout)
+            remaining=self._remaining(deadline)
+            self._service=EndpointService(review,self._report,startup_timeout=remaining,clock=self._clock)
             if self._service.admit() is not True:
                 raise RuntimeError('endpoint admission refused')
             self._state='running'
