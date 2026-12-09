@@ -12,7 +12,7 @@ import json
 import os
 from pathlib import Path
 import sys
-from time import time
+from time import time,monotonic
 from math import isfinite
 from .windows_install_plan import SERVICE
 
@@ -219,7 +219,15 @@ def read_status(root):
         close(handle)
 
 
-def observe(root,*,query=query_service,reader=read_status,clock=time):
+def observe(root,*,query=query_service,reader=read_status,clock=time,elapsed_clock=monotonic):
+    # Enforce the same five-second observation budget for direct callers as
+    # the dashboard. Wall time alone cannot establish a bounded read.
+    try:
+        started=elapsed_clock()
+        if type(started) not in (int,float) or not isfinite(started) or started<0:
+            raise ValueError('invalid elapsed clock')
+    except Exception:
+        return Observation(ServiceState('unavailable'),None,'uncertain')
     try:
         before=query()
     except Exception:
@@ -232,6 +240,13 @@ def observe(root,*,query=query_service,reader=read_status,clock=time):
         after=query()
     except Exception:
         after=ServiceState('unavailable')
+    try:
+        ended=elapsed_clock()
+        if (type(ended) not in (int,float) or not isfinite(ended)
+                or ended<started or ended-started>=5):
+            raise ValueError('observation deadline or elapsed clock uncertain')
+    except Exception:
+        return Observation(ServiceState('unavailable'),None,'uncertain')
     if type(before) is not ServiceState or type(after) is not ServiceState:
         return Observation(ServiceState('unavailable'),None,'unavailable')
     if before!=after:
