@@ -8,9 +8,10 @@ from dataclasses import dataclass
 from hashlib import sha256
 from math import isfinite
 from pathlib import Path
+import os
 import re
 from time import monotonic
-from .distribution_manifest import inventory,_MAX_MANIFEST
+from .distribution_manifest import inventory,_MAX_MANIFEST,_regular,_open_read,_signature
 
 
 @dataclass(frozen=True)
@@ -53,3 +54,24 @@ class DistributionWatch:
         if current!='matched':
             self._last=current
         return DistributionObservation(current,self._last)
+
+
+def load_distribution_watch(root,manifest_path,pin):
+    """Load bounded independently pinned manifest from trusted storage."""
+    path=Path(manifest_path)
+    if not path.is_absolute() or path.resolve(strict=True)!=path:
+        raise ValueError('absolute unaliased manifest required')
+    before=_regular(path)
+    if not 1<=before.st_size<=_MAX_MANIFEST:
+        raise ValueError('invalid manifest size')
+    with _open_read(path) as (stream,native):
+        if native is None and _signature(os.fstat(stream.fileno()))!=_signature(before):
+            raise ValueError('manifest identity changed')
+        if native is not None and native[3]!=before.st_size:
+            raise ValueError('manifest size changed')
+        raw=stream.read(_MAX_MANIFEST+1)
+        if len(raw)!=before.st_size or _signature(_regular(path))!=_signature(before):
+            raise ValueError('manifest changed during read')
+        if native is None and _signature(os.fstat(stream.fileno()))!=_signature(before):
+            raise ValueError('manifest changed during read')
+    return DistributionWatch(root,raw,pin)
