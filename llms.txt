@@ -1,9 +1,18 @@
 # Bastion Agent Defense
 
-> Bastion Agent Defense is an experimental Windows endpoint security toolkit for observing process behavior, network activity, persistence and protected file integrity, with authenticated alert summaries.
+> Experimental Windows endpoint security toolkit for observing processes, TCP connections, persistence changes and protected file integrity. It retains authenticated alert summaries and exposes a read-only operator dashboard.
 
-- [Official repository](https://github.com/mmxb88/Bastion-Agent-Defense)
-- [Qualified alpha release](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.93.0-alpha.1)
-- [Scope and qualification](https://github.com/mmxb88/Bastion-Agent-Defense/blob/main/docs/v93-release-gate.md)
+Founder: Maher Daoud-Brikci. Public qualified preview: V0.93.0-alpha.1, Windows x64.
 
-Unsigned experimental preview for authorized isolated evaluation. Not proof of ARTEX-specific efficacy.
+## Official product information
+
+- [English product page](https://mmxb88.github.io/Bastion-Agent-Defense/): capabilities, scope and limitations.
+- [French product page](https://mmxb88.github.io/Bastion-Agent-Defense/fr/): fonctionnalités, périmètre et limites.
+- [Source repository](https://github.com/mmxb88/Bastion-Agent-Defense): project documentation.
+- [Qualified alpha release](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.93.0-alpha.1): download and checksums.
+- [Qualification record](https://github.com/mmxb88/Bastion-Agent-Defense/blob/main/docs/v93-release-gate.md): evidence and limitations.
+- [Sitemap](https://mmxb88.github.io/Bastion-Agent-Defense/sitemap.xml): canonical language variants.
+
+## Scope
+
+Unsigned experimental preview for authorized isolated evaluation only. No claim of proven effectiveness against ARTEX or real malware. Not an antivirus replacement or production EDR. Snapshot observations can miss transient changes. Local status is not independently authenticated.
