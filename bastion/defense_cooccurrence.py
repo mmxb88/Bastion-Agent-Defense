@@ -49,3 +49,29 @@ def correlate(service,policy,distribution,started,finished):
             or distribution.current!='matched'):
         return DefenseObservation('limited')
     return DefenseObservation('observed')
+
+
+class DefenseEpisode:
+    """Suppress repeat notifications, not current anomaly state.
+
+    A combination is notified once until all configured sources match in
+    a timely cycle. Uncertain observations never reset the episode.
+    A newly affected source combination still produces a notification.
+    """
+    def __init__(self):
+        self._seen=set()
+
+    def update(self,observation):
+        if type(observation) is not DefenseObservation:
+            raise ValueError('invalid defense observation')
+        if observation.status=='observed' and observation.signals==():
+            self._seen.clear()
+        elif observation.status=='review':
+            signals=observation.signals
+            if signals not in (('service','policy'),('service','distribution'),
+                               ('policy','distribution'),('service','policy','distribution')):
+                raise ValueError('invalid defense combination')
+            if signals not in self._seen:
+                self._seen.add(signals)
+                return True
+        return False
