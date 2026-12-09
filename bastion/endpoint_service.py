@@ -68,12 +68,18 @@ class EndpointService:
         if self._review.close(2) is not True:
             raise RuntimeError('endpoint shutdown uncertain')
 
-    def admit(self):
+    def admit(self,*,deadline=None):
         if self._state!='new':
             raise RuntimeError('endpoint service cannot restart')
         self._state='starting'
         try:
-            deadline=self._now()+self._timeout
+            own_deadline=self._now()+self._timeout
+            if deadline is not None:
+                if type(deadline) not in (int,float) or not isfinite(deadline):
+                    raise ValueError('invalid absolute admission deadline')
+                own_deadline=min(own_deadline,deadline)
+            deadline=own_deadline
+            self._before_deadline(deadline)
             self._review.start()
             while True:
                 result=self._sample(deadline)
