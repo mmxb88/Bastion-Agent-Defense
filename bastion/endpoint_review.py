@@ -81,6 +81,8 @@ class EndpointReview:
         self._integrity=integrity_monitor
         self._persistence=persistence_sensors
         self._protected_files=protected_files
+        # Combined signals are edge notifications, not persistent alert state.
+        self._protected_cooccurrences=set()
         self._started,self._closed=False,False
         self._close_failed=False
         self._lock=Lock()
@@ -333,12 +335,24 @@ class EndpointReview:
                 process_review=(process.process is not None and process.process.status=='review')
                 network_review=(network.status=='review' or
                                 (host_tcp is not None and host_tcp.status=='review'))
+                combined=[]
                 if process_review:
-                    signals.append('process_protected_files_cooccurrence')
+                    combined.append('process_protected_files_cooccurrence')
                 if network_review:
-                    signals.append('network_protected_files_cooccurrence')
+                    combined.append('network_protected_files_cooccurrence')
                 if process_review and network_review:
-                    signals.append('process_network_protected_files_cooccurrence')
+                    combined.append('process_network_protected_files_cooccurrence')
+                for signal in combined:
+                    if signal not in self._protected_cooccurrences:
+                        signals.append(signal)
+                        self._protected_cooccurrences.add(signal)
+            elif (protected is not None and protected.status=='matched'
+                    and not protected.policy_fault and not protected_changed
+                    and visibility in ('healthy','limited')):
+                # Only a confirmed match rearms the episode. Sensor loss
+                # cannot masquerade as resolution. Independent findings
+                # remain visible on every poll, including urgent drift.
+                self._protected_cooccurrences.clear()
             # Triage is an additional presentation tier, not a change to
             # detection priority or the evidence. Never downgrade urgent,
             # degraded, authentication, or authenticated security reviews.
