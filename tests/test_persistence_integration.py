@@ -276,3 +276,278 @@ class PersistenceIntegrationTests(unittest.TestCase):
         self.assertNotIn('tasks',restored.persistence.reference_changed)
         self.assertIn('task_configuration_changed',restored.signals)
         self.assertNotIn('tasks_reference_changed_cached',restored.signals)
+
+
+    def test_process_persistence_cooccurrence_requires_new_change(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            self.services['fixture']=b'z'*32
+            report=self.session.poll()
+            self.assertIn('process_persistence_cooccurrence',report.signals)
+            self.assertEqual((report.priority,report.triage),('review','review'))
+            self.assertEqual(self.journal.latest().categories,33)
+            self.assertNotIn('process_persistence_cooccurrence',self.session.poll().signals)
+
+    def test_cached_task_change_does_not_repeat_process_cooccurrence(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            self.tasks['a'*64]=b'z'*32
+            self.tick=30
+            self.assertIn('process_persistence_cooccurrence',self.session.poll().signals)
+            self.tick=31
+            report=self.session.poll()
+            self.assertEqual(report.persistence.tasks.status,'cached')
+            self.assertNotIn('process_persistence_cooccurrence',report.signals)
+
+    def test_process_persistence_cooccurrence_refused_on_visibility_loss(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            self.startup[(256,'Run','fixture')]=b'z'*32
+            self.services['fixture']=b'bad'
+            report=self.session.poll()
+            self.assertEqual(report.visibility,'degraded')
+            self.assertIn('startup_configuration_changed',report.signals)
+            self.assertNotIn('process_persistence_cooccurrence',report.signals)
+
+    def test_process_persistence_cooccurrence_not_attributed_to_routine_process(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        routine=Review('routine',Assessment('routine'))
+        with patch.object(self.session._process,'poll',return_value=routine):
+            self.services['fixture']=b'z'*32
+            report=self.session.poll()
+            self.assertEqual(report.priority,'review')
+            self.assertNotIn('process_persistence_cooccurrence',report.signals)
+
+
+    def test_process_network_protected_file_combination(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        fixture=self._protected_fixture()
+        fixture.write_bytes(b'changed')
+        self.host=HostTcpReview('review',40,0,0,1)
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertIn('process_protected_files_cooccurrence',report.signals)
+        self.assertIn('network_protected_files_cooccurrence',report.signals)
+        self.assertIn('process_network_protected_files_cooccurrence',report.signals)
+        self.assertEqual((report.priority,report.triage),('review','review'))
+        self.assertEqual(self.journal.latest().categories,515)
+
+    def test_protected_file_combination_refused_on_visibility_loss(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        fixture=self._protected_fixture()
+        fixture.write_bytes(b'changed')
+        self.host=HostTcpReview('review',40,0,0,1)
+        self.services['fixture']=b'bad'
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual(report.visibility,'degraded')
+        self.assertIn('protected_files_reference_changed',report.signals)
+        self.assertNotIn('process_protected_files_cooccurrence',report.signals)
+        self.assertNotIn('network_protected_files_cooccurrence',report.signals)
+        self.assertNotIn('process_network_protected_files_cooccurrence',report.signals)
+
+    def test_matched_protected_files_do_not_create_combined_signal(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        self._protected_fixture()
+        self.host=HostTcpReview('review',40,0,0,1)
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual(report.protected_files.status,'matched')
+        self.assertNotIn('process_protected_files_cooccurrence',report.signals)
+        self.assertNotIn('network_protected_files_cooccurrence',report.signals)
+        self.assertNotIn('process_network_protected_files_cooccurrence',report.signals)
+
+    def test_network_and_protected_files_without_process_activity(self):
+        fixture=self._protected_fixture()
+        fixture.unlink()
+        self.host=HostTcpReview('review',40,0,0,1)
+        report=self.session.poll()
+        self.assertIn('network_protected_files_cooccurrence',report.signals)
+        self.assertNotIn('process_network_protected_files_cooccurrence',report.signals)
+        self.assertEqual(report.priority,'review')
+
+
+    def test_protected_cooccurrence_rearms_only_after_confirmed_match(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        fixture=self._protected_fixture()
+        self.host=HostTcpReview('review',40,0,0,1)
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        signal='process_network_protected_files_cooccurrence'
+        with patch.object(self.session._process,'poll',return_value=active):
+            fixture.write_bytes(b'changed')
+            first=self.session.poll()
+            self.assertIn(signal,first.signals)
+            self.assertEqual(first.priority,'review')
+            second=self.session.poll()
+            self.assertNotIn(signal,second.signals)
+            self.assertIn('protected_files_reference_changed',second.signals)
+            self.assertEqual(second.priority,'review')
+            fixture.write_bytes(b'approved')
+            self.assertEqual(self.session.poll().protected_files.status,'matched')
+            fixture.write_bytes(b'changed again')
+            self.assertIn(signal,self.session.poll().signals)
+
+    def test_protected_cooccurrence_not_rearmed_by_unavailable_observation(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        from bastion.protected_file_review import ProtectedFileMonitor,ProtectedFileReview
+        fixture=self._protected_fixture()
+        self.host=HostTcpReview('review',40,0,0,1)
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        signal='process_network_protected_files_cooccurrence'
+        with patch.object(self.session._process,'poll',return_value=active):
+            fixture.write_bytes(b'changed')
+            self.assertIn(signal,self.session.poll().signals)
+            with patch.object(ProtectedFileMonitor,'poll',return_value=ProtectedFileReview('unavailable',unavailable=1)):
+                report=self.session.poll()
+                self.assertEqual(report.visibility,'degraded')
+                self.assertNotIn(signal,report.signals)
+            self.assertNotIn(signal,self.session.poll().signals)
+
+    def test_new_source_combination_emitted_once_during_same_drift(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        fixture=self._protected_fixture()
+        fixture.write_bytes(b'changed')
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        with patch.object(self.session._process,'poll',return_value=active):
+            first=self.session.poll()
+            self.assertIn('process_protected_files_cooccurrence',first.signals)
+            self.assertNotIn('process_network_protected_files_cooccurrence',first.signals)
+            self.host=HostTcpReview('review',40,0,0,1)
+            second=self.session.poll()
+            self.assertNotIn('process_protected_files_cooccurrence',second.signals)
+            self.assertIn('network_protected_files_cooccurrence',second.signals)
+            self.assertIn('process_network_protected_files_cooccurrence',second.signals)
+            self.assertNotIn('process_network_protected_files_cooccurrence',self.session.poll().signals)
+
+
+    def test_late_correlation_preserves_independent_findings(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        fixture=self._protected_fixture()
+        fixture.write_bytes(b'changed')
+        self.services['fixture']=b'z'*32
+        self.host=HostTcpReview('review',40,0,0,1)
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        ticks=iter((100,111))
+        self.session._correlation_last=None
+        self.session._correlation_clock=lambda:next(ticks)
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual(report.priority,'review')
+        self.assertIn('protected_files_reference_changed',report.signals)
+        self.assertIn('service_configuration_changed',report.signals)
+        self.assertNotIn('process_persistence_cooccurrence',report.signals)
+        self.assertNotIn('process_network_protected_files_cooccurrence',report.signals)
+
+    def test_correlation_cycle_boundary(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        self.services['fixture']=b'z'*32
+        ticks=iter((100,110))
+        self.session._correlation_last=None
+        self.session._correlation_clock=lambda:next(ticks)
+        with patch.object(self.session._process,'poll',return_value=active):
+            self.assertIn('process_persistence_cooccurrence',self.session.poll().signals)
+
+    def test_uncertain_correlation_clock_never_creates_new_combination(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        fixture=self._protected_fixture()
+        fixture.unlink()
+        for ticks in ((100,99),(True,100),(100,float('nan'))):
+            with self.subTest(ticks=ticks):
+                iterator=iter(ticks)
+                self.session._correlation_last=None
+                self.session._correlation_clock=lambda:next(iterator)
+                with patch.object(self.session._process,'poll',return_value=active):
+                    report=self.session.poll()
+                self.assertIn('protected_files_reference_changed',report.signals)
+                self.assertNotIn('process_protected_files_cooccurrence',report.signals)
+                self.assertEqual(report.priority,'review')
+
+
+    def test_calibration_busy_workload_observe_without_erasing_review(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst','parent_pid_activity'),24))
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual((report.priority,report.triage),('review','observe'))
+        self.assertEqual(self.journal.latest().categories,1)
+
+    def test_calibration_same_busy_workload_with_independent_drift(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst','parent_pid_activity'),24))
+        fixture=self._protected_fixture()
+        fixture.write_bytes(b'changed')
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual((report.priority,report.triage),('review','review'))
+        self.assertEqual(self.journal.latest().categories,513)
+
+    def test_calibration_late_cycle_cannot_downgrade_busy_workload(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst','parent_pid_activity'),24))
+        self.session._correlation_last=None
+        ticks=iter((100,111))
+        self.session._correlation_clock=lambda:next(ticks)
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual((report.priority,report.triage),('review','review'))
+
+    def test_calibration_churn_or_metadata_change_requires_review(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        for signals in (('appearance_burst','process_churn'),('metadata_change_observed',)):
+            with self.subTest(signals=signals):
+                active=Review('review',Assessment('review',signals,24))
+                with patch.object(self.session._process,'poll',return_value=active):
+                    report=self.session.poll()
+                self.assertEqual((report.priority,report.triage),('review','review'))
+
+    def test_calibration_degraded_coverage_cannot_downgrade_busy_workload(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),24))
+        self.services['fixture']=b'bad'
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual((report.visibility,report.priority,report.triage),('degraded','review','review'))

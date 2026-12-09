@@ -2,7 +2,11 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## V0.95 — Observation continuity (qualified alpha candidate)
+## V0.96 — Behavioral correlation (qualified alpha candidate)
+
+Correlates independently observed process activity, persistence changes, network review and protected-file drift. Suppresses repeated combined signals within a drift episode without removing independent findings. New combined observations require a valid collection cycle of at most ten seconds. This is cooccurrence, not causal attribution or proof of an AI attack. Full qualification: [V0.96 evidence](docs/v96-release-gate.md).
+
+## V0.95 — Observation continuity (published alpha)
 
 Revalidates status permissions during publication, rejects uncertain SCM observations, tracks interruptions in the dashboard, and provides an opt-in separate observer with a durable local session journal. The journal is unauthenticated and does not establish continuous coverage. Full Windows and Linux regressions, staged tests and three native lifecycle gates passed. [Qualification and limits](docs/v95-release-gate.md).
 
@@ -10,7 +14,7 @@ Revalidates status permissions during publication, rejects uncertain SCM observa
 
 The file integrity observation budget covers policy verification and root validation before reading protected files. Late nominal matches are withheld while confirmed critical drift survives timing uncertainty. Policy faults remain latched.
 
-Targeted qualification passed all 82 Windows and Linux tests. Corrected full regression passed 1,159 Windows tests and 1,173 Linux tests (109 and 95 conditional skips, respectively), with zero failures or errors. Twelve staged tests and three native Windows lifecycle gates passed on the corrected reproducible archive. Public V0.94 download verification remains pending; V0.93 is still the published alpha. [Qualification evidence and limitations](docs/v94-release-gate.md).
+Targeted qualification passed all 82 Windows and Linux tests. Corrected full regression passed 1,159 Windows tests and 1,173 Linux tests (109 and 95 conditional skips, respectively), with zero failures or errors. Twelve staged tests and three native Windows lifecycle gates passed on the corrected reproducible archive. [V0.94 published alpha](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.94.0-alpha.1). [Qualification evidence and limitations](docs/v94-release-gate.md).
 
 ## V0.93 — Evidence freshness (qualified alpha preview)
 
