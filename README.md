@@ -2,11 +2,11 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## V0.93 — Evidence freshness (candidate)
+## V0.93 — Evidence freshness (qualified alpha preview)
 
 Cached task reference drift stays visible and retained without being confused with a new observation. New persistence cooccurrence signals require fresh changes. Direct status reads reject over-budget observations and uncertain running service identities.
 
-Targeted qualification passed 47 tests across Windows and Linux, with three conditional skips. Linux full regression passed 1,168 tests (95 conditional skips); all three native Windows lifecycle jobs passed on the reproducible candidate archive. Full Windows regression remains pending. [Qualification evidence and limitations](docs/v93-release-gate.md).
+Targeted qualification passed 47 tests across Windows and Linux, with three conditional skips. Linux full regression passed 1,168 tests (95 conditional skips); all three native Windows lifecycle jobs passed on the reproducible candidate archive. Full Windows regression passed 1,154 tests (109 conditional skips), with zero failures or errors on both platforms. The [V0.93 release location](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.93.0-alpha.1) is designated for exact-byte publication. [Qualification evidence and limitations](docs/v93-release-gate.md).
 
 ## V0.92 — Service lifecycle resilience (qualified alpha preview)
 
