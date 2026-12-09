@@ -1,4 +1,4 @@
-name: V94 exact package and three native lifecycle gates
+name: V94 corrected clean-source package and native gates
 on:
   push:
     branches: [candidate-v94-protected-policy-budget]
@@ -19,13 +19,14 @@ jobs:
     steps:
       - name: Retrieve exact candidate
         run: |
+          $target = "0f3325cc99e48a1b1bc0c9006d8f5874a0543504"
           git init source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$target"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git -C source checkout --detach FETCH_HEAD
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD) -ne $target) { throw 'commit mismatch' }
       - name: Build one release candidate and verify repeat from staged bytes
         id: build
         working-directory: source
@@ -79,13 +80,14 @@ jobs:
     steps:
       - name: Retrieve exact test harness
         run: |
+          $target = "0f3325cc99e48a1b1bc0c9006d8f5874a0543504"
           git init source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$env:GITHUB_SHA"
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$target"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git -C source checkout --detach FETCH_HEAD
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ((git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'commit mismatch' }
+          if ((git -C source rev-parse HEAD) -ne $target) { throw 'commit mismatch' }
       - name: Download identical archive and verify producer digest
         env:
           GH_TOKEN: ${{ github.token }}
@@ -116,3 +118,5 @@ jobs:
           Set-Location $env:RUNNER_TEMP
           python -B -W error -c "import unittest; loader=unittest.TestLoader(); s=loader.loadTestsFromName('test_native_endpoint_installer.NativeEndpointInstallerTests'); assert not loader.errors and s.countTestCases()==1; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==1 and not r.skipped"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# Build and qualify the same exact clean source as corrected full regression.
