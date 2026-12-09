@@ -65,6 +65,36 @@ class NativeControlledJobTests(unittest.TestCase):
         self.assertEqual(self.send().status,'unavailable')
 
 
+    def test_expiry_during_native_restriction_restores_owned_worker(self):
+        original=self.session._job.restrict
+        transitions=[]
+        def slow_restrict(enabled):
+            original(enabled)
+            transitions.append(enabled)
+            if enabled:
+                self.now=105
+        self.session._job.restrict=slow_restrict
+        self.assertEqual(self.send().status,'unavailable')
+        self.assertEqual(transitions,[True,False])
+        self.assertEqual(self.session.poll().status,'clear')
+        self.assertEqual(self.session.probe(),'allowed')
+
+    def test_clock_uncertainty_during_native_restriction_latches(self):
+        original=self.session._job.restrict
+        transitions=[]
+        def uncertain_restrict(enabled):
+            original(enabled)
+            transitions.append(enabled)
+            if enabled:
+                self.now=99
+        self.session._job.restrict=uncertain_restrict
+        self.assertEqual(self.send().status,'unavailable')
+        self.now=106
+        self.assertEqual(self.session.poll().status,'unavailable')
+        self.assertEqual(transitions,[True])
+        self.assertEqual(self.session._job.probe(),'denied')
+
+
 class MonitorPolicyTests(unittest.TestCase):
     def test_invalid_intervals_fail_before_native_allocation(self):
         for interval in (True, 0, .049, 1.01, float('nan'), float('inf'), 'fast'):
@@ -191,3 +221,35 @@ class NativeJobIntegrityTests(unittest.TestCase):
             session._job._child.wait(timeout=5)
             self.assertEqual(session.poll().status,'unavailable')
             self.assertEqual(session.probe(),'unavailable')
+
+
+@unittest.skipUnless(sys.platform=='win32','native Windows required')
+class NativeJournaledJobTests(unittest.TestCase):
+    def test_native_restriction_and_expiry_are_anchored(self):
+        import tempfile
+        import json
+        from pathlib import Path
+        from bastion.audit import Audit,ZERO
+        from bastion.job_transition_journal import JobTransitionJournal
+        with tempfile.TemporaryDirectory() as tmp:
+            audit=Audit(Path(tmp)/'job.db',b'a'*32,stream='native-job')
+            cp=[(0,ZERO)]
+            def advance(old,new):
+                if old!=cp[0]:
+                    return False
+                cp[0]=new
+                return True
+            journal=JobTransitionJournal(audit,lambda:cp[0],advance)
+            now=[100]
+            with controlled_job_lab('lab',KEYS,clock=lambda:now[0],
+                    wall_clock=lambda:now[0],journal=journal) as session:
+                cmd=Command('operator',session.audience,'one','approve',session.scope,100,110,5)
+                self.assertEqual(session.execute(cmd,authenticate(cmd,KEY)).status,'restricted')
+                self.assertEqual(session.probe(),'denied')
+                now[0]=105
+                self.assertEqual(session.poll().status,'clear')
+                self.assertEqual(session.probe(),'allowed')
+                rows=[json.loads(raw) for _,raw in audit.recent_payloads(cp[0])]
+                self.assertEqual([(r[0],r[3]) for r in rows],
+                    [('job_restrict','intent'),('job_restrict','result:verified'),
+                     ('job_restore','intent'),('job_restore','result:verified')])
