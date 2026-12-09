@@ -13,17 +13,20 @@ from pathlib import Path
 import sys
 from time import monotonic, sleep, time
 from .observation_continuity import ContinuityTracker
+from .continuity_anchor import ContinuityAnchor, MAX_SAMPLES as _MAX_ANCHORED
 from .windows_endpoint_observer import observe
 
 _MAX_SAMPLES=86400
 
 
 def monitor(root, output, *, samples=720, interval=5, source=observe,
-            elapsed=monotonic, wall=time, pause=sleep):
+            elapsed=monotonic, wall=time, pause=sleep, anchor=None):
     if (type(samples) is not int or not 1<=samples<=_MAX_SAMPLES
             or type(interval) not in (int,float) or not isfinite(interval)
             or not 1<=interval<=10):
         raise ValueError('invalid finite monitoring session')
+    if anchor is not None and (type(anchor) is not ContinuityAnchor or samples>_MAX_ANCHORED):
+        raise ValueError('invalid bounded authenticated journal session')
     root,output=Path(root),Path(output)
     if (not root.is_absolute() or not output.is_absolute()
             or root.resolve(strict=False)!=root
@@ -37,10 +40,13 @@ def monitor(root, output, *, samples=720, interval=5, source=observe,
     flags=os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_BINARY',0)
     with os.fdopen(os.open(output,flags,0o600),'wb') as stream:
         def write(row):
-            stream.write((json.dumps(row,sort_keys=True,separators=(',',':'))+'\n').encode('ascii'))
+            line=(json.dumps(row,sort_keys=True,separators=(',',':'))+'\n').encode('ascii')
+            stream.write(line)
             stream.flush()
             os.fsync(stream.fileno())
-        write({'schema':1,'kind':'session_start','scope':'unauthenticated_operator_observation',
+            if anchor is not None:
+                anchor.record(line)
+        write({'schema':1,'kind':'session_start','scope':('anchored_observer_bytes' if anchor is not None else 'unauthenticated_operator_observation'),
                'continuous_coverage':False,'sample_limit':samples,'interval_seconds':interval})
         count=0
         try:
