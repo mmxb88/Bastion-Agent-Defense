@@ -1,0 +1,84 @@
+name: Publish exact qualified V94 alpha archive
+on:
+  push:
+    branches: [publish-v94-exact-archive]
+    paths: ['.github/workflows/publish-v94-exact.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-v94-exact
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v0.94.0-alpha.1
+      TARGET: 13820d623482f7dbe0e9b90a12bcf65f32a7265e
+      ZIP_SHA: 92e5bb14f30e6bd1e91cb4dac277020fa28d0b0e0db37a8a1169f0e0a5545eb6
+      OUTER_SHA: d3c0c43609ccd3887e313dfdb35d05af319f6dca8f7dde787df0f935b58a7133
+    steps:
+      - name: Verify qualification receipts and retrieve retained bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = mmxb88/Bastion-Agent-Defense
+          test "$(gh api "repos/$GH_REPO/actions/runs/48352716234" --jq '.conclusion + ":" + .head_sha')" = success:591ec3c9d724e0f97bfd46e4e06a3ac65c2b6a61
+          test "$(gh api "repos/$GH_REPO/actions/runs/48357395221" --jq '.conclusion + ":" + .head_sha')" = success:229157ab2ee404716a4c5ddc481b950f2b2d179e
+          gh api "repos/$GH_REPO/actions/artifacts/16312260133" --jq '[.expired,.workflow_run.id,.digest] | @tsv' > receipt.txt
+          test "$(cat receipt.txt)" = "$(printf 'false\t48357395221\tsha256:%s' "$OUTER_SHA")"
+          gh api "repos/$GH_REPO/actions/artifacts/16312260133/zip" > wrapper.zip
+          printf '%s  wrapper.zip\n' "$OUTER_SHA" | sha256sum -c -
+          mkdir release
+          python - <<'PY'
+          import pathlib, zipfile, hashlib
+          allowed = {"Bastion-V94-Windows-preview.zip", "SHA256SUMS.txt"}
+          with zipfile.ZipFile("wrapper.zip") as archive:
+              assert set(archive.namelist()) == allowed and len(archive.namelist()) == 2
+              for name in allowed:
+                  pathlib.Path("release", name).write_bytes(archive.read(name))
+          p = pathlib.Path("release/Bastion-V94-Windows-preview.zip")
+          assert p.stat().st_size == 4468557
+          expected = "92e5bb14f30e6bd1e91cb4dac277020fa28d0b0e0db37a8a1169f0e0a5545eb6"
+          assert hashlib.sha256(p.read_bytes()).hexdigest() == expected
+          assert pathlib.Path("release/SHA256SUMS.txt").read_text().strip() == expected + "  " + p.name
+          PY
+      - name: Verify target ancestry and exact allowed source delta
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --no-tags "https://github.com/$GH_REPO.git" "$TARGET" 0f3325cc99e48a1b1bc0c9006d8f5874a0543504
+          git -C source merge-base --is-ancestor 0f3325cc99e48a1b1bc0c9006d8f5874a0543504 "$TARGET"
+          test "$(git -C source diff --name-only 0f3325cc99e48a1b1bc0c9006d8f5874a0543504 "$TARGET")" = "$(printf 'README.md\ndocs/v94-release-gate.md')"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "Release already exists; refuse overwrite"; exit 1; fi
+          test -z "$(git -C source ls-remote "https://github.com/$GH_REPO.git" "refs/tags/$TAG")"
+      - name: Create draft and verify uploaded assets before publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          Experimental unsigned Windows alpha preview for authorized isolated evaluation only.
+
+          V0.94 includes protected-file policy verification and root validation in the observation deadline. Late nominal matches are withheld; confirmed critical drift and policy integrity faults remain visible. Time limits do not forcibly interrupt blocked native I/O. No new containment or demonstrated ARTEX-specific efficacy.
+
+          Corrected regression: Windows 1,159 passed / 109 skipped; Ubuntu 1,173 passed / 95 skipped; zero failures/errors. Twelve staged tests and three native Windows lifecycle gates passed. Reproducible from identical staged dependencies. See [qualification evidence](https://github.com/mmxb88/Bastion-Agent-Defense/blob/13820d623482f7dbe0e9b90a12bcf65f32a7265e/docs/v94-release-gate.md).
+
+          ZIP SHA-256: 92e5bb14f30e6bd1e91cb4dac277020fa28d0b0e0db37a8a1169f0e0a5545eb6
+          EOF
+          gh release create "$TAG" release/Bastion-V94-Windows-preview.zip release/SHA256SUMS.txt --target "$TARGET" --title "Bastion V0.94 — experimental alpha preview" --notes-file notes.md --draft --prerelease
+          mkdir uploaded
+          gh release download "$TAG" --dir uploaded
+          cmp release/Bastion-V94-Windows-preview.zip uploaded/Bastion-V94-Windows-preview.zip
+          cmp release/SHA256SUMS.txt uploaded/SHA256SUMS.txt
+          gh release edit "$TAG" --draft=false --prerelease
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName,url
+          mkdir public
+          for name in Bastion-V94-Windows-preview.zip SHA256SUMS.txt; do
+            curl --fail --location --silent --show-error --retry 3 "https://github.com/$GH_REPO/releases/download/$TAG/$name" -o "public/$name"
+            cmp "release/$name" "public/$name"
+          done
+          echo "PUBLIC_EXACT_ARCHIVE_VERIFIED"
