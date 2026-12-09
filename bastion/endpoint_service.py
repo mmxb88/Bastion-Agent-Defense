@@ -2,7 +2,9 @@
 
 One trusted SCM owner calls admit, inspect and shutdown serially. Report
 delivery and journal verification are mandatory in this profile. Blocking
-sensor or witness I/O cannot be interrupted by the startup deadline.
+sensor or witness I/O cannot be interrupted by the service deadlines.
+Late healthy results are not delivered as current; retained journal findings
+remain available, and a failed service does not claim a clean shutdown.
 """
 from math import isfinite
 from time import monotonic,sleep
@@ -11,14 +13,17 @@ from .endpoint_review import EndpointReview,EndpointReport
 
 class EndpointService:
     def __init__(self,review,report,*,startup_timeout=10,
-                 clock=monotonic,wait=sleep):
+                 clock=monotonic,wait=sleep,inspection_timeout=60):
         if (type(review) is not EndpointReview or not callable(report)
                 or type(startup_timeout) not in (int,float)
                 or not isfinite(startup_timeout) or not .1<=startup_timeout<=60
+                or type(inspection_timeout) not in (int,float)
+                or not isfinite(inspection_timeout) or not .1<=inspection_timeout<=300
                 or not callable(clock) or not callable(wait)):
             raise ValueError('invalid endpoint service configuration')
         self._review,self._report=review,report
         self._timeout,self._clock,self._wait=startup_timeout,clock,wait
+        self._inspection_timeout=inspection_timeout
         self._state='new'
         self._last_clock=None
         self._closed=False
@@ -35,16 +40,25 @@ class EndpointService:
         self._last_clock=value
         return value
 
-    def _sample(self):
+    def _before_deadline(self,deadline):
+        if self._now()>=deadline:
+            raise RuntimeError('endpoint observation deadline exceeded')
+
+    def _sample(self,deadline):
+        self._before_deadline(deadline)
         result=self._review.poll()
         if type(result) is not EndpointReport:
             raise RuntimeError('invalid endpoint report')
-        # A degraded report must still reach the trusted reporting sink.
+        # Deliver a confirmed degraded report even after the budget expires.
+        # Never deliver a late nominal report as a fresh observation.
+        if result.visibility!='degraded':
+            self._before_deadline(deadline)
         if self._report(result) is not True:
             raise RuntimeError('report delivery uncertain')
         if (result.visibility not in ('starting','healthy','limited')
                 or result.evidence not in ('verified','retained','unchanged')):
             raise RuntimeError('endpoint visibility or evidence unavailable')
+        self._before_deadline(deadline)
         return result
 
     def _close(self):
@@ -59,18 +73,17 @@ class EndpointService:
             raise RuntimeError('endpoint service cannot restart')
         self._state='starting'
         try:
-            start=self._now()
+            deadline=self._now()+self._timeout
             self._review.start()
             while True:
-                result=self._sample()
-                if self._now()-start>self._timeout:
-                    raise RuntimeError('endpoint startup deadline exceeded')
+                result=self._sample(deadline)
                 if result.visibility in ('healthy','limited'):
                     self._state='running'
                     return True
-                if self._now()-start>=self._timeout:
+                remaining=deadline-self._now()
+                if remaining<=0:
                     raise RuntimeError('endpoint baseline unavailable')
-                self._wait(.02)
+                self._wait(min(.02,remaining))
         except BaseException:
             self._state='fault'
             self._close()
@@ -80,9 +93,8 @@ class EndpointService:
         if self._state!='running':
             raise RuntimeError('endpoint service not running')
         try:
-            self._now()
-            result=self._sample()
-            self._now()
+            deadline=self._now()+self._inspection_timeout
+            result=self._sample(deadline)
             if result.visibility=='starting':
                 raise RuntimeError('endpoint baseline lost')
             # Urgent review is an alert, not a sensor failure or authorization.
