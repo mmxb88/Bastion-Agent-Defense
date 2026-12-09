@@ -42,14 +42,17 @@ class PolicyWatch:
         current='unavailable'
         try:
             start=self._tick()
-            raw=_read_policy_bytes(self._path)
-            current='changed' if sha256(raw).hexdigest()!=self._pin else 'matched'
+            try:
+                raw=_read_policy_bytes(self._path)
+            except FileNotFoundError:
+                current='missing'
+                raw=None
+            if raw is not None:
+                current='changed' if sha256(raw).hexdigest()!=self._pin else 'matched'
             if self._tick()-start>=5 and current=='matched':
                 current='unavailable'
-        except FileNotFoundError:
-            current='missing'
         except Exception:
-            if current!='changed':
+            if current not in ('changed','missing'):
                 current='unavailable'
         if current!='matched':
             self._last=current
