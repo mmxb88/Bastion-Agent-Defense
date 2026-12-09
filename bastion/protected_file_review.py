@@ -138,11 +138,10 @@ class ProtectedFileMonitor:
                 _regular(self._root,True)
                 if self._root.resolve(strict=True)!=self._root:
                     raise ValueError('root alias')
-                for index,(path,expected) in enumerate(self._paths.items()):
+                for path,expected in self._paths.items():
                     # Do not admit another file after a deadline or clock fault.
                     # Already confirmed findings survive this cycle failure.
-                    if index:
-                        previous=self._check_time(start,previous)
+                    previous=self._check_time(start,previous)
                     try:
                         try:
                             for parent in reversed(path.parents):
