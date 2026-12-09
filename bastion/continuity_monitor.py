@@ -15,18 +15,21 @@ from time import monotonic, sleep, time
 from .observation_continuity import ContinuityTracker
 from .continuity_anchor import ContinuityAnchor, MAX_SAMPLES as _MAX_ANCHORED
 from .windows_endpoint_observer import observe
+from .policy_watch import PolicyWatch
 
 _MAX_SAMPLES=86400
 
 
 def monitor(root, output, *, samples=720, interval=5, source=observe,
-            elapsed=monotonic, wall=time, pause=sleep, anchor=None):
+            elapsed=monotonic, wall=time, pause=sleep, anchor=None, policy_watch=None):
     if (type(samples) is not int or not 1<=samples<=_MAX_SAMPLES
             or type(interval) not in (int,float) or not isfinite(interval)
             or not 1<=interval<=10):
         raise ValueError('invalid finite monitoring session')
     if anchor is not None and (type(anchor) is not ContinuityAnchor or samples>_MAX_ANCHORED):
         raise ValueError('invalid bounded authenticated journal session')
+    if policy_watch is not None and type(policy_watch) is not PolicyWatch:
+        raise ValueError('invalid independent policy watch')
     root,output=Path(root),Path(output)
     if (not root.is_absolute() or not output.is_absolute()
             or root.resolve(strict=False)!=root
@@ -55,6 +58,7 @@ def monitor(root, output, *, samples=720, interval=5, source=observe,
                     result=source(root)
                 except Exception:
                     result=None
+                policy=policy_watch.poll() if policy_watch is not None else None
                 try:
                     tick=elapsed()
                 except Exception:
@@ -65,7 +69,11 @@ def monitor(root, output, *, samples=720, interval=5, source=observe,
                     stamp=int(stamp) if type(stamp) in (int,float) and isfinite(stamp) and 0<=stamp<2**53 else None
                 except Exception:
                     stamp=None
-                write({'kind':'sample','sample':index,'observed_unix':stamp,**asdict(state)})
+                row={'kind':'sample','sample':index,'observed_unix':stamp,**asdict(state)}
+                if policy is not None:
+                    row['policy_integrity']=policy.current
+                    row['last_policy_fault']=policy.last_fault
+                write(row)
                 count=index
                 if index<samples:
                     pause(interval)
@@ -80,6 +88,8 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description='Bastion independent read-only observation journal (not signed evidence)')
     parser.add_argument('--status-root',required=True,type=Path)
     parser.add_argument('--output',required=True,type=Path)
+    parser.add_argument('--policy-path',type=Path)
+    parser.add_argument('--policy-sha256')
     parser.add_argument('--samples',type=int,default=720)
     parser.add_argument('--interval',type=float,default=5)
     args=parser.parse_args(argv)
@@ -87,7 +97,10 @@ def main(argv=None):
         print('Native Windows required.',file=sys.stderr)
         return 2
     try:
-        monitor(args.status_root,args.output,samples=args.samples,interval=args.interval)
+        if (args.policy_path is None)!=(args.policy_sha256 is None):
+            raise ValueError('policy path and independent digest must be supplied together')
+        watch=PolicyWatch(args.policy_path,args.policy_sha256) if args.policy_path is not None else None
+        monitor(args.status_root,args.output,samples=args.samples,interval=args.interval,policy_watch=watch)
     except (OSError,ValueError,RuntimeError):
         print('Continuity journal refused or unavailable; do not infer protection.',file=sys.stderr)
         return 2
