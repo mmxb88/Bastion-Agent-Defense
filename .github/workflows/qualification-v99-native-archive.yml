@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Retrieve exact candidate
         run: |
-          $target = "d28a5de34c8932d9b6f1470ba5b35803511aa968"
+          $target = "b96ab3c9998d3b46c850812cb3b1a2bafcdb2665"
           git init source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$target"
@@ -80,7 +80,7 @@ jobs:
     steps:
       - name: Retrieve exact test harness
         run: |
-          $target = "d28a5de34c8932d9b6f1470ba5b35803511aa968"
+          $target = "b96ab3c9998d3b46c850812cb3b1a2bafcdb2665"
           git init source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$target"
