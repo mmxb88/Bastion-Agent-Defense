@@ -6,7 +6,7 @@ Experimental, vendor-independent defensive controls against automated abuse, inc
 
 The file integrity observation budget covers policy verification and root validation before reading protected files. Late nominal matches are withheld while confirmed critical drift survives timing uncertainty. Policy faults remain latched.
 
-Targeted qualification passed all 82 Windows and Linux tests. Two identical package builds and 12 staged tests passed. Full regression and native lifecycle results remain pending. [Qualification evidence and limitations](docs/v94-release-gate.md).
+Targeted qualification passed all 82 Windows and Linux tests. Corrected full regression passed 1,159 Windows tests and 1,173 Linux tests (109 and 95 conditional skips, respectively), with zero failures or errors. Twelve staged tests and three native Windows lifecycle gates passed on the corrected reproducible archive. Public V0.94 download verification remains pending; V0.93 is still the published alpha. [Qualification evidence and limitations](docs/v94-release-gate.md).
 
 ## V0.93 — Evidence freshness (qualified alpha preview)
 
