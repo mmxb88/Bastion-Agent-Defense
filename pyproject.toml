@@ -20,6 +20,7 @@ bastion-windows-storage-check = "bastion.windows_storage:main"
 bastion-windows-owner-check = "bastion.windows_owner:main"
 bastion-windows-evidence = "bastion.windows_evidence:main"
 bastion-windows-continuity = "bastion.continuity_monitor:main"
+bastion-windows-dashboard = "bastion.windows_endpoint_gui:main"
 
 [project.urls]
 Repository = "https://github.com/mmxb88/Bastion-Agent-Defense"
