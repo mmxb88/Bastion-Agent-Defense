@@ -314,6 +314,16 @@ class EndpointReview:
                     visibility='limited'
                     if priority=='routine':
                         priority='undetermined'
+            # Correlate a rolling process activity review with an independently
+            # observed persistence change, not a cached or merely pinned drift.
+            # Require final visibility after all enabled sensors are evaluated.
+            # This is asset-level cooccurrence, never process attribution.
+            if (visibility in ('healthy','limited') and process_ok and network_ok
+                    and process.process is not None and process.process.status=='review'
+                    and persistence is not None
+                    and any(item.status=='review' for item in
+                            (persistence.startup,persistence.services,persistence.tasks))):
+                signals.append('process_persistence_cooccurrence')
             # Triage is an additional presentation tier, not a change to
             # detection priority or the evidence. Never downgrade urgent,
             # degraded, authentication, or authenticated security reviews.
