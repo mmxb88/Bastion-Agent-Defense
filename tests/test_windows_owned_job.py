@@ -35,3 +35,40 @@ class NativeOwnedJobTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 job.restrict(1)
             self.assertEqual(job.probe(),'allowed')
+
+
+    def test_critical_classification_refuses_limit_mutation(self):
+        import ctypes
+        from unittest.mock import patch
+        with owned_job_lab() as job:
+            def critical(handle,output):
+                self.assertEqual(handle,int(job._child._handle))
+                ctypes.cast(output,ctypes.POINTER(job._bool)).contents.value=1
+                return 1
+            with patch.object(job,'_critical',side_effect=critical), patch.object(job,'_set',wraps=job._set) as mutate:
+                with self.assertRaisesRegex(RuntimeError,'critical worker refused'):
+                    job.restrict(True)
+                mutate.assert_not_called()
+            job._verify_limit(2)
+            with self.assertRaises(RuntimeError):
+                job.verify(False)
+
+    def test_critical_query_failure_refuses_limit_mutation(self):
+        from unittest.mock import patch
+        with owned_job_lab() as job:
+            with patch.object(job,'_critical',return_value=0), patch.object(job,'_set',wraps=job._set) as mutate:
+                with self.assertRaises(OSError):
+                    job.restrict(True)
+                mutate.assert_not_called()
+            job._verify_limit(2)
+            self.assertTrue(job._fault)
+
+    def test_retained_handle_identity_mismatch_refuses_mutation(self):
+        from unittest.mock import patch
+        with owned_job_lab() as job:
+            with patch.object(job,'_get_pid',return_value=4), patch.object(job,'_set',wraps=job._set) as mutate:
+                with self.assertRaisesRegex(RuntimeError,'protected or uncertain'):
+                    job.restrict(True)
+                mutate.assert_not_called()
+            job._verify_limit(2)
+            self.assertTrue(job._fault)
