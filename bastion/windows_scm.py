@@ -36,6 +36,12 @@ def supervise(admit, shutdown, stop_event, report, *, idle=None, interval=30):
         exit_code = 0
     except BaseException:
         if lifecycle.state == 'running':
+            # Report the transition before cleanup even on idle failure.
+            # SCM notification failure must never prevent resource cleanup.
+            try:
+                report(STOP_PENDING, 0)
+            except BaseException:
+                pass
             try:
                 lifecycle.stop()
             except BaseException:
