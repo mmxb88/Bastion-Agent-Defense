@@ -19,6 +19,7 @@ from .windows_endpoint_observer import observe
 from .observation_continuity import ContinuityTracker
 from .policy_watch import PolicyWatch,PolicyObservation
 from .distribution_watch import DistributionWatch,DistributionObservation,load_distribution_watch
+from .integrity_setup import configure_references
 
 _SERVICE={
     'running':'Running','stopped':'Stopped','not_installed':'Not installed',
@@ -134,6 +135,10 @@ class Dashboard:
             self.integrity_values[key]=tk.StringVar(value='Not configured' if watch is None else 'Not observed')
             ttk.Label(integrity_frame,text=label).grid(row=i,column=0,sticky='w',padx=(0,16))
             ttk.Label(integrity_frame,textvariable=self.integrity_values[key],wraplength=500).grid(row=i,column=1,sticky='w')
+        self.config_button=ttk.Button(integrity_frame,text='Configure trusted references',command=self.configure_integrity)
+        self.config_button.grid(row=2,column=0,columnspan=2,sticky='w',pady=(5,0))
+        if policy_watch is not None and distribution_watch is not None:
+            self.config_button.configure(state='disabled')
         self.continuity_text=tk.StringVar(value='Continuity not observed in this session.')
         ttk.Label(frame,textvariable=self.continuity_text,wraplength=620).pack(anchor='w',pady=(8,0))
         self.message=tk.StringVar(value='Read-only access; no keys or audit records opened.')
@@ -214,6 +219,7 @@ class Dashboard:
             return
         self.expired=False
         self.button.configure(state='disabled')
+        self.config_button.configure(state='disabled')
         self.message.set('Reading service state and permitted status projection...')
         try:
             Thread(target=Dashboard._worker,args=(self.source,self.root,self.results,self.policy_watch,self.distribution_watch),daemon=True).start()
@@ -221,6 +227,7 @@ class Dashboard:
             self.busy=False
             self._clear_observation()
             self.button.configure(state='normal')
+            self._enable_configuration()
             self._record_continuity(None)
             self.message.set('Observation worker unavailable.')
             if self.auto:
@@ -263,8 +270,45 @@ class Dashboard:
         self.message.set('Observation complete; read-only.' if result else 'Observation unavailable.')
         self.busy=False
         self.button.configure(state='normal')
+        self._enable_configuration()
         if self.auto:
             self.timer=self.window.after(5000,self.refresh)
+
+
+    def _enable_configuration(self):
+        self.config_button.configure(state='disabled' if self.busy or
+            (self.policy_watch is not None and self.distribution_watch is not None)
+            else 'normal')
+
+    def configure_integrity(self):
+        if self.closed or self.busy or (self.policy_watch is not None and self.distribution_watch is not None):
+            return
+        if self.timer is not None:
+            self.window.after_cancel(self.timer)
+            self.timer=None
+        self.busy=True
+        self.button.configure(state='disabled')
+        self.config_button.configure(state='disabled')
+        try:
+            selected=ReferenceDialog(self.window,self.policy_watch,self.distribution_watch).run()
+            if selected is not None and not self.closed:
+                old_policy,old_distribution=self.policy_watch,self.distribution_watch
+                self.policy_watch,self.distribution_watch=selected
+                if old_policy is None and self.policy_watch is not None:
+                    self.integrity_values['policy'].set('Not observed')
+                if old_distribution is None and self.distribution_watch is not None:
+                    self.integrity_values['distribution'].set('Not observed')
+                self.message.set('References configured for this session; refresh to check. No local files changed.')
+        except Exception:
+            if not self.closed:
+                self.message.set('Reference setup refused or unavailable; existing configuration retained.')
+        finally:
+            self.busy=False
+            if not self.closed:
+                self.button.configure(state='normal')
+                self._enable_configuration()
+                if self.auto:
+                    self.timer=self.window.after(5000,self.refresh)
 
     def close(self):
         self.closed=True
@@ -272,6 +316,98 @@ class Dashboard:
             self.window.after_cancel(self.timer)
             self.timer=None
         self.window.destroy()
+
+
+
+class ReferenceDialog:
+    """Session-only modal setup; bounded worker does not hold Tk objects."""
+    def __init__(self,parent,policy,distribution):
+        import tkinter as tk
+        from tkinter import ttk
+        self.parent=parent
+        self.policy,self.distribution=policy,distribution
+        self.window=tk.Toplevel(parent)
+        self.window.title('Bastion | Independent integrity references')
+        self.window.transient(parent)
+        self.window.protocol('WM_DELETE_WINDOW',self.close)
+        self.result=None
+        self.closed=False
+        self.timer=None
+        self.started=None
+        self.queue=Queue(maxsize=1)
+        frame=ttk.Frame(self.window,padding=16)
+        frame.pack(fill='both',expand=True)
+        ttk.Label(frame,text='Use SHA-256 references obtained independently from a trusted source. Never generate a reference from a suspect installation.',wraplength=570).grid(row=0,column=0,columnspan=2,sticky='w',pady=(0,12))
+        self.entries=[]
+        for i,label in enumerate(('Policy file (absolute path)','Policy SHA-256','Distribution directory (absolute path)','Manifest file (absolute path)','Manifest SHA-256')):
+            ttk.Label(frame,text=label).grid(row=i+1,column=0,sticky='w',padx=(0,10),pady=4)
+            entry=ttk.Entry(frame,width=68)
+            entry.grid(row=i+1,column=1,sticky='ew',pady=4)
+            if (i<2 and policy is not None) or (i>=2 and distribution is not None):
+                entry.configure(state='disabled')
+            self.entries.append(entry)
+        frame.columnconfigure(1,weight=1)
+        self.message=tk.StringVar(value='Existing references are locked for this session. Blank groups remain unchanged.')
+        ttk.Label(frame,textvariable=self.message,wraplength=570).grid(row=6,column=0,columnspan=2,sticky='w',pady=8)
+        self.apply=ttk.Button(frame,text='Use supplied references',command=self.submit)
+        self.apply.grid(row=7,column=1,sticky='e')
+        ttk.Button(frame,text='Cancel',command=self.close).grid(row=7,column=0,sticky='w')
+
+    @staticmethod
+    def _load(values,policy,distribution,queue):
+        try:
+            result=configure_references(values,policy_watch=policy,distribution_watch=distribution)
+        except Exception:
+            result=None
+        queue.put_nowait(result)
+
+    def submit(self):
+        if self.closed or self.started is not None:
+            return
+        values=tuple(entry.get() for entry in self.entries)
+        self.started=monotonic()
+        self.apply.configure(state='disabled')
+        self.message.set('Checking supplied references...')
+        try:
+            Thread(target=ReferenceDialog._load,args=(values,self.policy,self.distribution,self.queue),daemon=True).start()
+        except Exception:
+            self.started=None
+            self.apply.configure(state='normal')
+            self.message.set('Setup worker unavailable.')
+            return
+        self.timer=self.window.after(100,self.poll)
+
+    def poll(self):
+        self.timer=None
+        if self.closed:
+            return
+        if monotonic()-self.started>=10:
+            self.message.set('Setup timed out. Cancel and check trusted paths; no references adopted.')
+            return
+        try:
+            result=self.queue.get_nowait()
+        except Empty:
+            self.timer=self.window.after(100,self.poll)
+            return
+        if result is None:
+            self.message.set('Invalid or unavailable reference. Check paths and independent SHA-256 digests.')
+            self.started=None
+            self.apply.configure(state='normal')
+            return
+        self.result=result
+        self.close()
+
+    def close(self):
+        self.closed=True
+        if self.timer is not None:
+            self.window.after_cancel(self.timer)
+            self.timer=None
+        self.window.destroy()
+
+    def run(self):
+        self.window.grab_set()
+        self.parent.wait_window(self.window)
+        return self.result
 
 
 def main(argv=None):
