@@ -1,0 +1,19 @@
+name: V96 behavior correlation R1
+on:
+  push:
+    branches: [candidate-v96-behavior-correlation]
+permissions:
+  contents: read
+jobs:
+  targeted:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: python -m pip install --disable-pip-version-check .
+      - run: python -B -W error -m unittest discover -s tests -p test_persistence_integration.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_endpoint_review.py -v
