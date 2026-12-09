@@ -52,7 +52,7 @@ def _encode(report,*,history=None):
             tasks=state(persistence.tasks if persistence else None))
         if persistence is not None:
             for source in persistence.reference_changed:
-                if source in ('startup','services','tasks') and sensors[source]!='unavailable':
+                if source in ('startup','services','tasks') and sensors[source] not in ('unavailable','cached'):
                     sensors[source]='review'
         payload.update(schema=3,sensors=sensors)
         payload.setdefault('history',None)
