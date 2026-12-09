@@ -53,7 +53,7 @@ def decode_policy(raw,pin,*,policy_check=None):
                                 critical_files=critical)
 
 
-def _read_pinned_bytes(path,pin):
+def _read_policy_bytes(path):
     path=Path(path)
     if not path.is_absolute() or path.resolve(strict=True)!=path:
         raise ValueError('unaliased policy path required')
@@ -70,6 +70,11 @@ def _read_pinned_bytes(path,pin):
             raise ValueError('policy changed during read')
         if native is None and _signature(os.fstat(f.fileno()))!=_signature(st):
             raise ValueError('policy changed during read')
+    return raw
+
+
+def _read_pinned_bytes(path,pin):
+    raw=_read_policy_bytes(path)
     if type(pin) is not str or not re.fullmatch(r'[0-9a-f]{64}',pin) or sha256(raw).hexdigest()!=pin:
         raise ValueError('protected policy pin refused')
     return raw

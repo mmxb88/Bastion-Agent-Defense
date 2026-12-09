@@ -2,7 +2,11 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## V0.97 — Scoped containment safety (qualified alpha candidate)
+## V0.98 — Independent defense integrity (qualified alpha candidate)
+
+Independent observer detects snapshot regressions, optionally anchors journal bytes to a separately retained authenticated checkpoint, checks independently pinned policy and distribution contents, and provides read-only recovery assessment. No automatic repair, restart, continuous coverage or attack attribution. [Qualification and limitations](docs/v98-release-gate.md).
+
+## V0.97 — Scoped containment safety (published alpha)
 
 Strengthens signed approval gates, verifies native owned-worker restrictions and restores them after verified expiry. Optional authenticated transition audit, retained-handle critical-process checks and opt-in disconnection of managed loopback TCP sockets. No arbitrary process action or host-wide firewall enforcement. [Qualification and limitations](docs/v97-release-gate.md).
 

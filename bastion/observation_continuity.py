@@ -1,7 +1,7 @@
 """Volatile, read-only observation continuity; not a watchdog or signed evidence."""
 from dataclasses import dataclass
 from math import isfinite
-from .windows_endpoint_observer import Observation, _valid_service
+from .windows_endpoint_observer import Observation, Status, _valid_service
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,8 @@ class ContinuityTracker:
         self._max_gap=max_gap
         self._last=None
         self._pid=None
+        self._observed_high=None
+        self._sequence_high=None
         self._current='not_observed'
         self._last_fault=None
         self._count=0
@@ -46,6 +48,28 @@ class ContinuityTracker:
                 and result.service.state=='running'
                 and not result.service.win32_exit and not result.service.specific_exit):
             self._pid=result.service.pid
+        # A recent wall-clock timestamp alone cannot exclude replay. Retain
+        # high-water marks within this observer session, even across PID
+        # changes. An explicit new session is required after legitimate reset.
+        if (type(result) is Observation and _valid_service(result.service)
+                and result.service.state=='running'
+                and not result.service.win32_exit and not result.service.specific_exit
+                and result.freshness=='recent_unverified'):
+            status=result.status
+            if (type(status) is not Status or type(status.observed) is not int
+                    or not 0<=status.observed<2**53
+                    or type(status.sequence) is not int or not 0<=status.sequence<2**63
+                    or status.evidence not in ('verified','retained','unchanged','unavailable')):
+                reason=reason or 'snapshot_unavailable_or_stale'
+            elif self._observed_high is not None and status.observed<self._observed_high:
+                reason=reason or 'snapshot_timestamp_regressed'
+            elif (status.evidence!='unavailable' and self._sequence_high is not None
+                    and status.sequence<self._sequence_high):
+                reason=reason or 'evidence_sequence_regressed'
+            elif reason is None:
+                self._observed_high=status.observed
+                if status.evidence!='unavailable':
+                    self._sequence_high=status.sequence
         if reason is not None:
             if self._current!=reason:
                 self._count+=1
