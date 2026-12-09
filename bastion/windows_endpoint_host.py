@@ -45,7 +45,7 @@ class PersistentEndpointService:
 
     def _remaining(self,deadline):
         remaining=deadline-self._now()
-        if remaining<.1:
+        if remaining<=0:
             raise RuntimeError('persistent admission deadline exhausted')
         return min(self._timeout,remaining)
 
@@ -68,7 +68,7 @@ class PersistentEndpointService:
             self._remaining(deadline)
             review=self._builder(journal,keys)
             remaining=self._remaining(deadline)
-            self._service=EndpointService(review,self._report,startup_timeout=remaining,clock=self._clock)
+            self._service=EndpointService(review,self._report,startup_timeout=max(.1,remaining),clock=self._now)
             if self._service.admit(deadline=deadline) is not True:
                 raise RuntimeError('endpoint admission refused')
             self._state='running'
