@@ -33,6 +33,7 @@ class ProcessApproval:
         self._audience='bastion-v85-'+secrets.token_hex(24)
         self._identity,self._source=identity,identity_source
         self._fault=False
+        self._decision_fault=False
         self._closed=False
         self._lock=Lock()
         self._backend=Containment(capacity=1,max_ttl=max_ttl,clock=clock)
@@ -76,17 +77,31 @@ class ProcessApproval:
 
     def execute(self,command,tag):
         with self._lock:
-            if self._closed:
+            if self._closed or self._decision_fault:
                 return Result('unavailable')
             if type(command) is not Command or command.scope!=self.scope:
                 return Result('unauthorized')
-            return self._admin.execute(command,tag)
+            try:
+                result=self._admin.execute(command,tag)
+            except Exception:
+                result=Result('unavailable')
+            if result.status=='unavailable':
+                self._decision_fault=True
+            return result
 
     def check(self):
         with self._lock:
+            if self._decision_fault:
+                return Result('unavailable')
             if not self._matches():
                 return Result('identity_uncertain')
-            result=self._backend.check(self.scope)
+            try:
+                result=self._backend.check(self.scope)
+            except Exception:
+                result=Result('unavailable')
+            if result.status=='unavailable':
+                self._decision_fault=True
+                return result
             if result.status=='contained':
                 return Result('eligible',result.revision,result.expires)
             return result
