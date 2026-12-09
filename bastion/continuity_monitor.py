@@ -17,7 +17,7 @@ from .continuity_anchor import ContinuityAnchor, MAX_SAMPLES as _MAX_ANCHORED
 from .windows_endpoint_observer import observe
 from .policy_watch import PolicyWatch
 from .distribution_watch import DistributionWatch
-from .defense_cooccurrence import correlate
+from .defense_cooccurrence import correlate,DefenseEpisode
 
 _MAX_SAMPLES=86400
 
@@ -45,6 +45,7 @@ def monitor(root, output, *, samples=720, interval=5, source=observe,
     if not callable(cycle_clock):
         raise ValueError('invalid cycle clock')
     tracker=ContinuityTracker()
+    episode=DefenseEpisode()
     def cycle_tick():
         try:
             return cycle_clock()
@@ -93,6 +94,7 @@ def monitor(root, output, *, samples=720, interval=5, source=observe,
                     combined=correlate(state,policy,distribution,started,cycle_tick())
                     row['defense_cooccurrence']=combined.status
                     row['defense_sources']=combined.signals
+                    row['defense_notification']=episode.update(combined)
                 write(row)
                 count=index
                 if index<samples:
