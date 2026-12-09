@@ -88,3 +88,40 @@ class BehaviorTests(unittest.TestCase):
         batch = Changes('observed',appeared=(self.b,),observed_at=9)
         self.assertEqual(self.engine.consume(MonitorReport('healthy',(batch,),3)).status,
                          'invalid_observation_time')
+
+
+class RepeatedAppearanceTests(unittest.TestCase):
+    def run_groups(self,groups,*,now=110,status='healthy'):
+        engine=ProcessBehavior(clock=lambda:now)
+        self.assertEqual(engine.consume(MonitorReport('healthy',(),1)).status,'routine')
+        batches=[]
+        pid=1000
+        for stamp,count in groups:
+            samples=tuple(ProcessSample(p,1,'lab.exe') for p in range(pid,pid+count))
+            pid+=count
+            batches.append(Changes('observed',appeared=samples,observed_at=stamp))
+        return engine.consume(MonitorReport(status,tuple(batches),1+len(batches)))
+
+    def test_three_substantial_observations(self):
+        a=self.run_groups(((100,7),(105,7),(110,6)))
+        self.assertIn('repeated_appearance_activity',a.signals)
+        self.assertEqual(a.appearances,20)
+        self.assertEqual(a.status,'review')
+
+    def test_single_snapshot_and_equal_timestamps_not_repeated(self):
+        for groups in (((100,20),),((100,7),(100,7),(100,6))):
+            a=self.run_groups(groups)
+            self.assertIn('appearance_burst',a.signals)
+            self.assertNotIn('repeated_appearance_activity',a.signals)
+
+    def test_small_groups_and_expired_observation(self):
+        for groups in (((100,4),(105,4),(110,12)),((80,10),(105,10),(110,10))):
+            a=self.run_groups(groups)
+            self.assertIn('appearance_burst',a.signals)
+            self.assertNotIn('repeated_appearance_activity',a.signals)
+
+    def test_partial_visibility_does_not_assert_repeated_activity(self):
+        a=self.run_groups(((100,7),(105,7),(110,6)),status='sample_gap')
+        self.assertEqual(a.status,'visibility_uncertain')
+        self.assertIn('appearance_burst',a.signals)
+        self.assertNotIn('repeated_appearance_activity',a.signals)
