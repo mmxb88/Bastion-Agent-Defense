@@ -44,7 +44,7 @@ class ObserverContracts(unittest.TestCase):
     def test_stopped_and_stale_snapshots(self):
         for state,now,expected in (('stopped',105,'historical'),('running',150,'stale_or_clock_uncertain'),
                                     ('running',90,'stale_or_clock_uncertain')):
-            result=observe(None,query=lambda:ServiceState(state),
+            result=observe(None,query=lambda:ServiceState(state,100 if state=='running' else 0),
                            reader=lambda _:decode(payload()),clock=lambda:now)
             self.assertEqual(result.freshness,expected)
 
@@ -72,6 +72,15 @@ class ObserverContracts(unittest.TestCase):
             reader=lambda _:decode(payload()),clock=lambda:101,
             elapsed_clock=lambda:next(ticks))
         self.assertEqual(result.freshness,'recent_unverified')
+
+    def test_running_without_valid_process_identity_is_uncertain(self):
+        for pid in (0,-1,True,2**32):
+            with self.subTest(pid=pid):
+                result=observe(None,query=lambda:ServiceState('running',pid),
+                    reader=lambda _:decode(payload()),clock=lambda:101)
+                self.assertEqual(result.service.state,'unavailable')
+                self.assertEqual(result.freshness,'uncertain')
+                self.assertEqual(result.status,decode(payload()))
 
     def test_service_change_during_observation(self):
         states=iter([ServiceState('running',100),ServiceState('running',101)])
