@@ -217,3 +217,41 @@ class PersistenceIntegrationTests(unittest.TestCase):
         self.assertEqual(self.session.poll().visibility,'degraded')
         self.assertIn(first,self.journal.recent())
         self.assertEqual(self.journal.latest().categories,256)
+
+    def test_cached_reference_drift_retained_without_fresh_cooccurrence(self):
+        from bastion.persistence_baseline import PersistenceBaseline
+        from bastion.anchored_persistence import open_anchors,pin_once,AnchoredPersistenceBaseline
+        from bastion.windows_endpoint_status import _encode
+        from bastion.windows_endpoint_observer import decode
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root=Path(tmp.name)
+        baseline=PersistenceBaseline(b'a'*32,'lab')
+        anchors=open_anchors(root/'p.db',root/'w.db',b'b'*32,b'c'*32,
+                            installation='lab',initialize=True)
+        raw=pin_once(baseline,anchors,{'startup':{},'services':{},'tasks':{}})
+        self.tasks['a'*64]=b'x'*32
+        self.session._persistence=PersistenceSensors(
+            startup=PersistenceMonitor(source=lambda:self.startup),
+            services=ServiceMonitor(source=lambda:self.services),
+            tasks=TaskMonitor(source=lambda:self.tasks),
+            reference=AnchoredPersistenceBaseline(baseline,anchors,raw),
+            clock=lambda:self.tick)
+        first=self.session.poll()
+        self.assertIn('tasks_reference_changed',first.signals)
+        self.assertEqual(self.journal.latest().categories,64)
+        self.host=HostTcpReview('review',40,0,0,1)
+        self.tick=1
+        cached=self.session.poll()
+        self.assertEqual(cached.persistence.tasks.status,'cached')
+        self.assertIn('tasks_reference_changed_cached',cached.signals)
+        self.assertNotIn('tasks_reference_changed',cached.signals)
+        self.assertNotIn('persistence_network_cooccurrence',cached.signals)
+        self.assertEqual(cached.priority,'review')
+        self.assertEqual(self.journal.latest().categories,66)
+        self.assertEqual(dict(decode(_encode(cached)).sensors)['tasks'],'cached')
+        self.tick=30
+        fresh=self.session.poll()
+        self.assertIn('tasks_reference_changed',fresh.signals)
+        self.assertIn('persistence_network_cooccurrence',fresh.signals)
+        self.assertEqual(dict(decode(_encode(fresh)).sensors)['tasks'],'review')
