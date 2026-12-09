@@ -122,7 +122,7 @@ class ProtectedFileMonitor:
 
     def poll(self):
         with self._lock:
-            if not self._check_policy():
+            if self._policy_fault:
                 return ProtectedFileReview('unavailable',unavailable=len(self._paths),policy_fault=True)
             matched=changed=missing=unavailable=total=critical_drift=0
             try:
@@ -130,10 +130,14 @@ class ProtectedFileMonitor:
                 if (type(start) not in (float,int) or not isfinite(start) or start<0
                         or (self._last is not None and start<self._last)):
                     raise ValueError('invalid observation clock')
+                previous=start
+                if not self._check_policy():
+                    return ProtectedFileReview('unavailable',unavailable=len(self._paths),policy_fault=True)
+                if self._policy_check is not None:
+                    previous=self._check_time(start,previous)
                 _regular(self._root,True)
                 if self._root.resolve(strict=True)!=self._root:
                     raise ValueError('root alias')
-                previous=start
                 for index,(path,expected) in enumerate(self._paths.items()):
                     # Do not admit another file after a deadline or clock fault.
                     # Already confirmed findings survive this cycle failure.
@@ -161,7 +165,8 @@ class ProtectedFileMonitor:
                             critical_drift+=int(path in self._critical)
                     except Exception:
                         unavailable+=1
-                self._last=self._check_time(start,previous)
+                previous=self._check_time(start,previous)
+                self._last=previous
             except Exception:
                 self._check_policy()
                 return ProtectedFileReview('unavailable',changed=changed,missing=missing,
@@ -171,6 +176,12 @@ class ProtectedFileMonitor:
                 return ProtectedFileReview('unavailable',changed=changed,missing=missing,
                     unavailable=len(self._paths)-changed-missing,policy_fault=True,
                     critical_drift=critical_drift)
+            if self._policy_check is not None:
+                try:
+                    self._last=self._check_time(start,previous)
+                except Exception:
+                    return ProtectedFileReview('unavailable',changed=changed,missing=missing,
+                        unavailable=len(self._paths)-changed-missing,critical_drift=critical_drift)
             status='unavailable' if unavailable else 'review' if changed or missing else 'matched'
             return ProtectedFileReview(status,matched,changed,missing,unavailable,
                                        critical_drift=critical_drift)
