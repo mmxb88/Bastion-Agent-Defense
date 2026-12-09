@@ -1,0 +1,21 @@
+# V0.94 — Protected policy timing qualification
+
+Candidate only; V0.93 remains the published alpha.
+
+## Changes
+- The protected-file observation budget includes initial and final trusted policy checks.
+- Budget admission occurs before the first file, including after root validation, and before subsequent files.
+- Late nominal matches are withheld; independently confirmed drift and critical findings survive timing uncertainty.
+- Policy verification failure remains latched; no automatic re-enrollment.
+
+## Evidence
+- [Final targeted qualification](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48212850266): 41 Windows and 41 Linux tests passed, zero skips or failures.
+- [Full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48213255586), commit e6e35f74a99b93b97f303617eff2261f7bf3c835: pending.
+- [Exact package and native gate](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48213261810), commit 48105b81936c75a389f359b1dab28c6f51cb86c8: 12 staged tests passed; repeat build identical. Native lifecycle results pending.
+- [Retained candidate artifact](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48213261810/artifacts/16241901822), expires December 16, 2026.
+- ZIP: Bastion-V94-Windows-preview.zip, 4,468,543 bytes. SHA-256: 41ae7333382a6be936176c48abf88a3e60be9156481b1c218d3dc6cf1c7deded.
+- Manifest SHA-256: 9e57595fafb2c6db3adce8e7845ab52014686c7cae6d8bf35fe62d939e981038.
+- Outer artifact SHA-256: 739bc3859b83e6c1dc66216a0fabbfd2f6da22c86eac7c1c984ced3753b016f1.
+
+## Limits and release requirements
+Trusted roots and externally approved pins are required. Snapshot integrity does not demonstrate continuous protection or attribution. Time checks reject late results on return and prevent additional admissions; they cannot forcibly interrupt a blocked native call. No new containment or demonstrated ARTEX-specific efficacy. Unsigned experimental alpha for authorized isolated evaluation only. Full cross-platform regression, three native lifecycle jobs, exact clean tree and public checksum verification remain required.
