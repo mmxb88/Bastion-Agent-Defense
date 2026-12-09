@@ -69,7 +69,7 @@ class ProtectedFileTests(unittest.TestCase):
 
     def test_deadline_stops_admitting_more_files_and_keeps_critical_drift(self):
         (self.root/'other').write_bytes(b'fixture')
-        ticks=iter((1.,12.))
+        ticks=iter((1.,2.,12.))
         monitor=ProtectedFileMonitor(self.root,{'fixture.txt':self.pin,'other':self.pin},
                                     critical_files=['fixture.txt'],clock=lambda:next(ticks))
         self.file.write_bytes(b'drift')
@@ -80,7 +80,7 @@ class ProtectedFileTests(unittest.TestCase):
     def test_intermediate_clock_rollback_discards_matches_and_stops(self):
         for name in ('other','third'):
             (self.root/name).write_bytes(b'fixture')
-        ticks=iter((1.,3.,2.))
+        ticks=iter((1.,2.,3.,2.))
         monitor=ProtectedFileMonitor(self.root,dict.fromkeys(('fixture.txt','other','third'),self.pin),
                                     clock=lambda:next(ticks))
         with patch('bastion.protected_file_review._digest',return_value=(self.pin,7)) as read:
@@ -112,20 +112,29 @@ class ProtectedFileTests(unittest.TestCase):
             read.assert_not_called()
 
     def test_final_policy_check_cannot_publish_late_match(self):
-        ticks=iter((1.,2.,3.,12.))
+        ticks=iter((1.,2.,2.5,3.,12.))
         monitor=self.monitor(policy_check=lambda:True,clock=lambda:next(ticks))
         self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',unavailable=1))
 
     def test_final_policy_check_deadline_preserves_critical_drift(self):
-        ticks=iter((1.,2.,3.,12.))
+        ticks=iter((1.,2.,2.5,3.,12.))
         monitor=self.monitor(policy_check=lambda:True,clock=lambda:next(ticks),
                              critical_files=['fixture.txt'])
         self.file.write_bytes(b'drift')
         self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',changed=1,critical_drift=1))
 
     def test_policy_fault_after_deadline_remains_latched(self):
-        ticks=iter((1.,2.,3.))
+        ticks=iter((1.,2.,2.5,3.))
         checks=iter((True,False))
         monitor=self.monitor(policy_check=lambda:next(checks),clock=lambda:next(ticks))
         self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',unavailable=1,policy_fault=True))
         self.assertTrue(monitor.poll().policy_fault)
+
+    def test_root_validation_budget_prevents_first_file_read(self):
+        for policy,times in ((None,(1.,12.)),(lambda:True,(1.,2.,12.))):
+            with self.subTest(policy=policy):
+                ticks=iter(times)
+                monitor=self.monitor(policy_check=policy,clock=lambda:next(ticks))
+                with patch('bastion.protected_file_review._digest') as read:
+                    self.assertEqual(monitor.poll(),ProtectedFileReview('unavailable',unavailable=1))
+                    read.assert_not_called()
