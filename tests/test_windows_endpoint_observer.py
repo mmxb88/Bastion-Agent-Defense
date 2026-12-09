@@ -89,6 +89,43 @@ class ObserverContracts(unittest.TestCase):
         self.assertEqual(result.freshness,'uncertain')
 
 
+    def test_scm_unavailable_is_uncertain_not_historical(self):
+        for state in (ServiceState('unavailable'),ServiceState('unknown',1),
+                      ServiceState('running',1,5),ServiceState('running',1,0,1),
+                      ServiceState('stopped',False),ServiceState('stopped',0,-1)):
+            with self.subTest(state=state):
+                result=observe(None,query=lambda:state,
+                    reader=lambda _:decode(payload()),clock=lambda:101)
+                self.assertEqual(result,Observation(ServiceState('unavailable'),decode(payload()),'uncertain'))
+
+    def test_query_exception_retains_only_unverified_history(self):
+        def unavailable():
+            raise OSError('SCM unavailable')
+        result=observe(None,query=unavailable,reader=lambda _:decode(payload()),clock=lambda:101)
+        self.assertEqual(result,Observation(ServiceState('unavailable'),decode(payload()),'uncertain'))
+
+    def test_invalid_report_not_exposed_during_service_change(self):
+        states=iter((ServiceState('running',100),ServiceState('stopped')))
+        result=observe(None,query=lambda:next(states),reader=lambda _:object())
+        self.assertEqual(result,Observation(ServiceState('changing'),None,'uncertain'))
+
+    def test_wall_clock_sampling_is_in_observation_budget(self):
+        tick=[10]
+        def slow_wall_clock():
+            tick[0]=15
+            return 101
+        result=observe(None,query=lambda:ServiceState('running',100),
+            reader=lambda _:decode(payload()),clock=slow_wall_clock,elapsed_clock=lambda:tick[0])
+        self.assertEqual(result,Observation(ServiceState('unavailable'),None,'uncertain'))
+
+    def test_invalid_injected_report_timestamp_is_uncertain(self):
+        for observed in (True,-1,2**53,100.0):
+            with self.subTest(observed=observed):
+                result=observe(None,query=lambda:ServiceState('running',100),
+                    reader=lambda _:Status('limited',observed=observed),clock=lambda:101)
+                self.assertEqual(result.freshness,'uncertain')
+
+
 @unittest.skipUnless(sys.platform=='win32','native Windows required')
 class NativeObserverTests(unittest.TestCase):
     def test_native_scm_query_is_read_only(self):
