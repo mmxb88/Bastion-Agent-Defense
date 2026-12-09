@@ -69,7 +69,7 @@ class PersistentEndpointService:
             review=self._builder(journal,keys)
             remaining=self._remaining(deadline)
             self._service=EndpointService(review,self._report,startup_timeout=remaining,clock=self._clock)
-            if self._service.admit() is not True:
+            if self._service.admit(deadline=deadline) is not True:
                 raise RuntimeError('endpoint admission refused')
             self._state='running'
             return True
