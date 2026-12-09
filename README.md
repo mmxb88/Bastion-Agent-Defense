@@ -419,3 +419,12 @@ Four native tests passed, covering authenticated containment and release, protec
 ## V0.81 — restricted offline Windows SCM preview
 
 Dedicated virtual service identity, protected DPAPI credentials, authenticated persistent core, exclusive cooperative writer, explicit SCM failure for a missing credential, and recovery after abrupt termination of an idle service. Synthetic SQLite ownership and ACLs were verified while DB, rollback journal, WAL and SHM existed. The full active-service contract remains incomplete. [Qualification and limits](docs/v81-release-gate.md).
+
+## Related products by the same author
+
+Independent products by Maher Daoud-Brikci. Each product has its own availability, licensing and qualification boundaries; no integration or shared production assurance is implied.
+
+- [QryptPath](https://mmxb88.github.io/QryptPath/) — Cryptographic inventory review and post-quantum migration planning; local evaluation pilot.
+- [CTXVYR](https://ctxvyr-engine.maherdaoudbricki.workers.dev/) — Local-first project context, evidence tracking and context optimization for AI agents; experimental local MCP package.
+- [AEVRIX](https://aevrix-vq0b.onrender.com/) — Typed computational language and execution platform for AI agents; public local MCP distribution, proprietary engine development.
+- [AxiomFlux](https://axiomflux-demo.cladgiant2.chatgpt.site/en/) — Experimental swap-quote simulation; no wallet required for the public demo.
