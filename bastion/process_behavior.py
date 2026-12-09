@@ -174,37 +174,20 @@ class ProcessBehavior:
                     groups=Counter((parent,stamp) for stamp,kind,parent in self._events
                                    if kind=='appear' and parent in qualifying)
                     minimum=max(2,(self._parent_burst+3)//4)
-                    by_parent={}
+                    # Two consecutive qualifying observation times must
+                    # share at least two substantial parent PID groups.
+                    # Linear bounded storage, no parent-pair enumeration.
+                    by_time={}
                     for (parent,stamp),count in groups.items():
                         if count>=minimum:
-                            by_parent.setdefault(parent,set()).add(stamp)
-                    # Count shared time pairs without a quadratic parent-pair
-                    # comparison. Each time group is bounded by capacity.
-                    pairs=set()
-                    found=False
-                    for stamps in by_parent.values():
-                        if len(stamps)<2:
-                            continue
-                        # At most 128 substantial observations per parent;
-                        # refuse extra pair analysis rather than overrun.
-                        if len(stamps)>128:
-                            continue
-                        ordered=sorted(stamps)
-                        for i,first in enumerate(ordered):
-                            for second in ordered[i+1:]:
-                                pair=(first,second)
-                                if pair in pairs:
-                                    found=True
-                                    break
-                                pairs.add(pair)
-                                if len(pairs)>=self._capacity:
-                                    break
-                            if found or len(pairs)>=self._capacity:
-                                break
-                        if found or len(pairs)>=self._capacity:
+                            by_time.setdefault(stamp,set()).add(parent)
+                    previous=set()
+                    for stamp in sorted(by_time):
+                        current=by_time[stamp]
+                        if len(previous & current)>=2:
+                            signals.append('multi_parent_repeated_activity')
                             break
-                    if found:
-                        signals.append('multi_parent_repeated_activity')
+                        previous=current
             if min(starts,ends) >= self._churn:
                 signals.append('process_churn')
             if changes:
