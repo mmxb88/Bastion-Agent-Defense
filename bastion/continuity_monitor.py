@@ -17,12 +17,13 @@ from .continuity_anchor import ContinuityAnchor, MAX_SAMPLES as _MAX_ANCHORED
 from .windows_endpoint_observer import observe
 from .policy_watch import PolicyWatch
 from .distribution_watch import DistributionWatch
+from .defense_cooccurrence import correlate,DefenseEpisode
 
 _MAX_SAMPLES=86400
 
 
 def monitor(root, output, *, samples=720, interval=5, source=observe,
-            elapsed=monotonic, wall=time, pause=sleep, anchor=None, policy_watch=None, distribution_watch=None):
+            elapsed=monotonic, wall=time, pause=sleep, anchor=None, policy_watch=None, distribution_watch=None, cycle_clock=monotonic):
     if (type(samples) is not int or not 1<=samples<=_MAX_SAMPLES
             or type(interval) not in (int,float) or not isfinite(interval)
             or not 1<=interval<=10):
@@ -41,7 +42,15 @@ def monitor(root, output, *, samples=720, interval=5, source=observe,
             or output==root or root in output.parents
             or root.parent in output.parents):
         raise ValueError('new journal in an independent trusted directory required')
+    if not callable(cycle_clock):
+        raise ValueError('invalid cycle clock')
     tracker=ContinuityTracker()
+    episode=DefenseEpisode()
+    def cycle_tick():
+        try:
+            return cycle_clock()
+        except Exception:
+            return None
     # Exclusive creation: a previous session is never overwritten.
     flags=os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_BINARY',0)
     with os.fdopen(os.open(output,flags,0o600),'wb') as stream:
@@ -57,6 +66,7 @@ def monitor(root, output, *, samples=720, interval=5, source=observe,
         count=0
         try:
             for index in range(1,samples+1):
+                started=cycle_tick()
                 try:
                     result=source(root)
                 except Exception:
@@ -80,6 +90,11 @@ def monitor(root, output, *, samples=720, interval=5, source=observe,
                 if distribution is not None:
                     row['distribution_integrity']=distribution.current
                     row['last_distribution_fault']=distribution.last_fault
+                if policy_watch is not None or distribution_watch is not None:
+                    combined=correlate(state,policy,distribution,started,cycle_tick())
+                    row['defense_cooccurrence']=combined.status
+                    row['defense_sources']=combined.signals
+                    row['defense_notification']=episode.update(combined)
                 write(row)
                 count=index
                 if index<samples:
