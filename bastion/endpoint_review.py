@@ -256,6 +256,7 @@ class EndpointReview:
                         priority='undetermined'
             persistence=None
             persistence_changed=False
+            persistence_fresh_changed=False
             if self._persistence is not None:
                 persistence=self._persistence.poll()
                 if persistence.status=='unavailable':
@@ -272,14 +273,18 @@ class EndpointReview:
                                           ('task',persistence.tasks)):
                     if observation.status=='review':
                         persistence_changed=True
+                        persistence_fresh_changed=True
                         signals.append(label+'_configuration_changed')
                 for source in persistence.reference_changed:
                     persistence_changed=True
-                    signals.append(source+'_reference_changed')
+                    cached=source=='tasks' and persistence.tasks.status=='cached'
+                    signals.append(source+'_reference_changed'+('_cached' if cached else ''))
+                    if not cached:
+                        persistence_fresh_changed=True
                 if persistence_changed:
                     if priority!='urgent_review':
                         priority='review'
-                    if visibility!='degraded' and process_ok and network_ok:
+                    if persistence_fresh_changed and visibility!='degraded' and process_ok and network_ok:
                         if host_tcp is not None and host_tcp.status=='review':
                             signals.append('persistence_network_cooccurrence')
                         if authentication is not None and authentication.priority=='review':
