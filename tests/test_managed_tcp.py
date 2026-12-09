@@ -121,3 +121,60 @@ class ManagedTcpTests(unittest.TestCase):
         self.assertTrue(fixture.closed)
         self.assertEqual(self.gate.poll().status,'unavailable')
         self.assert_no_connection('unavailable')
+
+
+    def test_opt_in_disconnect_only_connector_owned_connections(self):
+        self.gate=ManagedTcp('lab',self.port,KEYS,clock=lambda:self.now,
+            wall_clock=lambda:self.now,disconnect_on_containment=True)
+        self.addCleanup(self.gate.close)
+        self.cmd=Command('operator',self.gate.audience,'one','approve',self.gate.scope,100,110,5)
+        managed=self.gate.connect()
+        self.assertEqual(managed.status,'connected')
+        self.addCleanup(managed.connection.close)
+        peer,_=self.listener.accept()
+        self.addCleanup(peer.close)
+        peer.settimeout(1)
+        direct=socket.create_connection(('127.0.0.1',self.port),1)
+        self.addCleanup(direct.close)
+        other,_=self.listener.accept()
+        self.addCleanup(other.close)
+        other.settimeout(1)
+        self.assertEqual(self.send(tag=b'x'*32).status,'unauthorized')
+        managed.connection.sendall(b'a')
+        self.assertEqual(peer.recv(1),b'a')
+        self.assertEqual(self.send().status,'contained')
+        self.assertEqual(managed.connection.fileno(),-1)
+        self.assertEqual(peer.recv(1),b'')
+        direct.sendall(b'b')
+        self.assertEqual(other.recv(1),b'b')
+        self.assert_no_connection('denied')
+        self.now=105
+        self.assert_connected()
+
+    def test_opt_in_close_disposes_owned_socket(self):
+        gate=ManagedTcp('lab',self.port,KEYS,disconnect_on_containment=True)
+        self.addCleanup(gate.close)
+        client=gate.connect().connection
+        self.addCleanup(client.close)
+        peer,_=self.listener.accept()
+        self.addCleanup(peer.close)
+        peer.settimeout(1)
+        gate.close()
+        self.assertEqual(client.fileno(),-1)
+        self.assertEqual(peer.recv(1),b'')
+
+    def test_post_connect_clock_fault_closes_socket(self):
+        from unittest.mock import patch
+        from bastion.containment import Result
+        with patch.object(self.gate._backend,'check',side_effect=[Result('clear'),Result('unavailable')]):
+            result=self.gate.connect()
+        self.assertEqual((result.status,result.connection),('unavailable',None))
+        peer,_=self.listener.accept()
+        with peer:
+            peer.settimeout(1)
+            self.assertEqual(peer.recv(1),b'')
+        self.assertEqual(self.gate.poll().status,'unavailable')
+
+    def test_disconnect_policy_rejects_non_boolean(self):
+        with self.assertRaises(ValueError):
+            ManagedTcp('lab',self.port,KEYS,disconnect_on_containment=1)
