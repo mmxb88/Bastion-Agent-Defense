@@ -444,3 +444,54 @@ class PersistenceIntegrationTests(unittest.TestCase):
             self.assertIn('network_protected_files_cooccurrence',second.signals)
             self.assertIn('process_network_protected_files_cooccurrence',second.signals)
             self.assertNotIn('process_network_protected_files_cooccurrence',self.session.poll().signals)
+
+
+    def test_late_correlation_preserves_independent_findings(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        fixture=self._protected_fixture()
+        fixture.write_bytes(b'changed')
+        self.services['fixture']=b'z'*32
+        self.host=HostTcpReview('review',40,0,0,1)
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        ticks=iter((100,111))
+        self.session._correlation_last=None
+        self.session._correlation_clock=lambda:next(ticks)
+        with patch.object(self.session._process,'poll',return_value=active):
+            report=self.session.poll()
+        self.assertEqual(report.priority,'review')
+        self.assertIn('protected_files_reference_changed',report.signals)
+        self.assertIn('service_configuration_changed',report.signals)
+        self.assertNotIn('process_persistence_cooccurrence',report.signals)
+        self.assertNotIn('process_network_protected_files_cooccurrence',report.signals)
+
+    def test_correlation_cycle_boundary(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        self.services['fixture']=b'z'*32
+        ticks=iter((100,110))
+        self.session._correlation_last=None
+        self.session._correlation_clock=lambda:next(ticks)
+        with patch.object(self.session._process,'poll',return_value=active):
+            self.assertIn('process_persistence_cooccurrence',self.session.poll().signals)
+
+    def test_uncertain_correlation_clock_never_creates_new_combination(self):
+        from unittest.mock import patch
+        from bastion.process_review import Review
+        from bastion.process_behavior import Assessment
+        active=Review('review',Assessment('review',('appearance_burst',),20))
+        fixture=self._protected_fixture()
+        fixture.unlink()
+        for ticks in ((100,99),(True,100),(100,float('nan'))):
+            with self.subTest(ticks=ticks):
+                iterator=iter(ticks)
+                self.session._correlation_last=None
+                self.session._correlation_clock=lambda:next(iterator)
+                with patch.object(self.session._process,'poll',return_value=active):
+                    report=self.session.poll()
+                self.assertIn('protected_files_reference_changed',report.signals)
+                self.assertNotIn('process_protected_files_cooccurrence',report.signals)
+                self.assertEqual(report.priority,'review')
