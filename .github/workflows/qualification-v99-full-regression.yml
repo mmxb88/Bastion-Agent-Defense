@@ -19,7 +19,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          target=d28a5de34c8932d9b6f1470ba5b35803511aa968
+          target=b96ab3c9998d3b46c850812cb3b1a2bafcdb2665
           git init source
           git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$target"
           git -C source checkout --detach FETCH_HEAD
