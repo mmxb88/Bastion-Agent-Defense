@@ -96,10 +96,18 @@ class ProcessTests(unittest.TestCase):
         self.assertEqual(self.request('alice')[0],403)
         self.assertEqual(self.request('bob')[0],200)
         h=self.until(lambda h:h['observed']==1)
-        # Stop once a snapshot actually includes the observed denial, with no
-        # pending publication. A kill at an arbitrary time may leave a pending row.
-        self.until(lambda x:x['successes']>h['successes'])
+        # The health response samples backup successes before sink observations.
+        # One later success could still belong to a snapshot begun before the
+        # denial. Require two completions after the observation watermark.
+        self.until(lambda x:x['successes']>=h['successes']+2)
         self.stop(p)
+        # Independently verify the committed bytes after the writer has exited.
+        # Never assume a success counter alone proves the intended event exists.
+        from bastion.horizon import Horizon
+        recovered=Horizon()
+        store=SnapshotStore(self.root/'history',self.keys['snapshot'],instance='lab',
+                            read_anchor=self.anchor.read,advance_anchor=self.anchor.advance)
+        self.assertEqual(store.recover(recovered),1,'committed denial absent before restart')
         return p
 
     def test_process_restart(self):
