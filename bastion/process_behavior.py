@@ -152,6 +152,15 @@ class ProcessBehavior:
             signals = []
             if starts >= self._burst:
                 signals.append('appearance_burst')
+            # Distinguish sustained appearance activity from one busy snapshot.
+            # Distinct snapshot completion timestamps, not creation times.
+            # Require the existing total threshold and three substantial
+            # observation groups; equal timestamps never count twice.
+            if starts >= self._burst and report.status=='healthy':
+                by_stamp=Counter(stamp for stamp,kind,_ in self._events if kind=='appear')
+                minimum=max(2,(self._burst+3)//4)
+                if sum(count>=minimum for count in by_stamp.values())>=3:
+                    signals.append('repeated_appearance_activity')
             if largest >= self._parent_burst:
                 signals.append('parent_pid_activity')
             if min(starts,ends) >= self._churn:
