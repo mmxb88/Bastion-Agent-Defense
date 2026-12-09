@@ -2,6 +2,10 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
+## V0.95 — Observation continuity (qualified alpha candidate)
+
+Revalidates status permissions during publication, rejects uncertain SCM observations, tracks interruptions in the dashboard, and provides an opt-in separate observer with a durable local session journal. The journal is unauthenticated and does not establish continuous coverage. Full Windows and Linux regressions, staged tests and three native lifecycle gates passed. [Qualification and limits](docs/v95-release-gate.md).
+
 ## V0.94 — Protected policy timing (candidate)
 
 The file integrity observation budget covers policy verification and root validation before reading protected files. Late nominal matches are withheld while confirmed critical drift survives timing uncertainty. Policy faults remain latched.
