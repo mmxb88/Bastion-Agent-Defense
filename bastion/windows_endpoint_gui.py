@@ -20,6 +20,7 @@ from .observation_continuity import ContinuityTracker
 from .policy_watch import PolicyWatch,PolicyObservation
 from .distribution_watch import DistributionWatch,DistributionObservation,load_distribution_watch
 from .integrity_setup import configure_references
+from .observation_workers import ObservationWorkers
 
 _SERVICE={
     'running':'Running','stopped':'Stopped','not_installed':'Not installed',
@@ -81,7 +82,10 @@ class Dashboard:
         self.auto=auto_refresh
         self.busy=False
         self.closed=False
-        self.results=Queue(maxsize=1)
+        self.workers=ObservationWorkers()
+        self.pending=set()
+        self.service_available=False
+        self.independent_available=False
         self.timer=None
         self.values={}
         self.sensor_values={}
@@ -152,29 +156,34 @@ class Dashboard:
             self.refresh()
 
     @staticmethod
-    def _worker(source,root,results,policy_watch=None,distribution_watch=None):
-        # The worker owns no Tk objects or bound dashboard method. A blocked
-        # observation cannot retain a destroyed window through its target.
-        observation,fields=None,None
+    def _service_read(source,root):
         try:
-            candidate=source(root)
-            fields=presentation(candidate)
-            observation=candidate
+            observation=source(root)
+            return observation,presentation(observation)
         except Exception:
-            pass
+            return None
+
+    @staticmethod
+    def _integrity_read(watch,expected,allowed):
+        try:
+            state=watch.poll()
+            if (type(state) is not expected or state.current not in allowed
+                    or (state.last_fault is not None and state.last_fault not in allowed[1:])):
+                raise ValueError('invalid integrity observation')
+            return state.current.title()+'; last fault: '+(state.last_fault or 'none')
+        except Exception:
+            return 'Unavailable'
+
+    @staticmethod
+    def _worker(source,root,results,policy_watch=None,distribution_watch=None):
+        # Compatibility helper for synchronous diagnostics, not the UI scheduler.
+        observation,fields=Dashboard._service_read(source,root) or (None,None)
         independent={}
         for key,watch,expected,allowed in (
                 ('policy',policy_watch,PolicyObservation,('matched','changed','missing','unavailable')),
                 ('distribution',distribution_watch,DistributionObservation,('matched','changed','unavailable'))):
             if watch is not None:
-                try:
-                    state=watch.poll()
-                    if (type(state) is not expected or state.current not in allowed
-                            or (state.last_fault is not None and state.last_fault not in allowed[1:])):
-                        raise ValueError('invalid integrity observation')
-                    independent[key]=state.current.title()+'; last fault: '+(state.last_fault or 'none')
-                except Exception:
-                    independent[key]='Unavailable'
+                independent[key]=Dashboard._integrity_read(watch,expected,allowed)
         results.put_nowait((observation,fields,independent))
 
     def _deadline(self):
@@ -232,61 +241,76 @@ class Dashboard:
         self.button.configure(state='disabled')
         self.config_button.configure(state='disabled')
         self.message.set('Reading service state and permitted status projection...')
-        try:
-            Thread(target=Dashboard._worker,args=(self.source,self.root,self.results,self.policy_watch,self.distribution_watch),daemon=True).start()
-        except Exception:
-            self.busy=False
-            self._clear_observation()
-            self.button.configure(state='normal')
-            self._enable_configuration()
-            self._record_continuity(None)
-            self.message.set('Observation worker unavailable.')
-            if self.auto:
-                self.timer=self.window.after(5000,self.refresh)
-            return
+        self.pending=set()
+        self.service_available=False
+        self.independent_available=False
+        specs=[('service',Dashboard._service_read,(self.source,self.root),5)]
+        for key,watch,expected,allowed,timeout in (
+                ('policy',self.policy_watch,PolicyObservation,('matched','changed','missing','unavailable'),5),
+                ('distribution',self.distribution_watch,DistributionObservation,('matched','changed','unavailable'),10)):
+            if watch is not None:
+                specs.append((key,Dashboard._integrity_read,(watch,expected,allowed),timeout))
+        for key,fn,args,timeout in specs:
+            if self.workers.start(key,fn,args,self.started_at,timeout):
+                self.pending.add(key)
+            elif key=='service':
+                self._record_continuity(None)
         self.timer=self.window.after(100,self._poll)
+
+    def _apply_service(self,result):
+        observation,fields=result if result is not None else (None,None)
+        self._record_continuity(observation)
+        self.service_available=fields is not None
+        for key,value in self.values.items():
+            value.set(fields.get(key,'Unavailable') if fields else 'Unavailable')
+        for key,value in self.sensor_values.items():
+            state=fields['sensor_states'].get(key,'not_reported') if fields else 'unavailable'
+            value.set(state.replace('_',' ').title())
+        self.history.delete(*self.history.get_children())
+        self.history_state.set(fields['history_state'] if fields else 'History unavailable')
+        if fields:
+            for entry in fields['history_rows']:
+                self.history.insert('','end',values=entry)
 
     def _poll(self):
         self.timer=None
         if self.closed:
             return
         try:
-            result=self.results.get_nowait()
-        except Empty:
-            if not self.expired and self._deadline():
-                self.expired=True
-                self._clear_observation()
-                self._record_continuity(None)
-                self.message.set('Observation timed out; awaiting worker completion.')
+            now=self.clock()
+            if (type(now) not in (int,float) or not isfinite(now) or now<self.last_tick):
+                raise ValueError('invalid observation clock')
+            self.last_tick=now
+        except Exception:
+            for key in self.pending:
+                self.workers.expire(key)
+            self.pending.clear()
+            self._clear_observation()
+            self._record_continuity(None)
+            self.service_available=self.independent_available=False
+        for key in tuple(self.pending):
+            status,result=self.workers.poll(key,now)
+            if status=='pending':
+                continue
+            self.pending.remove(key)
+            if key=='service':
+                self._apply_service(result if status=='ready' else None)
+            else:
+                self.integrity_values[key].set(result if status=='ready' else 'Unavailable')
+                if status=='ready' and result!='Unavailable':
+                    self.independent_available=True
+        if self.pending:
+            self.message.set('Partial observations shown; other independent checks pending.')
             self.timer=self.window.after(100,self._poll)
             return
-        if self.expired or self._deadline():
-            result=None
-        if not self.expired:
-            self._record_continuity(result[0] if result else None)
-        independent=result[2] if result else {}
-        for key,watch in (('policy',self.policy_watch),('distribution',self.distribution_watch)):
-            self.integrity_values[key].set(independent.get(key,'Unavailable') if watch is not None else 'Not configured')
-        result=result[1] if result else None
-        for key,value in self.values.items():
-            value.set(result.get(key,'Unavailable') if result else 'Unavailable')
-        for key,value in self.sensor_values.items():
-            state=result['sensor_states'].get(key,'not_reported') if result else 'unavailable'
-            value.set(state.replace('_',' ').title())
-        self.history.delete(*self.history.get_children())
-        self.history_state.set(result['history_state'] if result else 'History unavailable')
-        if result:
-            for entry in result['history_rows']:
-                self.history.insert('','end',values=entry)
-        self.message.set('Observation complete; read-only.' if result else
-            ('Service observation unavailable; independent integrity results shown separately.'
-             if independent else 'Observation unavailable.'))
+        self.message.set('Observation cycle complete; individual sources may be unavailable; read-only.'
+            if self.service_available else ('Service observation unavailable; independent integrity results shown separately.'
+            if self.independent_available else 'Observation unavailable.'))
         self.busy=False
         self.button.configure(state='normal')
         self._enable_configuration()
         if self.auto:
             self.timer=self.window.after(5000,self.refresh)
-
 
     def _enable_configuration(self):
         self.config_button.configure(state='disabled' if self.busy or
@@ -325,6 +349,9 @@ class Dashboard:
 
     def close(self):
         self.closed=True
+        for key in self.pending:
+            self.workers.expire(key)
+        self.pending.clear()
         if self.timer is not None:
             self.window.after_cancel(self.timer)
             self.timer=None
