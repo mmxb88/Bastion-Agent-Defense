@@ -2,11 +2,11 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## V0.91 — Partial observation resilience (candidate)
+## V0.91 — Partial observation resilience (qualified alpha preview)
 
 Preserve newly confirmed process activity and independently authenticated persistence changes when a sensor fails, without claiming continuous coverage or attributing malicious intent. Expired or invalid observations remain excluded, and previously consumed activity is not repeated by an empty terminal drain. Persistence reference provisioning remains complete and both existing anchors are verified.
 
-The corrected candidate passed 1,151 Linux regression tests (95 conditional skips), 12 installed-stage calibration tests, and all three native Windows lifecycle scenarios on one reproducible archive. Full Windows regression is pending. [Qualification evidence and limitations](docs/v91-release-gate.md).
+The corrected candidate passed 1,151 Linux regression tests (95 conditional skips), 12 installed-stage calibration tests, and all three native Windows lifecycle scenarios on one reproducible archive. Full Windows regression passed (1,137 tests, 109 conditional skips), with zero failures or errors on both platforms. [V0.91 distribution and checksums](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.91.0-alpha.1) is the designated permanent release location. [Qualification evidence and limitations](docs/v91-release-gate.md).
 
 ## V0.90 — Resilient endpoint observation (qualified alpha preview)
 
