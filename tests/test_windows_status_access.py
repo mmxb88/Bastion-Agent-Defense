@@ -78,7 +78,7 @@ class StatusPublicationContracts(unittest.TestCase):
             with patch('bastion.windows_storage.check_root') as acl,patch('bastion.windows_evidence._private'):
                 sink=status.StatusSink(root)
                 acl.side_effect=ValueError('ACL drift')
-                report=EndpointReport('limited','review',triage='review')
+                report=EndpointReport('limited','review',triage='review',evidence='retained',evidence_sequence=1)
                 self.assertFalse(sink(report))
                 self.assertEqual((root/'status.json').read_bytes(),b'old')
                 self.assertFalse((root/'status.pending').exists())
@@ -96,10 +96,10 @@ class StatusPublicationContracts(unittest.TestCase):
                         if pending:
                             raise ValueError('pending ACL drift')
                     with patch.object(sink,'_check',side_effect=check):
-                        self.assertFalse(sink(EndpointReport('limited','review',triage='review')))
+                        self.assertFalse(sink(EndpointReport('limited','review',triage='review',evidence='retained',evidence_sequence=1)))
                     self.assertEqual((root/'status.pending').read_bytes(),b'')
                     self.assertEqual((root/'status.json').read_bytes(),b'old')
-                    self.assertFalse(sink(EndpointReport('limited','review',triage='review')))
+                    self.assertFalse(sink(EndpointReport('limited','review',triage='review',evidence='retained',evidence_sequence=1)))
 
     def test_final_acl_failure_not_reported_as_success(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -108,10 +108,10 @@ class StatusPublicationContracts(unittest.TestCase):
             with patch('bastion.windows_storage.check_root'),patch('bastion.windows_evidence._private'):
                 sink=status.StatusSink(root)
                 with patch.object(sink,'_check',side_effect=[None,None,None,ValueError('final ACL drift')]) as check:
-                    self.assertFalse(sink(EndpointReport('limited','review',triage='review')))
+                    self.assertFalse(sink(EndpointReport('limited','review',triage='review',evidence='retained',evidence_sequence=1)))
                     self.assertEqual(check.call_count,4)
                 self.assertFalse((root/'status.pending').exists())
-                self.assertFalse(sink(EndpointReport('limited','review',triage='review')))
+                self.assertFalse(sink(EndpointReport('limited','review',triage='review',evidence='retained',evidence_sequence=1)))
 
     def test_valid_publication_checks_all_phases(self):
         for reader in (None,READER):
@@ -121,7 +121,7 @@ class StatusPublicationContracts(unittest.TestCase):
                 with patch('bastion.windows_storage.check_root'),patch('bastion.windows_evidence._private'),patch.object(access,'check'):
                     sink=status.StatusSink(root,reader=reader)
                     with patch.object(sink,'_check',wraps=sink._check) as check:
-                        self.assertTrue(sink(EndpointReport('limited','review',triage='review')))
+                        self.assertTrue(sink(EndpointReport('limited','review',triage='review',evidence='retained',evidence_sequence=1)))
                         self.assertEqual([c.kwargs.get('pending',False) for c in check.call_args_list],[False,True,True,False])
 
 
@@ -134,7 +134,7 @@ class NativePrivateStatusAccessTests(unittest.TestCase):
             root=Path(tmp).resolve()/'status'
             status.provision(root)
             sink=status.StatusSink(root)
-            report=EndpointReport('limited','review',triage='review')
+            report=EndpointReport('limited','review',triage='review',evidence='retained',evidence_sequence=1)
             self.assertTrue(sink(report))
             before=(root/'status.json').read_bytes()
             self.assertEqual(_run(root/'status.json',_WIDEN),0)
