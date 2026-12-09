@@ -1,9 +1,0 @@
-V85 coordinated endpoint qualification
-Commit f634688ac4ce08d49822994823d23c99fe5ae9ff
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47992797803
-Job 147228828906
-Windows Server 2025 AMD64 CPython 3.12.10; exact candidate and 14 pinned blobs verified.
-55 passed, zero skips, 3.545s.
-COORDINATED_ENDPOINT_EXPIRY=OK
-COORDINATED_ENDPOINT_FAULT=OK
-Scope: fixed owned benign worker and managed local TCP admission; independently authenticated scopes; partial or uncertain state denies new facade operations. No global firewall, transactional OS enforcement, or attack efficacy qualified.

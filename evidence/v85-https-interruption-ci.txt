@@ -1,8 +1,0 @@
-V85 HTTPS transaction interruption qualification
-Commit 2413c6116ee7b0086fc4497ef0409dc8f857f8bd
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48001488301
-Job 147257417302
-131 passed, zero skips, 72.631s.
-ENDPOINT_HTTPS_PRECOMMIT_REJECTION=OK
-ENDPOINT_HTTPS_LOST_ACK=OK
-Actual loopback TLS exchanges with injected precommit storage refusal and postcommit connection shutdown. Local anchors unchanged, uncertain tail preserved, no automatic retry or reconciliation. Independent physical host not qualified.

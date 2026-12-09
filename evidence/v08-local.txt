@@ -1,9 +1,0 @@
-Command: python -m unittest discover -s tests -q
-Baseline: 123 tests passed.
-Ran 141 tests in 0.341s
-OK
-18 new tests and 123 regressions. Existing SQLite ResourceWarning and WSGI warning remain.
-Tested Git blobs:
-b797b80ad68d8b6f4e822f18124d5b6addb08d50 bastion/durable.py
-f591ee8d9f379b8f6160a7b056d009c4897319aa tests/test_durable.py
-Synthetic local tests only; no live attack or power-loss qualification.

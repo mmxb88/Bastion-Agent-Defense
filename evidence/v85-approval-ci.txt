@@ -1,8 +1,0 @@
-V85 operator process approval qualification
-Commit 9e0ca859eacb4854e54b50bea0e19bdfed2aeaf4
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47989605014
-Job 147218371987
-Windows Server 2025 AMD64 CPython 3.12.10.
-6 exact source/test blobs verified; 31 tests passed, zero skips, 0.397s.
-NATIVE_PROCESS_APPROVAL_NO_OS_EFFECT=OK
-Eligibility only, no OS enforcement. Eight portable approval tests, one native controlled-child identity test, 22 existing administrative tests. HMAC, exact scope, expiry, revocation, session isolation and configured protected PIDs. No comprehensive Windows critical-process protection or real attack efficacy qualified.

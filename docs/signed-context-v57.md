@@ -1,7 +1,0 @@
-# V0.57 — signed mandatory context policy (schema 6)
-
-Schema 6 extends schema 5 with mandatory context policy: reference capacity and retention, verifier capacity and window, journal capacity, rotation key count, and exact issuer names, assets and roles. Signed values must match the provisioned ContextTelemetry, ContextVerifier and witnessed rotating ContextJournal. Missing or mismatched components are rejected before snapshot preparation in runtime.launch. The lower-level startup.start also checks the actual live denial queue and its contextual collector, so omitting the collector is not permitted for schema 6. Existing signed configurations 1–5 retain their previous behavior. The request-time watchdog rejects changed configuration bytes.
-
-The schema is an opt-in stronger deployment policy. The trusted operator still controls configuration signing, generation, credential provisioning, storage paths and process launch. This change does not bind key fingerprints or paths to the signed configuration, prevent modification by a compromised Python process, guarantee independence of the witness, or automatically upgrade legacy deployments. No production deployment or real ARTEX attack validation has occurred.
-
-Qualification: one branch-only Actions run on the exact candidate due to local Git DNS failure. All 592 tests passed, including 12 new signed-context tests and 580 existing tests. A complete regression was justified by changes to the common startup path. The main branch contains the tested source blobs but not the temporary qualification workflow.

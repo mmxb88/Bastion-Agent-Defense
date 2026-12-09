@@ -1,0 +1,9 @@
+# Bastion Agent Defense
+
+> Bastion Agent Defense is an experimental Windows endpoint security toolkit for observing process behavior, network activity, persistence and protected file integrity, with authenticated alert summaries.
+
+- [Official repository](https://github.com/mmxb88/Bastion-Agent-Defense)
+- [Qualified alpha release](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.93.0-alpha.1)
+- [Scope and qualification](https://github.com/mmxb88/Bastion-Agent-Defense/blob/main/docs/v93-release-gate.md)
+
+Unsigned experimental preview for authorized isolated evaluation. Not proof of ARTEX-specific efficacy.

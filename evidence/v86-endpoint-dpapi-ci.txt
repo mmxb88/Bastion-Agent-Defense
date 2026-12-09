@@ -1,7 +1,0 @@
-V86 endpoint keys qualification
-Commit 7c85fadca27641e3480d9a62a4a615d5216c5e1c
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48097427338
-Job 147587257941
-22 passed, zero skips, 1.053s.
-ENDPOINT_NATIVE_DPAPI=OK
-Actual user-scoped DPAPI round trip, service/asset binding refusal and truncated blob rejection. Separate dedicated SCM identity and persisted key provisioning still require qualification.

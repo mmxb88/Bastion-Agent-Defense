@@ -1,9 +1,0 @@
-V84 native TCP and process review
-Commit 7610e48954a2963d699102088d7d5d4c36b371aa
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47985991280
-Job 147206455328
-Windows Server 2025 AMD64, CPython 3.12.10.
-18 pinned source/test blobs verified; 64 passed, zero skips, 0.604s.
-NATIVE_TCP_IPV4_LOOPBACK_OWNER=OK
-NATIVE_TCP_IPV6_LOOPBACK_OWNER=OK
-Real local loopback listeners and established connections, owner PID and endpoint ports validated. IPv6 nonzero scopes decoded synthetically; no external connection, UDP, packet capture, process attribution across snapshots, or firewall enforcement tested.

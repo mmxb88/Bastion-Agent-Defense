@@ -1,8 +1,0 @@
-V84 native multisource review
-Commit 8581df2e13daf6518414db466d5cb927d6da43de
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47983766305
-Job 147199089109
-Windows Server 2025 AMD64, CPython 3.12.10.
-15 source/test blobs verified; 49 passed, zero skips, 0.530s.
-NATIVE_PROCESS_SIGNED_REVIEW=OK
-Actual controlled child observed via native process inventory alongside synthetic HMAC-authenticated security events. Tests cover forgery, replay, scope, expiry, visibility and urgent review. Co-occurrence is not causal attribution; no actual authentication or network sensor, attack efficacy or containment qualified.

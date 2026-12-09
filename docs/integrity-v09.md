@@ -1,7 +1,0 @@
-# v0.9.0-alpha — offline integrity checkpoints
-
-Trusted provisioning can authenticate exact configuration or offline snapshot bytes using SHA-256 and HMAC-SHA-256, binding instance, purpose and generation. Verification requires an independently trusted expected generation and a separate high-entropy key. The caller must keep the newest generation in a protected external store, increment it without reuse, and prevent rollback. No external store is implemented. Reject false results and input errors. Do not reseal untrusted recovery data. Do not reuse keys across purposes or instances.
-
-Maximum input size is 16 MiB. This is a bytes-only reference primitive: it does not parse or validate configuration semantics, open files, snapshot live SQLite databases, integrate into startup, monitor the runtime, or implement restore. A consistent offline snapshot and atomic recovery procedure are external prerequisites. Rollback is detected only if the independent expected generation remains trustworthy; compromise of the key or verifier defeats integrity. No confidentiality. No automatic audit integration, external traffic or live ARTEX qualification. Existing database backends are unchanged.
-
-Next gate: verified configuration loading from the very bytes authenticated, protected external generation storage and integrated startup/recovery checks. Fix existing test resource warnings and qualify real service behavior.

@@ -1,9 +1,0 @@
-V85 integrated endpoint authentication qualification
-Commit 26311ffab863d96edb15ec6866a7e323c5cc29fc
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47998155844
-Job 147246486496
-Windows Server 2025 AMD64 CPython 3.12.10; exact candidate and 20 pinned blobs verified.
-90 passed, zero skips, 3.791s.
-NATIVE_AUTH_EVENT_COUNT=8
-NATIVE_ENDPOINT_THREE_SOURCE_REVIEW=OK
-Combined authentication review and priority preservation passed using synthetic local authentication fixtures. Native log collection and original native process/TCP scenario were separately verified. No real attack attribution or efficacy qualified.

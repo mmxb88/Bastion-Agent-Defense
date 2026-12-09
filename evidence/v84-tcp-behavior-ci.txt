@@ -1,8 +1,0 @@
-V84 native TCP behavior qualification
-Corrected commit bb75e246b993526df994a1aaccf93fbc480fd19f
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47987340898
-Job 147210895438
-80 tests passed, zero skips, 0.619s, Windows Server 2025 AMD64.
-NATIVE_TCP_OBSERVATION_DELTA_SECONDS=0.014999999999986358
-NATIVE_TCP_BEHAVIOR_LISTENER=OK
-Prior run 47986968220: 79 passed, one native listener failure: timing_uncertain instead of review. Fixture now waits for a distinct actual monotonic tick (bounded by perf_counter deadline); production behavior and duplicate-refusal assertion unchanged. Successful rerun supports but does not independently prove the exact prior clock cause. No network enforcement or attack efficacy qualified.

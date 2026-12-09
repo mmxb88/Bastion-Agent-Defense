@@ -1,6 +1,0 @@
-V85 endpoint evidence qualification
-Commit cc0c0412328c5ac632b1b33315e5653aab3613ad
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47999833071
-Job 147251993044
-109 passed, zero skips, 5.379s.
-Reopen, alteration, truncation, unanchored tail, capacity and asset checks passed. Dedicated SQLite audit and separate local authenticated anchor; coordinated rollback of both stores remains possible. Explicit recording only; no live authorization restoration.

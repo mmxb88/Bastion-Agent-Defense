@@ -1,8 +1,0 @@
-V85 read-only local Security log qualification
-Commit a5c0c96f562a9a76eca4f5c7076d2d35c8c20f79
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47997352337
-Job 147243855815
-Windows Server 2025 AMD64 CPython 3.12.10; exact candidate and 16 pinned blobs verified.
-68 passed, zero skips, 3.933s.
-NATIVE_AUTH_EVENT_COUNT=8
-Native read returned eight matching records (aggregate only); individual event types not disclosed. No raw event XML, account or address exported. Snapshot only; no lossless subscription, detection efficacy or automatic response qualified.

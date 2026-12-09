@@ -1,9 +1,0 @@
-cff-version: "1.2.0"
-message: "Please cite this laboratory source preview, not a production release."
-title: "Bastion Agent Defense V0.82 source preview"
-version: "0.82"
-type: "software"
-url: "https://github.com/mmxb88/Bastion-Agent-Defense/blob/341c0ff925029e64bb5c2c29a381c97be59636a0/docs/v82-release-gate.md"
-authors:
-  - family-names: "Daoud Brikci"
-    given-names: "Maher"

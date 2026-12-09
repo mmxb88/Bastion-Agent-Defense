@@ -1,8 +1,0 @@
-V83 full Linux regression after cooperative SIGINT correction
-Commit f0892a1bab70196bee7b112430f24d6fd0ea3ee6
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47980472660
-Job 147188278612
-Ubuntu 24.04 x86_64, CPython 3.12.3, Tk/Xvfb display verified.
-15 pinned blobs verified. 844 discovered; 803 passed; 41 skipped (native Windows or explicit disposable SCM CI required); zero failures/errors. 118.532s.
-Prior full run 47979700151: 843 discovered, 801 passed, one timeout error on legacy service shutdown, 41 skips. Cooperative SIGINT correction plus a partial-request regression test; same timeout retained. The exact original deadlock cause was not independently reproduced.
-Native monitored SCM evidence remains at 3c0c289: subsequent production change confined to Linux local_service CLI signal handling, not its shared _components or Windows SCM code.

@@ -1,7 +1,0 @@
-# v0.20.0-alpha — authenticated concurrency reserve
-
-Opt-in schema 3 extends schema 2 with max_inflight (1–1024), reserved_inflight (0 to max_inflight minus one), and reserve_actors (unique validated identities, maximum 128). Nonzero reserve requires a nonempty list and vice versa. The same authenticated configuration bytes determine the WSGI gate. Schemas 1 and 2 remain unchanged.
-
-Composition: watchdog, outer transport limiter, containment, actor limiter, application concurrency gate. Upstream trusted authentication is mandatory. The reserve cannot bypass containment or earlier quotas. Real loopback tests hold two ordinary application invocations simultaneously while a third ordinary identity receives 503 and a configured reserve identity receives 200. Capacity becomes available when the held responses finish. Spoofed headers cannot supply a reserve identity. The existing watchdog and containment remain active.
-
-The gate is process-local and bounds application work, not socket admission, database operations, authentication work or network resources. No deadline for abandoned or long-lived application requests beyond normal WSGI close handling. A saturated outer transport budget still affects trusted identities. No guarantee of fairness among reserve identities. Synthetic identities and bounded loopback traffic; no real ARTEX test or production deployment. Next: calibrate behavior-based detection and identity-churn resistance using labeled defensive event streams, then qualify broader authorized lab workloads.

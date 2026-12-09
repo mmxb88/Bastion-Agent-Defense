@@ -1,7 +1,0 @@
-V85 coordinated integrity qualification
-Commit e982e8e9684656709c441e0be91bbb23354ec68e
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48001818272
-Job 147258502090
-136 passed, zero skips, 79.976s.
-COORDINATED_POSTCHECK_CLOSE=OK
-Unexpected connector failures, socket cleanup, inconsistent probe and post-operation uncertainty verified. Native Windows Server 2025 targeted laboratory only. No system-wide containment or ARTEX efficacy.

@@ -1,8 +1,0 @@
-V84 integrated endpoint review qualification
-Commit a617cf5c362c6d2a901c1eaa4902cd516a021557
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47987784609
-Job 147212355411
-Windows Server 2025 AMD64, CPython 3.12.10.
-24 pinned source/test blobs checked; 88 tests passed, zero skips, 0.779s.
-NATIVE_ENDPOINT_THREE_SOURCE_REVIEW=OK
-Real native controlled process inventory and loopback listener, plus synthetic authenticated security event; co-occurrence is not causal attribution. TCP fault preserves available urgent security tier. No external traffic, actual attack, or containment tested.

@@ -1,9 +1,0 @@
-V84 native timestamped multisource process review
-Commit bbf8eda9d91157cc08ed580e8a23197e10e34b95
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47985713317
-Job 147205541290
-Windows Server 2025 AMD64, CPython 3.12.10.
-57 tests passed, zero skips, 0.602s; pinned source and fixture checks passed.
-NATIVE_PROCESS_SIGNED_REVIEW=OK
-SYNTHETIC_REVIEW_MATRIX routine=0/19 unusual=20/20 benign_busy=20/20
-Delayed observation expiry, invalid or reordered timestamps and shared clock contract validated. Snapshot completion timestamps are not exact kernel event time. Security events remain receipt-time observations; no causal attribution or production attack efficacy established.

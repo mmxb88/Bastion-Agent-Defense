@@ -1,8 +1,0 @@
-V85 authentication snapshot review qualification
-Commit b1e8194164f6ede8dd377b3d824960a960597f71
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/47997826126
-Job 147245405148
-Windows Server 2025 AMD64 CPython 3.12.10; exact candidate and 18 pinned blobs verified.
-76 passed, zero skips, 3.972s.
-NATIVE_AUTH_EVENT_COUNT=8
-Deduplication, overlap, rotation, timestamp and degraded-state fixtures passed. Native read returned eight records; analysis threshold tests used fixtures. No attribution, continuous coverage, or attack efficacy qualified.

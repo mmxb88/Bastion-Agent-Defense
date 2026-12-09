@@ -1,7 +1,0 @@
-# v0.23.0-alpha — observed containment denials
-
-Optional trusted in-process DenialCollector is wired through monitored_start and start into ContainmentGate. Only a confirmed contained scope emits access_denied, with the authenticated upstream identity and fixed configured asset. Missing identity, generic application responses, rate-limit refusals and backend failures are not attributed to an actor by this collector. It signs an envelope and submits it to Telemetry. Deployers must provision credentials and permissions separately; telemetry configuration is not covered by the startup configuration seal.
-
-Bounded saturating counters expose observed, lost, review and urgent_review totals. A rejected event or ordinary collector exception increments lost without changing the underlying containment decision. The collector is synchronous: a stalled collector can delay a denial; counters are process-local and polling/export is not implemented. No durable alert stream or automatic containment. A confirmed denial is not itself proof of malicious intent.
-
-Six real loopback HTTP tests verify collection, attribution, loss visibility under capacity exhaustion, exception handling, backend failure and revocation. Eight concurrent denied requests with a four-event collector capacity produce four observed and four lost events while all eight receive HTTP 403. Synthetic local identities; no public deployment or live ARTEX validation.

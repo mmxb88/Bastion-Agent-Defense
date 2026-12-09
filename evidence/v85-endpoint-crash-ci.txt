@@ -1,7 +1,0 @@
-V85 endpoint journal crash qualification
-Commit f20d2e117f76fca3c11eda1e7fe2e95d8043d1f4
-Run https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48000794404
-Job 147255111804
-124 passed, zero skips, 10.166s.
-ENDPOINT_CRASH_BOUNDARY=audit,complete,primary,witness,before all passed.
-Owned child process termination after committed database boundaries only; no power loss or physical storage failure qualified.

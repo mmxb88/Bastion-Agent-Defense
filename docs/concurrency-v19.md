@@ -1,7 +1,0 @@
-# v0.19.0-alpha — application concurrency reserve
-
-Optional standalone WSGI ConcurrencyGate limits admitted in-flight application responses. Ordinary identities can occupy at most total minus reserve slots; explicitly trusted identities can use the entire total, including the reserve. Admission is nonblocking. Slots are released on response exhaustion or close and on application/iterator errors. Requires normal WSGI lifecycle (one consumer per response and server closes abandoned iterables).
-
-Place after trusted upstream authentication and containment, and retain existing coarse transport and actor quotas. A trusted identity is only eligible for a reserve; it does not bypass containment. Configure the trusted list and limits independently of client inputs. No per-trusted-identity fairness or guarantee if trusted identities occupy the full pool. Process-local limits are not shared across workers. Long-lived requests can hold slots indefinitely. The gate does not limit socket/HTTP server admission, earlier middleware work, database checks, rate-limit exhaustion or network bandwidth. It is not yet integrated into the authenticated startup schema.
-
-New tests use synthetic WSGI responses and concurrent direct calls, not new TCP workloads. Prior HTTP tests are rerun as regressions. No production or ARTEX-specific qualification. Next: signed startup integration and bounded loopback tests with held responses and a representative traffic mix.

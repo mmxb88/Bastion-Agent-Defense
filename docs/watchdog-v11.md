@@ -1,7 +1,0 @@
-# v0.11.0-alpha — request-time configuration guard
-
-monitored_start authenticates startup bytes through the existing startup factory, pins their SHA-256 digest, and rereads the configuration before returning a guarded application. Watchdog checks the digest before each request and latches the first fault. Subsequent requests receive generic uncached 503 responses; no automatic reset. The trusted caller must provide a bounded, timely reader honoring the supplied size limit, and protect the reader, runtime, checkpoint, key and generation independently. Direct Watchdog construction assumes its input has already been authenticated.
-
-Checks are synchronous under a lock, not continuous polling. No detection while idle unless inspect is called. A blocked reader can block requests; the adapter has no timeout. Checks do not protect against modification and restoration between observations, process compromise, code tampering, database rollback or external generation changes during runtime. Requests that passed inspection may continue after another request detects a fault. Fail-closed behavior can disrupt legitimate service. Restart requires trusted reauthentication and operator recovery. Latch is process-local. No automatic audit integration, real network listener, production deployment or ARTEX qualification.
-
-Next: audit integration, trusted independent supervision, availability and real local service qualification.

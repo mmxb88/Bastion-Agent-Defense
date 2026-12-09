@@ -1,9 +1,0 @@
-Local observation-time regression, Linux Python 3.13.
-23 tests passed, zero skips, 0.009s. Command: python -W error -m unittest discover -s tests -p 'test_process*.py' -v in local subset containing behavior, calibration, changes tests and their dependencies.
-Exact published changed blobs matched local Git object hashes:
-process_changes.py b4d0d8ca479ff6fc3546d18761145144b2f47c9d
-process_monitor.py 088c2b779b29f3cb7c52e86364885a053ec6af14
-process_behavior.py f4b1bc193ec4609d072998de8fc01a98434b6e26
-test_process_behavior.py 7f9bf30a55115eda151f9f9c2ebf5120e68e365d
-test_process_calibration.py 1f297e3771c77cd7d33e72ffe0b5fa646ecc75eb
-Delayed batches expire at original observation time, and missing, future or reordered timestamps are refused. Synthetic calibration unchanged. This is snapshot completion time, not kernel event time. Shared-clock review integration requires separate native qualification.
