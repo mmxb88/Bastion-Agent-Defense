@@ -48,7 +48,7 @@ def build(stage,output):
         (tree/'packages.manifest.json').write_bytes(raw)
         (tree/'packages.manifest.sha256').write_text(pin+'\n',encoding='ascii')
         (tree/'INSTALL.txt').write_text(
-            'Bastion V0.94 experimental Windows source preview. Not a signed commercial installer.\n'
+            'Bastion V0.95 experimental Windows source preview. Not a signed commercial installer.\n'
             'Use only in an authorized isolated Windows lab. Verify the outer ZIP SHA-256\n'
             'against a trusted release channel before extracting. Use a trusted machine-wide\n'
             'Python 3.11+ compatible with the staged native dependencies.\n'
@@ -59,6 +59,8 @@ def build(stage,output):
             'Optional --protected-policy and --protected-policy-sha256 require approved bytes and pin.\n'
             'Existing read permission for the service identity is required; no application ACL grant.\n'
             'The reader can launch installed code/endpoint_dashboard.py using Python -I -B.\n'
+            'Optional independent continuity monitor is available in the installed Python package.\n'
+            'Its operator-owned journal is not authenticated evidence and requires a trusted output directory.\n'
             'Unregister retains data, including the last report and its reader permissions.\n'
             'No system-wide network blocking or real-attack efficacy qualification.\n',
             encoding='ascii')
