@@ -35,6 +35,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B -c "from importlib.metadata import distributions; import sys; ds=[d for d in distributions(path=[sys.argv[1]]) if d.metadata['Name']=='bastion-agent-defense']; assert len(ds)==1 and ds[0].version=='0.91.0a1'" "$stage"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Qualify the installed candidate, not the repository import path.
+          $env:PYTHONPATH = "$PWD\tests;$stage"
+          Push-Location $env:RUNNER_TEMP
+          try {
+            python -B -W error -c "import unittest, pathlib, sys, bastion.process_behavior as p; assert pathlib.Path(p.__file__).resolve().is_relative_to(pathlib.Path(sys.argv[1]).resolve()); l=unittest.TestLoader(); s=l.loadTestsFromNames(['test_process_calibration.CalibrationTests','test_v91_partial_observation.PartialObservationTests']); assert not l.errors and s.countTestCases()==12; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==12 and not r.skipped" "$stage"
+            if ($LASTEXITCODE -ne 0) { throw 'staged runtime calibration failed' }
+          } finally {
+            Pop-Location
+            Remove-Item Env:PYTHONPATH
+          }
           $out = "$env:RUNNER_TEMP\bastion-preview"
           New-Item -ItemType Directory -Path $out | Out-Null
           $zip = "$out\Bastion-V91-Windows-preview.zip"
