@@ -88,3 +88,79 @@ class BehaviorTests(unittest.TestCase):
         batch = Changes('observed',appeared=(self.b,),observed_at=9)
         self.assertEqual(self.engine.consume(MonitorReport('healthy',(batch,),3)).status,
                          'invalid_observation_time')
+
+
+class RepeatedAppearanceTests(unittest.TestCase):
+    def run_groups(self,groups,*,now=110,status='healthy'):
+        engine=ProcessBehavior(clock=lambda:now)
+        self.assertEqual(engine.consume(MonitorReport('healthy',(),1)).status,'routine')
+        batches=[]
+        pid=1000
+        for stamp,count in groups:
+            samples=tuple(ProcessSample(p,1,'lab.exe') for p in range(pid,pid+count))
+            pid+=count
+            batches.append(Changes('observed',appeared=samples,observed_at=stamp))
+        return engine.consume(MonitorReport(status,tuple(batches),1+len(batches)))
+
+    def test_three_substantial_observations(self):
+        a=self.run_groups(((100,7),(105,7),(110,6)))
+        self.assertIn('repeated_appearance_activity',a.signals)
+        self.assertEqual(a.appearances,20)
+        self.assertEqual(a.status,'review')
+
+    def test_single_snapshot_and_equal_timestamps_not_repeated(self):
+        for groups in (((100,20),),((100,7),(100,7),(100,6))):
+            a=self.run_groups(groups)
+            self.assertIn('appearance_burst',a.signals)
+            self.assertNotIn('repeated_appearance_activity',a.signals)
+
+    def test_small_groups_and_expired_observation(self):
+        for groups in (((100,4),(105,4),(110,12)),((80,10),(105,10),(110,10))):
+            a=self.run_groups(groups)
+            self.assertIn('appearance_burst',a.signals)
+            self.assertNotIn('repeated_appearance_activity',a.signals)
+
+    def test_partial_visibility_does_not_assert_repeated_activity(self):
+        a=self.run_groups(((100,7),(105,7),(110,6)),status='sample_gap')
+        self.assertEqual(a.status,'visibility_uncertain')
+        self.assertIn('appearance_burst',a.signals)
+        self.assertNotIn('repeated_appearance_activity',a.signals)
+
+
+class MultiParentActivityTests(unittest.TestCase):
+    def evaluate(self,groups,*,status='healthy',now=110):
+        engine=ProcessBehavior(clock=lambda:now)
+        engine.consume(MonitorReport('healthy',(),1))
+        batches=[]
+        pid=1000
+        for stamp,counts in groups:
+            rows=[]
+            for parent,count in counts:
+                rows.extend(ProcessSample(p,parent,'lab.exe') for p in range(pid,pid+count))
+                pid+=count
+            batches.append(Changes('observed',appeared=tuple(rows),observed_at=stamp))
+        return engine.consume(MonitorReport(status,tuple(batches),len(batches)+1))
+
+    def test_two_substantial_parents_repeat_together(self):
+        a=self.evaluate(((100,((10,5),(20,5))),(105,((10,5),(20,5)))))
+        self.assertEqual(a.status,'review')
+        self.assertIn('multi_parent_repeated_activity',a.signals)
+
+    def test_one_shared_snapshot_not_repeated(self):
+        for groups in (((100,((10,10),(20,10))),),
+                       ((100,((10,5),(20,5))),(105,((10,5),)),(110,((20,5),)))):
+            self.assertNotIn('multi_parent_repeated_activity',self.evaluate(groups).signals)
+
+    def test_unknown_parent_and_equal_timestamps_excluded(self):
+        for parents,stamps in (((0,20),(100,105)),((4,20),(100,105)),((10,20),(100,100))):
+            groups=tuple((stamp,tuple((p,5) for p in parents)) for stamp in stamps)
+            self.assertNotIn('multi_parent_repeated_activity',self.evaluate(groups).signals)
+
+    def test_expired_or_partial_observations_do_not_correlate(self):
+        groups=((100,((10,5),(20,5))),(105,((10,5),(20,5))))
+        self.assertNotIn('multi_parent_repeated_activity',self.evaluate(groups,now=130).signals)
+        self.assertNotIn('multi_parent_repeated_activity',self.evaluate(groups,status='sample_gap').signals)
+
+    def test_subthreshold_parent_activity_not_correlated(self):
+        groups=((100,((10,2),(20,8))),(105,((10,8),(20,2))))
+        self.assertNotIn('multi_parent_repeated_activity',self.evaluate(groups).signals)

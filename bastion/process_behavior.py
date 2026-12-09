@@ -152,8 +152,42 @@ class ProcessBehavior:
             signals = []
             if starts >= self._burst:
                 signals.append('appearance_burst')
+            # Distinguish sustained appearance activity from one busy snapshot.
+            # Distinct snapshot completion timestamps, not creation times.
+            # Require the existing total threshold and three substantial
+            # observation groups; equal timestamps never count twice.
+            if starts >= self._burst and report.status=='healthy':
+                by_stamp=Counter(stamp for stamp,kind,_ in self._events if kind=='appear')
+                minimum=max(2,(self._burst+3)//4)
+                if sum(count>=minimum for count in by_stamp.values())>=3:
+                    signals.append('repeated_appearance_activity')
             if largest >= self._parent_burst:
                 signals.append('parent_pid_activity')
+            # A repeated pattern across different observed parent PID values.
+            # PID 0 is unknown/system metadata, not an attributable parent.
+            # Require substantial activity by each parent at shared distinct
+            # observation times; this does not identify coordinating actors.
+            if starts >= 2*self._parent_burst and report.status=='healthy':
+                qualifying={parent for parent,count in self._parents.items()
+                            if parent not in (0,4) and count>=self._parent_burst}
+                if len(qualifying)>=2:
+                    groups=Counter((parent,stamp) for stamp,kind,parent in self._events
+                                   if kind=='appear' and parent in qualifying)
+                    minimum=max(2,(self._parent_burst+3)//4)
+                    # Two consecutive qualifying observation times must
+                    # share at least two substantial parent PID groups.
+                    # Linear bounded storage, no parent-pair enumeration.
+                    by_time={}
+                    for (parent,stamp),count in groups.items():
+                        if count>=minimum:
+                            by_time.setdefault(stamp,set()).add(parent)
+                    previous=set()
+                    for stamp in sorted(by_time):
+                        current=by_time[stamp]
+                        if len(previous & current)>=2:
+                            signals.append('multi_parent_repeated_activity')
+                            break
+                        previous=current
             if min(starts,ends) >= self._churn:
                 signals.append('process_churn')
             if changes:
