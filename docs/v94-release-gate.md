@@ -22,3 +22,15 @@ Candidate only; V0.93 remains the published alpha.
 
 ## Limits and release requirements
 Trusted roots and externally approved pins are required. Snapshot integrity does not demonstrate continuous protection or attribution. Time checks reject late results on return and prevent additional admissions; they cannot forcibly interrupt a blocked native call. No new containment or demonstrated ARTEX-specific efficacy. Unsigned experimental alpha for authorized isolated evaluation only. Full cross-platform regression, three native lifecycle jobs, exact clean tree and public checksum verification remain required.
+
+## Superseding corrected qualification — 2026-12-09
+
+Both corrected workflows explicitly checked out and verified clean source commit `0f3325cc99e48a1b1bc0c9006d8f5874a0543504`. Workflow trigger commits are not the release source. Earlier failed regression and earlier archive above remain historical evidence, not release authorization.
+
+- [Corrected full regression](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48352716234): 1,268 discovered/run per platform; Windows 1,159 passed, 109 skipped; Ubuntu 1,173 passed, 95 skipped. Zero failures/errors/expected failures.
+- [Corrected package and native qualification](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48357395221): 12 installed-stage tests passed; repeat archive identical from same staged dependencies; three independent native gates passed (code, policy, critical configuration) on that exact archive.
+- [Retained corrected artifact](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48357395221/artifacts/16312260133).
+- Exact inner ZIP: Bastion-V94-Windows-preview.zip, 4,468,557 bytes, SHA-256 `92e5bb14f30e6bd1e91cb4dac277020fa28d0b0e0db37a8a1169f0e0a5545eb6`.
+- Manifest SHA-256 `c54d830274eb61d73dedc09bdceb27e9dcaf4510cf6a8ee82e8c716a60cf0fb0`; outer artifact SHA-256 `d3c0c43609ccd3887e313dfdb35d05af319f6dca8f7dde787df0f935b58a7133`.
+
+The corrected source and archive gates passed. Integration must preserve exact code, tests and packaging inputs, and public download verification is still required. No claim of signed production release or complete endpoint protection.
