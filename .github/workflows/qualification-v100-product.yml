@@ -22,3 +22,4 @@ jobs:
       - run: python -B -W error -m unittest discover -s tests -p test_v100_integrity_setup.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_observation_workers.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_observation_performance.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_v100_preview_contract.py -v
