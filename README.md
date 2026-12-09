@@ -2,6 +2,12 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
+## V0.93 — Evidence freshness (candidate)
+
+Cached task reference drift stays visible and retained without being confused with a new observation. New persistence cooccurrence signals require fresh changes. Direct status reads reject over-budget observations and uncertain running service identities.
+
+Targeted qualification passed 47 tests across Windows and Linux, with three conditional skips. Linux full regression passed 1,168 tests (95 conditional skips); all three native Windows lifecycle jobs passed on the reproducible candidate archive. Full Windows regression remains pending. [Qualification evidence and limitations](docs/v93-release-gate.md).
+
 ## V0.92 — Service lifecycle resilience (qualified alpha preview)
 
 Bastion applies a shared startup deadline to persistent state acquisition, review construction and sensor admission. Late nominal observations cannot be admitted as current. Confirmed degraded reports retain their alert delivery, while SCM fault cleanup reports the transition out of the running state.
