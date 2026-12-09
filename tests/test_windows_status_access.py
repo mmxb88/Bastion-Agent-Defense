@@ -68,3 +68,77 @@ class NativeStatusAccessTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 status.StatusSink(projection,reader=reader)
             print('ENDPOINT_STATUS_OPERATOR_ACL=OK',flush=True)
+
+
+class StatusPublicationContracts(unittest.TestCase):
+    def test_private_acl_drift_latches_without_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            (root/'status.json').write_bytes(b'old')
+            with patch('bastion.windows_storage.check_root') as acl,patch('bastion.windows_evidence._private'):
+                sink=status.StatusSink(root)
+                acl.side_effect=ValueError('ACL drift')
+                report=EndpointReport('limited','review',triage='review')
+                self.assertFalse(sink(report))
+                self.assertEqual((root/'status.json').read_bytes(),b'old')
+                self.assertFalse((root/'status.pending').exists())
+                acl.side_effect=None
+                self.assertFalse(sink(report))
+
+    def test_pending_acl_failure_precedes_content_for_both_profiles(self):
+        for reader in (None,READER):
+            with self.subTest(reader=reader),tempfile.TemporaryDirectory() as tmp:
+                root=Path(tmp).resolve()
+                (root/'status.json').write_bytes(b'old')
+                with patch('bastion.windows_storage.check_root'),patch('bastion.windows_evidence._private'),patch.object(access,'check'):
+                    sink=status.StatusSink(root,reader=reader)
+                    def check(*,pending=False):
+                        if pending:
+                            raise ValueError('pending ACL drift')
+                    with patch.object(sink,'_check',side_effect=check):
+                        self.assertFalse(sink(EndpointReport('limited','review',triage='review')))
+                    self.assertEqual((root/'status.pending').read_bytes(),b'')
+                    self.assertEqual((root/'status.json').read_bytes(),b'old')
+                    self.assertFalse(sink(EndpointReport('limited','review',triage='review')))
+
+    def test_final_acl_failure_not_reported_as_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            (root/'status.json').write_bytes(b'old')
+            with patch('bastion.windows_storage.check_root'),patch('bastion.windows_evidence._private'):
+                sink=status.StatusSink(root)
+                with patch.object(sink,'_check',side_effect=[None,None,None,ValueError('final ACL drift')]) as check:
+                    self.assertFalse(sink(EndpointReport('limited','review',triage='review')))
+                    self.assertEqual(check.call_count,4)
+                self.assertFalse((root/'status.pending').exists())
+                self.assertFalse(sink(EndpointReport('limited','review',triage='review')))
+
+    def test_valid_publication_checks_all_phases(self):
+        for reader in (None,READER):
+            with self.subTest(reader=reader),tempfile.TemporaryDirectory() as tmp:
+                root=Path(tmp).resolve()
+                (root/'status.json').write_bytes(b'old')
+                with patch('bastion.windows_storage.check_root'),patch('bastion.windows_evidence._private'),patch.object(access,'check'):
+                    sink=status.StatusSink(root,reader=reader)
+                    with patch.object(sink,'_check',wraps=sink._check) as check:
+                        self.assertTrue(sink(EndpointReport('limited','review',triage='review')))
+                        self.assertEqual([c.kwargs.get('pending',False) for c in check.call_args_list],[False,True,True,False])
+
+
+@unittest.skipUnless(sys.platform=='win32','native Windows required')
+class NativePrivateStatusAccessTests(unittest.TestCase):
+    def test_private_file_acl_drift_refuses_publication(self):
+        from bastion.windows_owner import user_as_default_owner
+        from bastion.windows_acl import _run,_WIDEN
+        with tempfile.TemporaryDirectory() as tmp,user_as_default_owner():
+            root=Path(tmp).resolve()/'status'
+            status.provision(root)
+            sink=status.StatusSink(root)
+            report=EndpointReport('limited','review',triage='review')
+            self.assertTrue(sink(report))
+            before=(root/'status.json').read_bytes()
+            self.assertEqual(_run(root/'status.json',_WIDEN),0)
+            self.assertFalse(sink(report))
+            self.assertEqual((root/'status.json').read_bytes(),before)
+            self.assertFalse((root/'status.pending').exists())
+            self.assertFalse(sink(report))
