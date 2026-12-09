@@ -65,6 +65,36 @@ class NativeControlledJobTests(unittest.TestCase):
         self.assertEqual(self.send().status,'unavailable')
 
 
+    def test_expiry_during_native_restriction_restores_owned_worker(self):
+        original=self.session._job.restrict
+        transitions=[]
+        def slow_restrict(enabled):
+            original(enabled)
+            transitions.append(enabled)
+            if enabled:
+                self.now=105
+        self.session._job.restrict=slow_restrict
+        self.assertEqual(self.send().status,'unavailable')
+        self.assertEqual(transitions,[True,False])
+        self.assertEqual(self.session.poll().status,'clear')
+        self.assertEqual(self.session.probe(),'allowed')
+
+    def test_clock_uncertainty_during_native_restriction_latches(self):
+        original=self.session._job.restrict
+        transitions=[]
+        def uncertain_restrict(enabled):
+            original(enabled)
+            transitions.append(enabled)
+            if enabled:
+                self.now=99
+        self.session._job.restrict=uncertain_restrict
+        self.assertEqual(self.send().status,'unavailable')
+        self.now=106
+        self.assertEqual(self.session.poll().status,'unavailable')
+        self.assertEqual(transitions,[True])
+        self.assertEqual(self.session._job.probe(),'denied')
+
+
 class MonitorPolicyTests(unittest.TestCase):
     def test_invalid_intervals_fail_before_native_allocation(self):
         for interval in (True, 0, .049, 1.01, float('nan'), float('inf'), 'fast'):
