@@ -17,5 +17,8 @@ Candidate only; V0.92 remains the published alpha.
 - Manifest SHA-256: 459eb8b1261871c4a410d043c042cb51daf31cd123623d4b286b47322ca9fbbf.
 - Outer artifact SHA-256: c0255a2a066c820d8c56346462ef41dbfd431a5d79d4e5c49265186434fefb52.
 
+## Verified release source
+[Clean tree verification](https://github.com/mmxb88/Bastion-Agent-Defense/actions/runs/48211704310) passed at edd0a534d504ea1bbddffd0cc17d245af40708f5: 544 entries, 542 exact native blob/mode entries and two reviewed documentation entries; published V0.92 ancestry verified. Final receipt edits require an exact documentation-only delta check.
+
 ## Limits and release requirements
 The local projection is not independently authenticated. A valid PID and recent timestamp do not prove the same service instance produced the snapshot. Cooccurrence does not prove attribution or malicious intent. Elapsed-time checks reject late results on return, not cancel blocked native reads. No new containment, kernel defense or demonstrated ARTEX-specific efficacy. Unsigned experimental alpha for isolated authorized evaluation only. Windows full regression, exact clean tree and public checksum verification remain required.
