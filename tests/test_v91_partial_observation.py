@@ -32,6 +32,14 @@ class PartialObservationTests(unittest.TestCase):
         self.assertEqual(result.appearances,0)
         self.assertFalse(result.signals)
 
+    def test_prior_review_not_repeated_when_fault_has_no_fresh_batch(self):
+        first=self.engine.consume(MonitorReport('healthy',(self.batch(),),2))
+        self.assertEqual(first.status,'review')
+        result=self.engine.consume(MonitorReport('sample_gap',(),2))
+        self.assertEqual(result.status,'visibility_uncertain')
+        self.assertFalse(result.signals)
+        self.assertEqual(result.appearances,0)
+
     def test_future_timestamp_refused(self):
         result=self.engine.consume(MonitorReport('source_unavailable',(self.batch(11),),2))
         self.assertEqual(result.status,'invalid_observation_time')
