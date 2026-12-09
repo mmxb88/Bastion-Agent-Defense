@@ -48,3 +48,5 @@ jobs:
           set -euo pipefail
           python -m pip install --disable-pip-version-check .
           xvfb-run -a python -X faulthandler -W error -c "import unittest; s=unittest.defaultTestLoader.discover('tests'); n=s.countTestCases(); assert n==1268,n; r=unittest.TextTestRunner(verbosity=2).run(s); print('REGRESSION discovered=%d run=%d passed=%d skipped=%d failures=%d errors=%d expected_failures=%d' % (n,r.testsRun,r.testsRun-len(r.skipped)-len(r.failures)-len(r.errors)-len(r.expectedFailures)-len(r.unexpectedSuccesses),len(r.skipped),len(r.failures),len(r.errors),len(r.expectedFailures))); assert r.wasSuccessful() and r.testsRun==n and len(r.skipped)<=95 and not r.expectedFailures"
+
+# Requalify the corrected deterministic critical-drift timing fixture.
