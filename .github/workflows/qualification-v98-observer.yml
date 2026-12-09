@@ -19,3 +19,5 @@ jobs:
       - run: python -B -W error -m unittest discover -s tests -p test_continuity_monitor.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_windows_endpoint_observer.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_continuity_anchor.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_policy_watch.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_protected_file_policy.py -v
