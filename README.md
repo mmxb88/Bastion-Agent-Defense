@@ -2,11 +2,11 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## V0.92 — Service lifecycle resilience (candidate)
+## V0.92 — Service lifecycle resilience (qualified alpha preview)
 
 Bastion applies a shared startup deadline to persistent state acquisition, review construction and sensor admission. Late nominal observations cannot be admitted as current. Confirmed degraded reports retain their alert delivery, while SCM fault cleanup reports the transition out of the running state.
 
-Targeted qualification passed 42 tests per platform (one conditional skip each). A reproducible Windows candidate has been built. Linux full regression passed 1,163 tests (95 conditional skips); all three native Windows lifecycle scenarios passed on the exact archive. Clean source verification passed for 543 entries. Full Windows regression remains pending. [Qualification evidence and limitations](docs/v92-release-gate.md).
+Targeted qualification passed 42 tests per platform (one conditional skip each). A reproducible Windows candidate has been built. Linux full regression passed 1,163 tests (95 conditional skips); all three native Windows lifecycle scenarios passed on the exact archive. Clean source verification passed for 543 entries. Full Windows regression passed 1,149 tests (109 conditional skips), with zero failures or errors on both platforms. [V0.92 distribution and checksums](https://github.com/mmxb88/Bastion-Agent-Defense/releases/tag/v0.92.0-alpha.1) is the designated permanent release location. [Qualification evidence and limitations](docs/v92-release-gate.md).
 
 ## V0.91 — Partial observation resilience (qualified alpha preview)
 
