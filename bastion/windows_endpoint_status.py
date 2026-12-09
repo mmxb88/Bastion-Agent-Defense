@@ -90,45 +90,45 @@ def provision(root,*,reader=None):
 
 class StatusSink:
     def __init__(self,root,*,reader=None):
-        from .windows_storage import check_root
-        from .windows_evidence import _private
         root=Path(root)
         if not root.is_absolute() or root.resolve(strict=True)!=root:
             raise ValueError('existing unaliased status root required')
-        if reader is None:
-            check_root(root)
-            if {p.name for p in root.iterdir()}!={_FILE}:
-                raise ValueError('unexpected status inventory')
-            _private(root,root/_FILE)
-        else:
-            from .windows_status_access import check
-            check(root,reader)
         self._reader=reader
         self._root=root
         self._fault=False
+        self._check()
+
+    def _check(self,*,pending=False):
+        """Revalidate the complete expected profile, without repairing drift."""
+        if self._reader is not None:
+            from .windows_status_access import check
+            check(self._root,self._reader,pending=pending)
+        else:
+            from .windows_storage import check_root
+            from .windows_evidence import _private
+            check_root(self._root)
+            names={_FILE,_PENDING} if pending else {_FILE}
+            if {p.name for p in self._root.iterdir()}!=names:
+                raise ValueError('unexpected status inventory')
+            for name in sorted(names):
+                _private(self._root,self._root/name)
 
     def __call__(self,report,*,history=None):
-        from .windows_acl import _shape
         if self._fault:
             return False
         try:
             data=_encode(report,history=history)
-            if self._reader is not None:
-                from .windows_status_access import check
-                check(self._root,self._reader)
-            if {p.name for p in self._root.iterdir()}!={_FILE}:
-                raise ValueError('unexpected status inventory')
-            _shape(self._root,True)
-            _shape(self._root/_FILE,False)
+            self._check()
             pending=self._root/_PENDING
             with pending.open('xb') as f:
+                # Check inherited permissions before placing any report bytes.
+                self._check(pending=True)
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
-            _shape(pending,False)
-            if self._reader is not None:
-                check(self._root,self._reader,pending=True)
+            self._check(pending=True)
             os.replace(pending,self._root/_FILE)
+            self._check()
             return True
         except Exception:
             self._fault=True

@@ -1,0 +1,52 @@
+name: V95 exact candidate full regression
+on:
+  push:
+    branches: [candidate-v95-status-acl]
+    paths:
+      - '.github/workflows/qualification-v95-full-regression.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - name: Retrieve exact candidate and record tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=c29a3963ec6545fc9b2a8a194b6bc992a05affa6
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$target"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$target"
+          git -C source ls-tree -r HEAD
+      - name: Prepare native Linux Tk
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk xvfb xauth
+          xvfb-run -a /usr/bin/python3 -c "import tkinter as tk; root=tk.Tk(); root.update(); root.destroy(); print('TK_DISPLAY=OK')"
+      - name: Install candidate and execute full Windows suite
+        if: runner.os == 'Windows'
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check .
+          python -X faulthandler -W error -c "import unittest; s=unittest.defaultTestLoader.discover('tests'); n=s.countTestCases(); assert n==1290,n; r=unittest.TextTestRunner(verbosity=2).run(s); print('REGRESSION discovered=%d run=%d passed=%d skipped=%d failures=%d errors=%d expected_failures=%d' % (n,r.testsRun,r.testsRun-len(r.skipped)-len(r.failures)-len(r.errors)-len(r.expectedFailures)-len(r.unexpectedSuccesses),len(r.skipped),len(r.failures),len(r.errors),len(r.expectedFailures))); assert r.wasSuccessful() and r.testsRun==n and len(r.skipped)<=109 and not r.expectedFailures"
+      - name: Install candidate and execute full Linux suite
+        if: runner.os == 'Linux'
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check .
+          xvfb-run -a python -X faulthandler -W error -c "import unittest; s=unittest.defaultTestLoader.discover('tests'); n=s.countTestCases(); assert n==1290,n; r=unittest.TextTestRunner(verbosity=2).run(s); print('REGRESSION discovered=%d run=%d passed=%d skipped=%d failures=%d errors=%d expected_failures=%d' % (n,r.testsRun,r.testsRun-len(r.skipped)-len(r.failures)-len(r.errors)-len(r.expectedFailures)-len(r.unexpectedSuccesses),len(r.skipped),len(r.failures),len(r.errors),len(r.expectedFailures))); assert r.wasSuccessful() and r.testsRun==n and len(r.skipped)<=96 and not r.expectedFailures"
+
