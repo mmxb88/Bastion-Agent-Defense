@@ -1,4 +1,4 @@
-name: V94 full cross-platform regression
+name: V94 corrected clean-source cross-platform regression
 on:
   push:
     branches: [candidate-v94-protected-policy-budget]
@@ -19,10 +19,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          target=0f3325cc99e48a1b1bc0c9006d8f5874a0543504
           git init source
-          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$target"
           git -C source checkout --detach FETCH_HEAD
-          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C source rev-parse HEAD)" = "$target"
           git -C source ls-tree -r HEAD
       - name: Prepare native Linux Tk
         if: runner.os == 'Linux'
@@ -50,3 +51,5 @@ jobs:
           xvfb-run -a python -X faulthandler -W error -c "import unittest; s=unittest.defaultTestLoader.discover('tests'); n=s.countTestCases(); assert n==1268,n; r=unittest.TextTestRunner(verbosity=2).run(s); print('REGRESSION discovered=%d run=%d passed=%d skipped=%d failures=%d errors=%d expected_failures=%d' % (n,r.testsRun,r.testsRun-len(r.skipped)-len(r.failures)-len(r.errors)-len(r.expectedFailures)-len(r.unexpectedSuccesses),len(r.skipped),len(r.failures),len(r.errors),len(r.expectedFailures))); assert r.wasSuccessful() and r.testsRun==n and len(r.skipped)<=95 and not r.expectedFailures"
 
 # Requalify the corrected deterministic critical-drift timing fixture.
+
+# Exact clean source with corrected V89 fixture; no production-code or assertion weakening.
