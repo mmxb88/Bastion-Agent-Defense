@@ -324,6 +324,21 @@ class EndpointReview:
                     and any(item.status=='review' for item in
                             (persistence.startup,persistence.services,persistence.tasks))):
                 signals.append('process_persistence_cooccurrence')
+            # Independently confirmed protected-file drift may coincide with
+            # process and network review. Unavailable or partial observations
+            # never create a new combined signal. No causal attribution.
+            if (visibility in ('healthy','limited') and process_ok and network_ok
+                    and protected is not None and protected.status=='review'
+                    and not protected.policy_fault and protected_changed):
+                process_review=(process.process is not None and process.process.status=='review')
+                network_review=(network.status=='review' or
+                                (host_tcp is not None and host_tcp.status=='review'))
+                if process_review:
+                    signals.append('process_protected_files_cooccurrence')
+                if network_review:
+                    signals.append('network_protected_files_cooccurrence')
+                if process_review and network_review:
+                    signals.append('process_network_protected_files_cooccurrence')
             # Triage is an additional presentation tier, not a change to
             # detection priority or the evidence. Never downgrade urgent,
             # degraded, authentication, or authenticated security reviews.
