@@ -23,3 +23,5 @@ jobs:
       - run: python -B -W error -m unittest discover -s tests -p test_protected_file_policy.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_distribution_watch.py -v
       - run: python -B -W error -m unittest discover -s tests -p test_distribution_manifest.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_recovery_preflight.py -v
+      - run: python -B -W error -m unittest discover -s tests -p test_recovery.py -v
