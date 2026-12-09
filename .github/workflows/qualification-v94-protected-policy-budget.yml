@@ -1,0 +1,32 @@
+name: V94 protected policy timing gate
+on:
+  push:
+    branches: [candidate-v94-protected-policy-budget]
+    paths:
+      - '.github/workflows/qualification-v94-protected-policy-budget.yml'
+permissions:
+  contents: read
+jobs:
+  targeted:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: Retrieve exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          git -C source fetch --depth=1 https://github.com/mmxb88/Bastion-Agent-Defense.git "$GITHUB_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Qualify protected policy timing and integrity
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check .
+          python -B -W error -c "import sys,unittest; sys.path.insert(0,'tests'); l=unittest.TestLoader(); s=l.loadTestsFromNames(['test_protected_file_review','test_protected_file_policy','test_persistence_integration']); assert not l.errors and s.countTestCases()==40; r=unittest.TextTestRunner(verbosity=2).run(s); assert r.wasSuccessful() and r.testsRun==40 and not r.skipped; print('V94_PROTECTED_POLICY_PASS='+str(r.testsRun-len(r.skipped)))"
