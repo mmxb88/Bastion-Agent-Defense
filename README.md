@@ -2,7 +2,11 @@
 
 Experimental, vendor-independent defensive controls against automated abuse, including AI-orchestrated attacks. Founder: Maher Daoud-Brikci.
 
-## V0.96 — Behavioral correlation (qualified alpha candidate)
+## V0.97 — Scoped containment safety (qualified alpha candidate)
+
+Strengthens signed approval gates, verifies native owned-worker restrictions and restores them after verified expiry. Optional authenticated transition audit, retained-handle critical-process checks and opt-in disconnection of managed loopback TCP sockets. No arbitrary process action or host-wide firewall enforcement. [Qualification and limitations](docs/v97-release-gate.md).
+
+## V0.96 — Behavioral correlation (published alpha)
 
 Correlates independently observed process activity, persistence changes, network review and protected-file drift. Suppresses repeated combined signals within a drift episode without removing independent findings. New combined observations require a valid collection cycle of at most ten seconds. This is cooccurrence, not causal attribution or proof of an AI attack. Full qualification: [V0.96 evidence](docs/v96-release-gate.md).
 

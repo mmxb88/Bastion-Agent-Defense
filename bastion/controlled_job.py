@@ -10,14 +10,16 @@ from math import isfinite
 from threading import Event, Lock, Thread
 from time import monotonic,time
 from .containment import Result
+from .job_transition_journal import JobTransitionJournal
 from .process_approval import ProcessApproval
 from .windows_owned_job import owned_job_lab
 from .windows_process_identity import inspect_identity
 
 
 class _ControlledJob:
-    def __init__(self,job,asset,credentials,*,clock,wall_clock,max_ttl):
+    def __init__(self,job,asset,credentials,*,clock,wall_clock,max_ttl,journal=None):
         self._job=job
+        self._journal=journal
         self._gate=ProcessApproval(asset,inspect_identity(job._child.pid),
             credentials,clock=clock,wall_clock=wall_clock,max_ttl=max_ttl)
         self._restricted=False
@@ -57,6 +59,16 @@ class _ControlledJob:
     def audience(self):
         return self._gate.audience
 
+    def _transition(self,desired):
+        def effect():
+            self._job.restrict(desired)
+            self._job.verify(desired)
+            self._restricted=desired
+        if self._journal is None:
+            effect()
+        else:
+            self._journal.execute(self.scope,desired,effect)
+
     def _reconcile(self):
         if self._fault or self._closed:
             return Result('unavailable')
@@ -68,11 +80,25 @@ class _ControlledJob:
             desired=decision.status=='eligible'
             if desired!=self._restricted:
                 # Only the private job handle is used; no arbitrary PID action.
-                self._job.restrict(desired)
-                self._job.verify(desired)
-                self._restricted=desired
+                self._transition(desired)
+            # A native call can finish after approval expiry. Never report
+            # a stale successful restriction. Only a verified clear decision
+            # permits restoration of this same private job.
+            after=self._gate.check()
+            if after.status not in ('eligible','clear'):
+                raise RuntimeError('approval uncertain after native operation')
+            if desired and after.status=='clear':
+                self._transition(False)
+                after=self._gate.check()
+                if after.status!='clear':
+                    raise RuntimeError('restoration decision uncertain')
+                desired=False
+            elif (after.status=='eligible')!=desired or (
+                    desired and (after.revision!=decision.revision or
+                                 after.expires!=decision.expires)):
+                raise RuntimeError('approval changed during native operation')
             return Result('restricted' if desired else 'clear',
-                          decision.revision,decision.expires)
+                          after.revision,after.expires)
         except Exception:
             self._fault=True
             return Result('unavailable')
@@ -125,14 +151,16 @@ class _ControlledJob:
 
 @contextmanager
 def controlled_job_lab(asset,credentials,*,clock=monotonic,wall_clock=time,
-                       max_ttl=30,monitor_interval=None):
+                       max_ttl=30,monitor_interval=None,journal=None):
     """Opt-in periodic reconciliation of a fixed owned laboratory job."""
+    if journal is not None and type(journal) is not JobTransitionJournal:
+        raise ValueError('invalid transition journal')
     if monitor_interval is not None and (type(monitor_interval) not in (int,float)
             or not isfinite(monitor_interval) or not .05<=monitor_interval<=1):
         raise ValueError('invalid monitor interval')
     with owned_job_lab() as job:
         session=_ControlledJob(job,asset,credentials,clock=clock,
-                              wall_clock=wall_clock,max_ttl=max_ttl)
+                              wall_clock=wall_clock,max_ttl=max_ttl,journal=journal)
         try:
             session._start_monitor(monitor_interval)
             yield session

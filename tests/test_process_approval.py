@@ -79,6 +79,29 @@ class ApprovalTests(unittest.TestCase):
         self.assertEqual(self.gate.check().status,'clear')
 
 
+    def test_clock_rollback_latches_approval_session(self):
+        self.assertEqual(self.send().status,'eligible')
+        self.now=99
+        self.assertEqual(self.gate.check().status,'unavailable')
+        self.now=106
+        self.assertEqual(self.gate.check().status,'unavailable')
+        self.assertEqual(self.send(replace(self.cmd,nonce='fresh')).status,'unavailable')
+
+    def test_clock_exception_latches_approval_session(self):
+        from unittest.mock import patch
+        self.assertEqual(self.send().status,'eligible')
+        with patch.object(self.gate._backend,'_clock',side_effect=OSError('clock unavailable')):
+            self.assertEqual(self.gate.check().status,'unavailable')
+        self.assertEqual(self.gate.check().status,'unavailable')
+
+    def test_authorization_clock_failure_latches_without_approval(self):
+        from unittest.mock import patch
+        with patch.object(self.gate._admin,'_clock',side_effect=OSError('clock unavailable')):
+            self.assertEqual(self.send().status,'unavailable')
+        self.assertEqual(self.send(replace(self.cmd,nonce='fresh')).status,'unavailable')
+        self.assertEqual(self.gate.check().status,'unavailable')
+
+
 @unittest.skipUnless(sys.platform=='win32','native Windows required')
 class NativeApprovalTests(unittest.TestCase):
     def test_real_child_approval_does_not_act(self):
