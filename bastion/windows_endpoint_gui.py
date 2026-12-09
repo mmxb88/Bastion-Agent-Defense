@@ -86,6 +86,7 @@ class Dashboard:
         self.values={}
         self.sensor_values={}
         self.started_at=None
+        self.last_tick=None
         self.expired=False
         self.continuity=ContinuityTracker()
         window.title('Bastion | Endpoint observation')
@@ -154,28 +155,36 @@ class Dashboard:
     def _worker(source,root,results,policy_watch=None,distribution_watch=None):
         # The worker owns no Tk objects or bound dashboard method. A blocked
         # observation cannot retain a destroyed window through its target.
+        observation,fields=None,None
         try:
-            observation=source(root)
-            result=(observation,presentation(observation),{})
+            candidate=source(root)
+            fields=presentation(candidate)
+            observation=candidate
         except Exception:
-            result=None
-        if result is not None:
-            for key,watch,expected in (('policy',policy_watch,PolicyObservation),('distribution',distribution_watch,DistributionObservation)):
-                if watch is not None:
-                    try:
-                        state=watch.poll()
-                        if type(state) is not expected:
-                            raise ValueError('invalid integrity observation')
-                        result[2][key]=state.current.title()+'; last fault: '+(state.last_fault or 'none')
-                    except Exception:
-                        result[2][key]='Unavailable'
-        results.put_nowait(result)
+            pass
+        independent={}
+        for key,watch,expected,allowed in (
+                ('policy',policy_watch,PolicyObservation,('matched','changed','missing','unavailable')),
+                ('distribution',distribution_watch,DistributionObservation,('matched','changed','unavailable'))):
+            if watch is not None:
+                try:
+                    state=watch.poll()
+                    if (type(state) is not expected or state.current not in allowed
+                            or (state.last_fault is not None and state.last_fault not in allowed[1:])):
+                        raise ValueError('invalid integrity observation')
+                    independent[key]=state.current.title()+'; last fault: '+(state.last_fault or 'none')
+                except Exception:
+                    independent[key]='Unavailable'
+        results.put_nowait((observation,fields,independent))
 
     def _deadline(self):
         try:
             now=self.clock()
-            return (type(now) not in (int,float) or not isfinite(now)
-                    or now<self.started_at or now-self.started_at>=(10 if self.policy_watch is not None or self.distribution_watch is not None else 5))
+            if (type(now) not in (int,float) or not isfinite(now)
+                    or now<self.last_tick):
+                return True
+            self.last_tick=now
+            return now-self.started_at>=(10 if self.policy_watch is not None or self.distribution_watch is not None else 5)
         except Exception:
             return True
 
@@ -209,6 +218,7 @@ class Dashboard:
             if (type(self.started_at) not in (int,float) or not isfinite(self.started_at)
                     or self.started_at<0):
                 raise ValueError('invalid observation clock')
+            self.last_tick=self.started_at
         except Exception:
             self.busy=False
             self._clear_observation()
@@ -218,6 +228,7 @@ class Dashboard:
                 self.timer=self.window.after(5000,self.refresh)
             return
         self.expired=False
+        self._clear_observation()
         self.button.configure(state='disabled')
         self.config_button.configure(state='disabled')
         self.message.set('Reading service state and permitted status projection...')
@@ -267,7 +278,9 @@ class Dashboard:
         if result:
             for entry in result['history_rows']:
                 self.history.insert('','end',values=entry)
-        self.message.set('Observation complete; read-only.' if result else 'Observation unavailable.')
+        self.message.set('Observation complete; read-only.' if result else
+            ('Service observation unavailable; independent integrity results shown separately.'
+             if independent else 'Observation unavailable.'))
         self.busy=False
         self.button.configure(state='normal')
         self._enable_configuration()
