@@ -15,6 +15,7 @@ from math import isfinite
 from .windows_endpoint_observer import _SENSOR_KEYS
 from .alert_categories import label as category_label
 from .windows_endpoint_observer import observe
+from .observation_continuity import ContinuityTracker
 
 _SERVICE={
     'running':'Running','stopped':'Stopped','not_installed':'Not installed',
@@ -77,6 +78,7 @@ class Dashboard:
         self.sensor_values={}
         self.started_at=None
         self.expired=False
+        self.continuity=ContinuityTracker()
         window.title('Bastion | Endpoint observation')
         window.minsize(820,790)
         frame=ttk.Frame(window,padding=24)
@@ -117,6 +119,8 @@ class Dashboard:
         self.history.configure(yscrollcommand=scroll.set)
         scroll.pack(side='right',fill='y')
         self.history.pack(side='left',fill='both',expand=True)
+        self.continuity_text=tk.StringVar(value='Continuity not observed in this session.')
+        ttk.Label(frame,textvariable=self.continuity_text,wraplength=620).pack(anchor='w',pady=(8,0))
         self.message=tk.StringVar(value='Read-only access; no keys or audit records opened.')
         ttk.Label(frame,textvariable=self.message,wraplength=620).pack(anchor='w',pady=(12,6))
         ttk.Label(frame,text='A running service or recent status does not prove protection. Status is not signed evidence.',wraplength=620).pack(anchor='w')
@@ -131,7 +135,8 @@ class Dashboard:
         # The worker owns no Tk objects or bound dashboard method. A blocked
         # observation cannot retain a destroyed window through its target.
         try:
-            result=presentation(source(root))
+            observation=source(root)
+            result=(observation,presentation(observation))
         except Exception:
             result=None
         results.put_nowait(result)
@@ -143,6 +148,16 @@ class Dashboard:
                     or now<self.started_at or now-self.started_at>=5)
         except Exception:
             return True
+
+    def _record_continuity(self,observation):
+        try:
+            now=self.clock()
+        except Exception:
+            now=None
+        state=self.continuity.update(observation,now)
+        last=(state.last_interruption or 'none').replace('_',' ')
+        current=state.current.replace('_',' ')
+        self.continuity_text.set(f'Session continuity: {current}; last interruption: {last}; transitions: {state.interruptions}. Not continuous coverage.')
 
     def _clear_observation(self):
         for value in (*self.values.values(),*self.sensor_values.values()):
@@ -165,6 +180,7 @@ class Dashboard:
         except Exception:
             self.busy=False
             self._clear_observation()
+            self._record_continuity(None)
             self.message.set('Observation clock unavailable.')
             if self.auto:
                 self.timer=self.window.after(5000,self.refresh)
@@ -178,6 +194,7 @@ class Dashboard:
             self.busy=False
             self._clear_observation()
             self.button.configure(state='normal')
+            self._record_continuity(None)
             self.message.set('Observation worker unavailable.')
             if self.auto:
                 self.timer=self.window.after(5000,self.refresh)
@@ -194,11 +211,15 @@ class Dashboard:
             if not self.expired and self._deadline():
                 self.expired=True
                 self._clear_observation()
+                self._record_continuity(None)
                 self.message.set('Observation timed out; awaiting worker completion.')
             self.timer=self.window.after(100,self._poll)
             return
         if self.expired or self._deadline():
             result=None
+        if not self.expired:
+            self._record_continuity(result[0] if result else None)
+        result=result[1] if result else None
         for key,value in self.values.items():
             value.set(result.get(key,'Unavailable') if result else 'Unavailable')
         for key,value in self.sensor_values.items():
